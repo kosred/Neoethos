@@ -603,6 +603,71 @@ fn dsr_from_moments(
     Ok(dsr)
 }
 
+/// The Sharpe the best of one selection pool is expected to reach by luck,
+/// against which every member of that pool can be tested.
+///
+/// [`deflated_sharpe`] judges only the champion. A portfolio is chosen by other
+/// objectives (growth, correlation), so each member needs the same question
+/// asked of it: is its own Sharpe beyond what `trials_n` tries produce from
+/// nothing?
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LuckBenchmark {
+    /// `SR*`, per period.
+    pub expected_max_sharpe_per_period: f64,
+    pub trials_n: usize,
+}
+
+impl LuckBenchmark {
+    /// Estimate the benchmark from every trial's per-period returns. Refuses
+    /// under the same conditions as [`deflated_sharpe`].
+    pub fn from_trials<'a>(
+        series: impl IntoIterator<Item = &'a [f64]>,
+        trials_offered: usize,
+    ) -> Result<Self, String> {
+        let (mut rows, mut periods) = (0usize, usize::MAX);
+        let mut sharpes = Vec::new();
+        for returns in series {
+            rows += 1;
+            periods = periods.min(returns.len());
+            sharpes.extend(per_period_sharpe(returns));
+        }
+        if sharpes.len() < MIN_TRIALS_FOR_DSR || periods < MIN_PERIODS_FOR_DSR {
+            return Err(format!(
+                "REFUSED: the luck benchmark needs at least {MIN_TRIALS_FOR_DSR} trials with a \
+                 computable Sharpe over {MIN_PERIODS_FOR_DSR} monthly periods; got {} over {}.",
+                sharpes.len(),
+                if rows == 0 { 0 } else { periods }
+            ));
+        }
+        let n = sharpes.len() as f64;
+        let mean = sharpes.iter().sum::<f64>() / n;
+        let variance = sharpes.iter().map(|s| (s - mean).powi(2)).sum::<f64>() / (n - 1.0);
+        if variance <= 0.0 || !variance.is_finite() {
+            return Err("REFUSED: the trial Sharpe estimates have no variance.".to_string());
+        }
+        let trials_n = trials_offered.max(rows);
+        Ok(Self {
+            expected_max_sharpe_per_period: expected_max_sharpe(variance, trials_n)?,
+            trials_n,
+        })
+    }
+
+    /// `P(true Sharpe > SR*)` for one member. `None` when the statistic is
+    /// undefined for this series, which is never a pass.
+    pub fn probability(&self, returns: &[f64]) -> Option<f64> {
+        let sharpe = per_period_sharpe(returns)?;
+        let (_, _, skew, kurt) = moments(returns)?;
+        dsr_from_moments(
+            sharpe,
+            self.expected_max_sharpe_per_period,
+            skew,
+            kurt,
+            returns.len(),
+        )
+        .ok()
+    }
+}
+
 /// Re-deflate an existing report against a LARGER trial count, **without the
 /// matrix**.
 ///
@@ -1527,6 +1592,38 @@ mod tests {
         };
         let refs: Vec<&TrialReturnRow> = matrix.rows.iter().collect();
         decode(&encode(&matrix, &refs)).expect("decode round-trip")
+    }
+
+    #[test]
+    fn the_luck_benchmark_passes_a_real_edge_and_not_the_best_of_noise() {
+        // 500 trials with no edge at all, and one that earns every month.
+        let m = build(501, 60, |i| if i == 500 { 0.012 } else { 0.0 });
+        let luck = LuckBenchmark::from_trials(m.rows.iter().map(|row| row.returns.as_slice()), 501)
+            .expect("enough trials and periods");
+        assert!(luck.probability(&m.rows[500].returns).expect("defined") >= 0.95);
+        let best_noise = m.rows[..500]
+            .iter()
+            .filter_map(|row| luck.probability(&row.returns))
+            .fold(0.0_f64, f64::max);
+        assert!(best_noise < 0.95, "best of noise scored {best_noise}");
+        assert_eq!(
+            luck.probability(&[0.0; 60]),
+            None,
+            "a flat series never passes"
+        );
+    }
+
+    #[test]
+    fn the_luck_benchmark_refuses_a_short_span_and_grows_with_the_trial_count() {
+        let short = build(40, 4, |_| 0.0);
+        let refused =
+            LuckBenchmark::from_trials(short.rows.iter().map(|row| row.returns.as_slice()), 40);
+        assert!(refused.unwrap_err().starts_with("REFUSED:"));
+        let m = build(40, 36, |_| 0.0);
+        let series = || m.rows.iter().map(|row| row.returns.as_slice());
+        let few = LuckBenchmark::from_trials(series(), 40).expect("benchmark");
+        let many = LuckBenchmark::from_trials(series(), 40_000).expect("benchmark");
+        assert!(many.expected_max_sharpe_per_period > few.expected_max_sharpe_per_period);
     }
 
     #[test]

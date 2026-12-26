@@ -20,14 +20,15 @@
 //!   10. passed_min_trades
 //!   11. full_is_evaluated
 //!   12. passed_quality
-//!   13. passed_prop_firm_window
-//!   14. passed_walkforward
-//!   15. passed_selection_calibration
-//!   16. passed_correlation
-//!   17. portfolio_selected
-//!   18. portfolio_after_robustness
-//!   19. passed_cpcv
-//!   20. export_ready
+//!   13. passed_luck_test
+//!   14. passed_prop_firm_window
+//!   15. passed_walkforward
+//!   16. passed_selection_calibration
+//!   17. passed_correlation
+//!   18. portfolio_selected
+//!   19. portfolio_after_robustness
+//!   20. passed_cpcv
+//!   21. export_ready
 
 use serde::{Deserialize, Serialize};
 
@@ -501,6 +502,7 @@ fn canonical_empty_stages() -> Vec<FunnelStage> {
         FunnelStage::new("passed_min_trades"),
         FunnelStage::new("full_is_evaluated"),
         FunnelStage::new("passed_quality"),
+        FunnelStage::new("passed_luck_test"),
         FunnelStage::new("passed_prop_firm_window"),
         FunnelStage::new("passed_walkforward"),
         FunnelStage::new("passed_selection_calibration"),

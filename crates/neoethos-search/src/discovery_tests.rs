@@ -556,8 +556,10 @@ fn finalization_milestone_config() -> DiscoveryConfig {
         evaluation_commission_per_trade: 0.0,
         mode: DiscoveryMode::Risky,
         // This test isolates milestone ordering and the broker-truth boundary;
-        // cost-band and candidate-level stress have their own tests.
+        // cost-band, candidate-level stress and the luck test (which refuses a
+        // span this short) have their own tests.
         cost_band_pips: None,
+        min_deflated_sharpe: 0.0,
         // This ordering/authority fixture must not write trial returns into the
         // repository or user cache; persisted-ledger behavior has separate tests.
         discovery_ledger_enabled: false,
@@ -2314,15 +2316,8 @@ fn timeframe_group_classifies_multitimeframe_prefixes() {
     ); // 4 chars, too long
 }
 
-#[test]
-fn prefilter_per_timeframe_quota_rescues_multitimeframe_features() {
-    // The correlation prefilter ranks by |corr| with the BASE TF's 1-bar
-    // forward return. Higher-TF columns are near-constant across base bars →
-    // ~0 correlation → the global top-K discards them ALL. This test proves
-    // the per-TF quota (min_per_tf > 0) force-keeps each higher-TF group, while
-    // min_per_tf == 0 reproduces the legacy base-only behaviour.
-    let n = 60usize;
-    // Close series whose 1-bar returns alternate sign deterministically.
+/// Closes whose one-bar return alternates sign, with no intrabar range.
+fn alternating_close_ohlcv(n: usize) -> (Vec<i64>, Ohlcv) {
     let mut close = vec![100.0f64; n];
     for i in 1..n {
         let dir = if (i - 1) % 2 == 0 { 1.0 } else { -1.0 };
@@ -2337,6 +2332,36 @@ fn prefilter_per_timeframe_quota_rescues_multitimeframe_features() {
         close: close.clone(),
         volume: Some(vec![1.0; n]),
     };
+    (timestamps, ohlcv)
+}
+
+/// A correlation prefilter over the whole span, without purge or audit.
+fn plain_prefilter_spec(top_k: usize, min_per_tf: usize) -> PrefilterSpec {
+    PrefilterSpec {
+        top_k,
+        insample_frac: 1.0,
+        min_per_tf,
+        max_hold_bars: 8,
+        atr_period: 14,
+        sl_atr_mult: 1.0,
+        rr: 2.0,
+        round_trip_cost_px: 0.0,
+        direction_only_ranking: false,
+        purge_prefixes: Vec::new(),
+        audit_ranking: false,
+        cost_symmetric: false,
+    }
+}
+
+#[test]
+fn prefilter_per_timeframe_quota_rescues_multitimeframe_features() {
+    // The correlation prefilter ranks by |corr| with the BASE TF's 1-bar
+    // forward return. Higher-TF columns are near-constant across base bars →
+    // ~0 correlation → the global top-K discards them ALL. This test proves
+    // the per-TF quota (min_per_tf > 0) force-keeps each higher-TF group, while
+    // min_per_tf == 0 reproduces the legacy base-only behaviour.
+    let n = 60usize;
+    let (timestamps, ohlcv) = alternating_close_ohlcv(n);
 
     let names = vec![
         "base_a".to_string(),
@@ -2366,20 +2391,7 @@ fn prefilter_per_timeframe_quota_rescues_multitimeframe_features() {
     // the 1-bar forward return, which is exactly the target this test was
     // written against — so the quota assertions below still measure the quota
     // and nothing else. The first-passage target has its own tests.
-    let spec = |top_k: usize, min_per_tf: usize| PrefilterSpec {
-        top_k,
-        insample_frac: 1.0,
-        min_per_tf,
-        max_hold_bars: 8,
-        atr_period: 14,
-        sl_atr_mult: 1.0,
-        rr: 2.0,
-        round_trip_cost_px: 0.0,
-        direction_only_ranking: false,
-        purge_prefixes: Vec::new(),
-        audit_ranking: false,
-        cost_symmetric: false,
-    };
+    let spec = plain_prefilter_spec;
 
     // Legacy (no quota): top-3 by |corr| are the 3 base columns; no HTF.
     let (legacy, _) =
@@ -8968,4 +8980,78 @@ fn risky_training_episode_utility_keeps_inactivity_neutral_and_refuses_corruptio
     assert!(([1., -1., -1., -1.].iter().sum::<f64>() / 4.) < 0.2);
     assert_eq!([1., 0., 0., 0.].iter().sum::<f64>() / 4., 0.25);
     Ok(())
+}
+
+#[test]
+fn prefilter_drops_columns_that_are_missing_on_many_bars_after_warmup() {
+    // A gene cannot signal on a bar where any of its columns has no value, so a
+    // column that exists only on some bars silences every gene that samples it.
+    use neoethos_data::core::features::{FeatureCellValidity, FeatureColumnF64};
+    let n = 200usize;
+    let (timestamps, ohlcv) = alternating_close_ohlcv(n);
+    let column = |name: &str, valid: &dyn Fn(usize) -> bool| {
+        let validity: Vec<_> = (0..n)
+            .map(|i| match valid(i) {
+                true => FeatureCellValidity::Valid,
+                false if i < 50 => FeatureCellValidity::Warmup,
+                false => FeatureCellValidity::NonFinite,
+            })
+            .collect();
+        let values = (0..n)
+            .map(|i| match validity[i].is_valid() {
+                true if i % 2 == 0 => 1.0,
+                true => -1.0,
+                false => f64::NAN,
+            })
+            .collect();
+        FeatureColumnF64::new(name, values, validity).expect("fixture column")
+    };
+    let frame = neoethos_data::test_fixtures::ctrader_test_feature_frame_from_columns(
+        timestamps,
+        vec![
+            column("always", &|_| true),
+            column("after_warmup", &|i| i >= 50),
+            column("sometimes", &|i| i % 4 < 2),
+            column("smc_ob_strength", &|i| i % 4 < 2),
+        ],
+    )
+    .expect("fixture frame");
+    let (kept, census) = prefilter_features(&frame, &ohlcv, &plain_prefilter_spec(3, 0))
+        .expect("prefilter succeeds");
+    assert_eq!(kept.names, ["always", "after_warmup"]);
+    assert_eq!(census.columns_unrankable, 2);
+    assert_eq!(census.unrankable_sample, ["sometimes", "smc_ob_strength"]);
+}
+
+#[test]
+fn luck_test_months_exclude_every_month_the_search_trained_on() {
+    let ms = |year: i32, month: u32| {
+        chrono::NaiveDate::from_ymd_opt(year, month, 15)
+            .expect("date")
+            .and_hms_opt(12, 0, 0)
+            .expect("time")
+            .and_utc()
+            .timestamp_millis()
+    };
+    let keys = crate::trial_returns::month_keys_spanning(ms(2020, 1), ms(2020, 12));
+    let window = |first: i64, last: i64| crate::funnel_profile::Stage1EvaluationWindow {
+        selection_rows: 100,
+        start_row: 0,
+        end_row_exclusive: 25,
+        first_timestamp_ms: Some(first),
+        last_timestamp_ms: Some(last),
+    };
+    // Trained on the oldest part: the partly-trained month March is excluded too.
+    let oldest = window(ms(2020, 1), ms(2020, 3));
+    assert_eq!(
+        months_outside_training(&keys, Some(&oldest)),
+        (3..12).collect::<Vec<_>>()
+    );
+    // Trained on the most recent part: the months before it are the unseen ones.
+    let recent = window(ms(2020, 10), ms(2020, 12));
+    assert_eq!(
+        months_outside_training(&keys, Some(&recent)),
+        (0..9).collect::<Vec<_>>()
+    );
+    assert!(months_outside_training(&keys, None).is_empty());
 }

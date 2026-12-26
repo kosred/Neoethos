@@ -756,6 +756,9 @@ pub struct DiscoveryConfig {
     /// canonical config digest yet (the documented section 14.8 stamp gap),
     /// so a B9 run must not be deduplicated against a default run by hash.
     pub fitness_table: crate::scoring::FitnessTable,
+    /// Minimum Deflated Sharpe Ratio a screened candidate needs before it can
+    /// be selected: see [`crate::deflated::LuckBenchmark`]. `<= 0` disables it.
+    pub min_deflated_sharpe: f64,
 }
 
 /// Configuration for the prop-firm window-pass gate.
@@ -968,6 +971,7 @@ impl Default for DiscoveryConfig {
             cpcv_min_phi: 0.80,
             cpcv_max_rows: 0,
             max_pbo: 0.5,
+            min_deflated_sharpe: 0.95,
             filtering: crate::genetic::FilteringConfig::default(),
             initial_balance: 100.0,
             // Keep the config-less fallback identical to
@@ -1445,6 +1449,9 @@ impl DiscoveryConfig {
             // knob (deliberate: loosening it should require editing code or
             // raw YAML, not one careless click).
             max_pbo: 0.5,
+            min_deflated_sharpe: model_settings
+                .prop_search_min_deflated_sharpe
+                .clamp(0.0, 1.0),
             filtering,
             // Risky's reference capital is the actual replay capital. A
             // PropFirm balance left in the shared settings must not turn the
@@ -2887,6 +2894,7 @@ pub struct DiscoveryRunProfile {
     /// captured through the same accessors the engine reads. See
     /// [`crate::execution_profile::ExecutionEnvironmentProfile`].
     pub execution: crate::execution_profile::ExecutionEnvironmentProfile,
+    pub min_deflated_sharpe: f64,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -3032,6 +3040,10 @@ fn remedy_for_stage(stage: &str) -> &'static str {
         }
         "passed_quality" => {
             "inspect the recorded net expectancy, Sharpe, drawdown and cost-sensitivity failures."
+        }
+        "passed_luck_test" => {
+            "no candidate beat what luck alone produces over this many tries; a longer history \
+             or a smaller search lowers that bar, lowering the minimum does not create an edge."
         }
         "passed_prop_firm_window" => {
             "inspect per-window losses and the exact configured prop-firm rules."
@@ -12012,8 +12024,8 @@ where
                 target: "neoethos_search::prefilter",
                 count = census.columns_unrankable,
                 sample = ?census.unrankable_sample,
-                 "columns EXCLUDED as unrankable — fewer than the minimum pairwise-complete \
-                  rows, or no variance, in the selection window. They are named and dropped, not \
+                 "columns EXCLUDED as unrankable — a value on too few bars, or no variance, \
+                  in the selection window. They are named and dropped, not \
                  scored 0.0 and left to win a tie-break, which is what the old f32 code did."
             );
         }
@@ -13167,6 +13179,23 @@ fn prefilter_features(
     Ok((frame, census))
 }
 
+/// Smallest share of bars, counted from a column's first valid bar, on which
+/// it must have a value to enter the search vocabulary.
+///
+/// Signal evaluation treats a bar as tradeable only if EVERY column of the gene
+/// is valid there. Outputs that exist only on some bars (one-sided trailing
+/// stops, breakout levels, divergences) therefore silenced whole genes: on
+/// EURUSD H1 the median candidate could trade on about a tenth of the bars.
+const PREFILTER_MIN_POST_WARMUP_COVERAGE: f64 = 0.98;
+
+fn post_warmup_coverage(column: &neoethos_data::FeatureColumnF64) -> f64 {
+    let Some(first) = column.validity.iter().position(|v| v.is_valid()) else {
+        return 0.0;
+    };
+    let tail = &column.validity[first..];
+    tail.iter().filter(|v| v.is_valid()).count() as f64 / tail.len() as f64
+}
+
 /// The prefilter core. When `spec.audit_ranking` is set it also returns the
 /// complete descending score table (every rankable column, not just top-K)
 /// for the ranking audit; production keeps it `false` and pays nothing.
@@ -13306,6 +13335,7 @@ fn prefilter_features_with_ranking(
         instability: f64,
         had_nonfinite: bool,
         rankable: bool,
+        low_coverage: bool,
     }
 
     // Volatility-family purge (opt-in). A purged column is excluded by name
@@ -13350,6 +13380,19 @@ fn prefilter_features_with_ranking(
                 instability: 0.0,
                 had_nonfinite: false,
                 rankable: false,
+                low_coverage: false,
+            };
+        }
+        if post_warmup_coverage(col) < PREFILTER_MIN_POST_WARMUP_COVERAGE {
+            // A gene cannot signal on a bar where any of its columns has no
+            // value, so one sparse column silences the whole gene there.
+            return ColumnScore {
+                idx: col_idx,
+                score: f64::NEG_INFINITY,
+                instability: 0.0,
+                had_nonfinite: false,
+                rankable: false,
+                low_coverage: true,
             };
         }
         if sealed_schema.column_class_flags()[col_idx]
@@ -13368,6 +13411,7 @@ fn prefilter_features_with_ranking(
                 instability: 0.0,
                 had_nonfinite: false,
                 rankable: true,
+                low_coverage: false,
             };
         }
         let mut worst = f64::INFINITY;
@@ -13470,6 +13514,7 @@ fn prefilter_features_with_ranking(
                 instability: 0.0,
                 had_nonfinite,
                 rankable: false,
+                low_coverage: false,
             };
         }
         ColumnScore {
@@ -13478,6 +13523,7 @@ fn prefilter_features_with_ranking(
             instability: best - worst,
             had_nonfinite,
             rankable: true,
+            low_coverage: false,
         }
     };
 
@@ -13681,6 +13727,9 @@ fn prefilter_features_with_ranking(
                     // against the surviving alphabet and simply skip the
                     // roles this column used to fill.
                     purged_template_keeps.push(&features.names[idx]);
+                    continue;
+                }
+                if scored.iter().any(|e| e.idx == idx && e.low_coverage) {
                     continue;
                 }
                 kept.insert(idx);
@@ -14395,6 +14444,35 @@ fn screen_candidates_by_signal_count(
     ))
 }
 
+/// Indices of the monthly periods that do not overlap the window the genetic
+/// search trained on. A month that is only partly inside it counts as seen.
+fn months_outside_training(
+    period_keys: &[i64],
+    training: Option<&crate::funnel_profile::Stage1EvaluationWindow>,
+) -> Vec<usize> {
+    let key_of = |ms: i64| {
+        crate::trial_returns::month_keys_spanning(ms, ms)
+            .first()
+            .copied()
+    };
+    let span = training.and_then(|window| {
+        Some((
+            key_of(window.first_timestamp_ms?)?,
+            key_of(window.last_timestamp_ms?)?,
+        ))
+    });
+    // Without the training window nothing can be called unseen.
+    let Some((first, last)) = span else {
+        return Vec::new();
+    };
+    period_keys
+        .iter()
+        .enumerate()
+        .filter(|&(_, &key)| key < first || key > last)
+        .map(|(index, _)| index)
+        .collect()
+}
+
 fn finalize_candidates_with_progress<F>(
     candidates: Vec<Gene>,
     candidate_metrics: Vec<[f64; 11]>,
@@ -14911,6 +14989,9 @@ where
     });
 
     let filtered_count = filtered.len();
+    // Monthly returns of every screened candidate, for the luck test below.
+    let mut trial_monthly: Vec<(usize, Vec<f64>)> = Vec::new();
+    let mut luck_period_keys: Vec<i64> = Vec::new();
     let mut quality_metrics = Vec::new();
     let mut quality_candidate_indices = Vec::new();
     // Filled by the quality screen below; stays all-zero when the screen is
@@ -15716,6 +15797,7 @@ where
             features.timestamps.first().copied().unwrap_or(0),
             features.timestamps.last().copied().unwrap_or(0),
         );
+        luck_period_keys.clone_from(&trial_period_keys);
         if trial_period_keys.is_empty() {
             tracing::warn!(
                 target: "neoethos_search::trial_returns",
@@ -16082,6 +16164,7 @@ where
                 Vec::with_capacity(screened_rows.len());
             for (candidate, row) in screened_rows {
                 screened.push(candidate);
+                trial_monthly.push((row.candidate_index, row.returns.clone()));
                 chunk_rows.push(row);
             }
             trial_rows_total += chunk_rows.len();
@@ -16451,6 +16534,68 @@ where
                 funnel.add_reject_reason("passed_quality", reason, count);
             }
         }
+    }
+
+    // ── LUCK TEST ──────────────────────────────────────────────────────────
+    // The later gates re-measure candidates on data the search already used,
+    // so with thousands of tries some pure noise clears all of them. Ask what
+    // they cannot: on months the search never trained on, is this Sharpe
+    // beyond what the best of this many tries reaches from nothing?
+    let before_luck_test = filtered.len();
+    if config.min_deflated_sharpe > 0.0 && !filtered.is_empty() {
+        let unseen =
+            months_outside_training(&luck_period_keys, funnel.stage1_evaluation_window.as_ref());
+        let unseen_returns =
+            |returns: &[f64]| -> Vec<f64> { unseen.iter().map(|&i| returns[i]).collect() };
+        let trials: Vec<(usize, Vec<f64>)> = trial_monthly
+            .iter()
+            .map(|(candidate_idx, returns)| (*candidate_idx, unseen_returns(returns)))
+            .collect();
+        match crate::deflated::LuckBenchmark::from_trials(
+            trials.iter().map(|(_, returns)| returns.as_slice()),
+            trials.len(),
+        ) {
+            Ok(luck) => {
+                let passed: std::collections::HashSet<usize> = trials
+                    .iter()
+                    .filter(|(_, returns)| {
+                        luck.probability(returns)
+                            .is_some_and(|p| p >= config.min_deflated_sharpe)
+                    })
+                    .map(|(candidate_idx, _)| *candidate_idx)
+                    .collect();
+                filtered.retain(|(candidate_idx, _)| passed.contains(candidate_idx));
+                tracing::info!(
+                    target: "neoethos_search::funnel",
+                    before = before_luck_test,
+                    after = filtered.len(),
+                    trials = luck.trials_n,
+                    months = unseen.len(),
+                    luck_sharpe_per_month = luck.expected_max_sharpe_per_period,
+                    min_deflated_sharpe = config.min_deflated_sharpe,
+                    "luck test — candidates that beat the best Sharpe luck alone would produce"
+                );
+            }
+            Err(refusal) => {
+                // Not computable is not a pass.
+                tracing::warn!(
+                    target: "neoethos_search::funnel",
+                    reason = %refusal,
+                    months = unseen.len(),
+                    "luck test not computable — no candidate is admitted. Use a longer history, \
+                     or set models.prop_search_min_deflated_sharpe to 0 to run without it."
+                );
+                filtered.clear();
+            }
+        }
+    }
+    funnel.record_stage("passed_luck_test", before_luck_test, filtered.len());
+    if before_luck_test > filtered.len() {
+        funnel.add_reject_reason(
+            "passed_luck_test",
+            "indistinguishable_from_luck",
+            before_luck_test - filtered.len(),
+        );
     }
 
     // Prop-firm window-pass gate. Default behavior in `PropFirm` mode.
@@ -18948,6 +19093,7 @@ pub fn build_discovery_profile(
     // binds it to `_name` with a written justification). Sixteen months of
     // "two runs differ and nobody can say why" is the cost of the old `..`.
     let DiscoveryConfig {
+        min_deflated_sharpe,
         // Not in the run profile yet (section 14.8 stamp gap); bound so a new
         // field can never be added to DiscoveryConfig without this destructure
         // noticing it.
@@ -19188,6 +19334,7 @@ pub fn build_discovery_profile(
         discovery_ledger_cache_dir: discovery_ledger_cache_dir.clone(),
         discovery_ledger_archive_top_n: *discovery_ledger_archive_top_n,
         execution: crate::execution_profile::ExecutionEnvironmentProfile::capture(),
+        min_deflated_sharpe: *min_deflated_sharpe,
     }
 }
 

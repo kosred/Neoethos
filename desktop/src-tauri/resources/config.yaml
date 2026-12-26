@@ -481,6 +481,7 @@ models:
     enabled: false
     minDemoTrades: 100
     forwardTolerance: 0.2
+  prop_search_min_deflated_sharpe: 0.95
 news:
   news_trading_mode: block_on_news
   news_calendar_enabled: true

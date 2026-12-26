@@ -205,7 +205,7 @@ fn assert_same_resolved_discovery_config(actual: &DiscoveryConfig, expected: &Di
             swap_long_pips_per_day, swap_short_pips_per_day,
             pnl_conversion_fee_rate, max_hours, corr_threshold,
             min_trades_per_day, cpcv_embargo_pct, cpcv_purge_pct, cpcv_min_phi,
-            max_pbo, initial_balance, risk_per_trade_min, risk_per_trade_max,
+            max_pbo, min_deflated_sharpe, initial_balance, risk_per_trade_min, risk_per_trade_max,
             high_quality_confidence, max_regime_loss_pct,
             sensitivity_spread_pips, sensitivity_commission_per_lot,
             risky_start_balance, risky_target_balance, risky_horizon_days,

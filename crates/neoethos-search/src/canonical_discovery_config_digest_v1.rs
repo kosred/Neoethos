@@ -62,6 +62,7 @@ pub(crate) fn canonical_discovery_config_digest_v1(
         cpcv_min_phi,
         cpcv_max_rows,
         max_pbo,
+        min_deflated_sharpe,
         filtering,
         initial_balance,
         risk_per_trade_min,
@@ -171,6 +172,9 @@ pub(crate) fn canonical_discovery_config_digest_v1(
     }
     if *holding_horizon_bars != 0 {
         encoder.usize("max_hold_bars", *holding_horizon_bars)?;
+    }
+    if *min_deflated_sharpe > 0.0 {
+        encoder.f64("min_deflated_sharpe", *min_deflated_sharpe)?;
     }
     if let Some(policy) = risky_limits_policy {
         encoder.string("risky_limits_policy", policy.name())?;
@@ -626,6 +630,8 @@ mod tests {
             mode: DiscoveryMode::PropFirm,
             initial_balance: 100_000.0,
             risk_per_trade_max: 0.01,
+            // The historical recipe had no luck test.
+            min_deflated_sharpe: 0.0,
             ..DiscoveryConfig::default()
         })
         .unwrap();

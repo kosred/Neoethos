@@ -1335,6 +1335,11 @@ pub struct ModelsConfig {
     /// later. `min_demo_trades: 100` and `forward_tolerance: 0.20` were
     /// unreachable literals on the last gate before real money.
     pub demo_forward_gate: crate::domain::demo_gate::DemoForwardGateConfig,
+    /// Minimum Deflated Sharpe Ratio a screened candidate needs before it may
+    /// enter a portfolio: the probability that its monthly Sharpe exceeds what
+    /// the best of all screened candidates would reach by luck alone (Bailey &
+    /// López de Prado, 2014). `0.0` disables the gate.
+    pub prop_search_min_deflated_sharpe: f64,
 }
 
 /// Genetic-search runtime knobs — the config-driven replacement for the
@@ -2645,6 +2650,7 @@ impl Default for ModelsConfig {
             // not carry: payoff 2.53 at expectancy -4.18 pips/trade passes a 2.0
             // payoff floor and empties the account.
             prop_search_min_net_expectancy_per_trade: 0.0,
+            prop_search_min_deflated_sharpe: 0.95,
             // Sign only, by default. Raising this is an operator decision about
             // how much in-sample noise to tolerate, not a correctness bound.
             prop_search_min_expectancy_t_stat: 0.0,
