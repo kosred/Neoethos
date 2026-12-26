@@ -131,6 +131,19 @@ fn owning_id(name: &str) -> Option<&'static str> {
         .copied()
 }
 
+/// An id is statically absent when it is excluded as a whole, or when every
+/// output the registry declares for it is excluded one by one (`minmax`).
+fn every_output_statically_excluded(id: &str) -> bool {
+    production_output_exclusion(id, None).is_some()
+        || vector_ta::indicators::registry::get_indicator(id).is_some_and(|info| {
+            info.outputs.len() > 1
+                && info
+                    .outputs
+                    .iter()
+                    .all(|o| production_output_exclusion(id, Some(o.id)).is_some())
+        })
+}
+
 #[test]
 fn all_indicators_produce_columns_or_the_build_fails() {
     assert!(
@@ -169,7 +182,7 @@ fn all_indicators_produce_columns_or_the_build_fails() {
     let excluded = EXPECTED_NON_PRODUCING.len();
     let statically_redundant_ids = ALL_INDICATORS
         .iter()
-        .filter(|id| production_output_exclusion(id, None).is_some())
+        .filter(|id| every_output_statically_excluded(id))
         .count();
     let attemptable = declared - excluded - statically_redundant_ids;
     let producing = per_id.len();
@@ -221,7 +234,7 @@ fn all_indicators_produce_columns_or_the_build_fails() {
         .filter(|id| {
             !per_id.contains_key(**id)
                 && expected_non_producing(id).is_none()
-                && production_output_exclusion(id, None).is_none()
+                && !every_output_statically_excluded(id)
         })
         .collect();
 
