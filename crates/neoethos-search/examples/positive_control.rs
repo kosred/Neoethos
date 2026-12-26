@@ -1,0 +1,421 @@
+//! Positive and negative controls for the discovery chain.
+//!
+//! Runs the canonical research discovery on real EURUSD candles after replacing
+//! ONE base-timeframe feature column with a signal whose strength is known. A
+//! chain that cannot find a planted edge, or that reports one where none was
+//! planted, is broken however good an ordinary run looks.
+//!
+//! * `oracle` - the forward return itself (deliberate look-ahead). The chain
+//!   must export a very profitable portfolio that also holds up on the
+//!   reserved tail.
+//! * `noisy`  - the oracle mixed with noise, correlation `RHO`. Measures how
+//!   strong an edge has to be before the chain keeps it.
+//! * `random` - pure noise. The chain must export nothing.
+//! * `real`   - no replacement (the ordinary run).
+//!
+//! Never trade its output: three of the four modes contain look-ahead or noise
+//! by construction.
+//!
+//! ```text
+//! python scripts/research/export_release_csv.py <release-dir> csv
+//! CSV_DIR=csv MODE=oracle OUT_DIR=out/oracle \
+//!     cargo run --release -p neoethos-search --example positive_control
+//! ```
+//!
+//! Variables (defaults): `MODE` oracle, `RHO` 0.1, `HORIZON` 24 bars,
+//! `START_MS` 2019-01-01, `END_MS` 2025-01-01 (later data stays sealed),
+//! `BASE` H1, `HIGHER` H4,D1, `POP` 200, `GENS` 1000, `MAX_HOURS` 1.0,
+//! `CONFIG_FILE` config.yaml, `LEDGER=1` to keep the per-trial return matrix.
+
+use std::io::BufRead;
+use std::path::{Path, PathBuf};
+
+use anyhow::{Context, Result, ensure};
+use neoethos_data::core::dataset_manifest::ProducerProvenanceEnvelopeV1;
+use neoethos_data::{
+    BarTimestampConvention, CanonicalDatasetIdentity, CanonicalOhlcvPublishRequest,
+    CanonicalTimeframe, CanonicalVolumeRef, FeatureBuildOptions, FeatureCellValidity, FeatureData,
+    FeatureFrame, Ohlcv, QuantitativeFeatureSemantics, load_symbol_dataset_with_timeframes,
+    prepare_multitimeframe_features_with_options, publish_canonical_ohlcv_generation,
+};
+use neoethos_search::data_selection::CanonicalSearchRunInputV2;
+use neoethos_search::{
+    CanonicalTrendbarResearchCostAssumptionsV2, CanonicalTrendbarResearchExecutionContractV3,
+    DiscoveryConfig, PropFirmRiskRules,
+};
+use rand::{Rng, SeedableRng, rngs::StdRng};
+
+fn env(name: &str, default: &str) -> String {
+    std::env::var(name).unwrap_or_else(|_| default.to_string())
+}
+
+fn read_csv(path: &Path, start_ms: i64) -> Result<Ohlcv> {
+    let end_ms: i64 = env("END_MS", "1735689600000").parse()?; // 2025-01-01
+    let file = std::fs::File::open(path).with_context(|| path.display().to_string())?;
+    let mut ts = Vec::new();
+    let (mut o, mut h, mut l, mut c, mut v) = (vec![], vec![], vec![], vec![], vec![]);
+    for line in std::io::BufReader::new(file).lines().skip(1) {
+        let line = line?;
+        let f: Vec<&str> = line.split(',').collect();
+        ensure!(f.len() == 6, "bad csv row: {line}");
+        let t: i64 = f[0].parse()?;
+        if t < start_ms || t >= end_ms {
+            continue;
+        }
+        ts.push(t);
+        o.push(f[1].parse()?);
+        h.push(f[2].parse()?);
+        l.push(f[3].parse()?);
+        c.push(f[4].parse()?);
+        v.push(f[5].parse()?);
+    }
+    Ok(Ohlcv {
+        timestamp: Some(ts),
+        open: o,
+        high: h,
+        low: l,
+        close: c,
+        volume: Some(v),
+    })
+}
+
+fn normal(rng: &mut StdRng) -> f64 {
+    let u1: f64 = rng.random_range(f64::MIN_POSITIVE..1.0);
+    let u2: f64 = rng.random_range(0.0..1.0);
+    (-2.0 * u1.ln()).sqrt() * (std::f64::consts::TAU * u2).cos()
+}
+
+/// Forward return over `horizon` bars in units of causal ATR(14).
+fn forward_return_z(ohlcv: &Ohlcv, horizon: usize) -> Vec<Option<f64>> {
+    let n = ohlcv.close.len();
+    let mut tr = vec![0.0; n];
+    for i in 0..n {
+        let prev = if i == 0 {
+            ohlcv.open[0]
+        } else {
+            ohlcv.close[i - 1]
+        };
+        tr[i] = (ohlcv.high[i] - ohlcv.low[i])
+            .max((ohlcv.high[i] - prev).abs())
+            .max((ohlcv.low[i] - prev).abs());
+    }
+    (0..n)
+        .map(|i| {
+            if i < 14 || i + horizon >= n {
+                return None;
+            }
+            let atr: f64 = tr[i + 1 - 14..=i].iter().sum::<f64>() / 14.0;
+            (atr > 0.0).then(|| {
+                (ohlcv.close[i + horizon] - ohlcv.close[i]) / (atr * (horizon as f64).sqrt())
+            })
+        })
+        .collect()
+}
+
+fn replace_column(
+    features: &mut FeatureFrame,
+    ohlcv: &Ohlcv,
+    mode: &str,
+    rho: f64,
+    horizon: usize,
+) -> Result<Option<String>> {
+    if mode == "real" {
+        return Ok(None);
+    }
+    let target = features
+        .names
+        .iter()
+        .position(|name| name.to_ascii_lowercase().starts_with("rsi"))
+        .context("no base RSI column to replace")?;
+    let z = forward_return_z(ohlcv, horizon);
+    let valid: Vec<f64> = z.iter().flatten().copied().collect();
+    let mean = valid.iter().sum::<f64>() / valid.len() as f64;
+    let sd = (valid.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / valid.len() as f64).sqrt();
+    let mut rng = StdRng::seed_from_u64(20261226);
+    let values: Vec<Option<f64>> = z
+        .iter()
+        .map(|item| {
+            let noise = normal(&mut rng);
+            match mode {
+                "random" => Some(noise),
+                "oracle" => item.map(|v| (v - mean) / sd),
+                "noisy" => item.map(|v| rho * (v - mean) / sd + (1.0 - rho * rho).sqrt() * noise),
+                _ => None,
+            }
+        })
+        .collect();
+    if !matches!(features.data, FeatureData::InMemory(_)) {
+        let every: Vec<usize> = (0..features.n_features()).collect();
+        let batch = features.project_columns(&every, 0..features.n_samples())?;
+        // Move, do not clone: the full H1 cube is several gigabytes.
+        let batch = std::sync::Arc::try_unwrap(batch)
+            .map_err(|_| anyhow::anyhow!("projected feature batch is shared"))?;
+        features.data = FeatureData::InMemory(batch.columns);
+    }
+    let FeatureData::InMemory(columns) = &mut features.data else {
+        anyhow::bail!("expected an in-memory feature frame");
+    };
+    let column = &mut columns[target];
+    for (row, value) in values.iter().enumerate() {
+        match value {
+            Some(v) => {
+                column.values[row] = *v;
+                column.validity[row] = FeatureCellValidity::Valid;
+            }
+            None => {
+                column.values[row] = f64::NAN;
+                column.validity[row] = FeatureCellValidity::MissingInput;
+            }
+        }
+    }
+    Ok(Some(features.names[target].clone()))
+}
+
+fn main() -> Result<()> {
+    tracing_subscriber::fmt()
+        .with_env_filter(env("RUST_LOG", "warn,neoethos_search::funnel=info"))
+        .with_writer(std::io::stderr)
+        .init();
+
+    let csv_dir = PathBuf::from(env("CSV_DIR", "csv"));
+    let out_dir = PathBuf::from(env("OUT_DIR", "target/positive-control"));
+    std::fs::create_dir_all(&out_dir)?;
+    let mode = env("MODE", "oracle");
+    let rho: f64 = env("RHO", "0.1").parse()?;
+    let horizon: usize = env("HORIZON", "24").parse()?;
+    let start_ms: i64 = env("START_MS", "1546300800000").parse()?; // 2019-01-01
+    let base = env("BASE", "H1");
+    let higher = env("HIGHER", "H4,D1");
+    let higher: Vec<&str> = higher.split(',').collect();
+
+    let mut settings = neoethos_core::Settings::from_yaml(env("CONFIG_FILE", "config.yaml"))?;
+    settings.system.symbol = "EURUSD".to_string();
+    settings.system.account_currency = "EUR".to_string();
+    if let Ok(mode_name) = std::env::var("DISCOVERY_MODE") {
+        settings.models.discovery_mode = mode_name.clone();
+        settings.system.trading_mode = mode_name;
+    }
+    // The same process-wide installs as `neoethos-cli` and the desktop app.
+    // Without them features stay un-normalized and many knobs keep defaults.
+    neoethos_search::install_search_runtime_overrides_from_settings(&settings);
+    neoethos_core::system::install_hardware_runtime_overrides_from_settings(&settings);
+    neoethos_data::install_data_runtime_overrides(settings.models.data_runtime.normalize_features);
+
+    let root = tempfile::tempdir()?;
+    let mut timeframes = vec![base.as_str()];
+    timeframes.extend(higher.iter().copied());
+    for tf in &timeframes {
+        let bars = read_csv(&csv_dir.join(format!("{tf}.csv")), start_ms)?;
+        let identity = CanonicalDatasetIdentity::external(
+            "positive-control",
+            "EURUSD",
+            tf.parse::<CanonicalTimeframe>()
+                .map_err(|e| anyhow::anyhow!(e.to_string()))?,
+            BarTimestampConvention::BarOpen,
+        )
+        .map_err(|e| anyhow::anyhow!(e.to_string()))?;
+        let provenance = ProducerProvenanceEnvelopeV1::new(
+            "neoethos.positive-control.v1",
+            tf.as_bytes().to_vec(),
+        )
+        .map_err(|e| anyhow::anyhow!(e.to_string()))?;
+        publish_canonical_ohlcv_generation(CanonicalOhlcvPublishRequest {
+            configured_root: root.path(),
+            identity: &identity,
+            expected_generation: None,
+            provenance: &provenance,
+            ohlcv: &bars,
+            volume: CanonicalVolumeRef::Float64(bars.volume.as_deref().context("volume")?),
+            rows_per_chunk: 65_536,
+        })?;
+    }
+
+    let dataset = load_symbol_dataset_with_timeframes(root.path(), "EURUSD", &timeframes)?;
+    let base_frame = dataset.canonical_frame(&base)?;
+    // Same feature recipe as the CPU research path of `neoethos-cli`:
+    // train-only (first 80%) robust normalization and RollingValidityV5.
+    let feature_options = FeatureBuildOptions {
+        higher_tfs: higher.iter().map(|s| s.to_string()).collect(),
+        normalization_training_rows: Some(
+            neoethos_search::canonical_discovery_normalization_training_rows(
+                base_frame.ohlcv().len(),
+            )?,
+        ),
+        drop_columns_without_normalization_training_support: true,
+        quantitative_semantics: QuantitativeFeatureSemantics::RollingValidityV5,
+        ..FeatureBuildOptions::default()
+    };
+    let mut features =
+        prepare_multitimeframe_features_with_options(&dataset, &base, &feature_options)?;
+    let replaced = replace_column(&mut features, base_frame.ohlcv(), &mode, rho, horizon)?;
+    // `row_window` deep-clones an in-memory parent on every call. Turning the
+    // frame into one full-range view first makes later windows cheap.
+    features = features.row_window(0, features.n_samples())?;
+    println!(
+        "mode={mode} rho={rho} horizon={horizon} rows={} columns={} replaced={replaced:?}",
+        features.n_samples(),
+        features.n_features()
+    );
+    let identity = CanonicalDatasetIdentity::external(
+        "positive-control",
+        "EURUSD",
+        base.parse::<CanonicalTimeframe>()
+            .map_err(|e| anyhow::anyhow!(e.to_string()))?,
+        BarTimestampConvention::BarOpen,
+    )
+    .map_err(|e| anyhow::anyhow!(e.to_string()))?;
+    let input =
+        CanonicalSearchRunInputV2::from_fresh_feature_frame(&identity, &features, &base_frame)
+            .map_err(|e| anyhow::anyhow!(e.to_string()))?;
+
+    let source_sha = "a".repeat(64);
+    let contract = CanonicalTrendbarResearchExecutionContractV3::new(
+        input.receipt().clone(),
+        CanonicalTrendbarResearchCostAssumptionsV2 {
+            symbol: "EURUSD",
+            account_currency: "EUR",
+            assumption_source_id: "neoethos.positive-control.v1",
+            assumption_source_sha256: &source_sha,
+            pip_size: 0.0001,
+            pip_value_per_lot: 9.2,
+            full_spread_pips_assumption: 0.8,
+            slippage_pips_per_fill_assumption: 0.1,
+            commission_account_per_lot_per_fill_assumption: 3.0,
+            swap_long_pips_per_day: -0.6,
+            swap_short_pips_per_day: 0.1,
+            pnl_conversion_fee_rate: 0.0,
+        },
+    )?;
+
+    let mut config =
+        DiscoveryConfig::try_from_settings_for_canonical_trendbar_research(&settings, &contract)?;
+    config.timeframe_label = base.clone();
+    config.evaluation_symbol = "EURUSD".to_string();
+    config.evaluation_account_currency = "EUR".to_string();
+    config.higher_timeframes = higher.iter().map(|s| s.to_string()).collect();
+    config.population = env("POP", "200").parse()?;
+    config.population_auto = false;
+    config.generations = env("GENS", "1000").parse()?;
+    config.max_hours = env("MAX_HOURS", "1.0").parse()?;
+    config.discovery_ledger_enabled = env("LEDGER", "0") == "1";
+    config.discovery_ledger_cache_dir = out_dir.join("ledger").display().to_string();
+    if let Ok(stage1) = std::env::var("STAGE1") {
+        config.runtime_overrides.funnel_stage1_pct = stage1.parse()?;
+    }
+    let config = config.apply_mode_overrides();
+    println!(
+        "config: mode={:?} pop={} gens={} candidates={} portfolio={} risk={}..{} stage1={} wf={} cpcv={} max_pbo={} prop_min_pass={}",
+        config.mode,
+        config.population,
+        config.generations,
+        config.candidate_count,
+        config.portfolio_size,
+        config.risk_per_trade_min,
+        config.risk_per_trade_max,
+        config.runtime_overrides.funnel_stage1_pct,
+        config.walkforward_splits,
+        config.enable_cpcv,
+        config.max_pbo,
+        config.prop_firm_min_pass_rate
+    );
+
+    let tag = format!("{mode}-{rho}");
+    let oos_path = out_dir.join(format!("{tag}-oos.json"));
+    let _ = std::fs::remove_file(&oos_path);
+    let research =
+        neoethos_search::discovery::run_canonical_trendbar_research_discovery_with_holdout_and_research_oos_v3(
+            &input,
+            &config,
+            &contract,
+            PropFirmRiskRules::default(),
+            &oos_path,
+            |progress| eprintln!("progress {progress:?}"),
+        )?;
+    let result = research.discovery_result();
+
+    if let Some(funnel) = &result.funnel_profile {
+        std::fs::write(
+            out_dir.join(format!("{tag}-funnel.json")),
+            serde_json::to_vec_pretty(funnel)?,
+        )?;
+        println!(
+            "outcome={} bottleneck={}",
+            funnel.outcome, funnel.bottleneck_stage
+        );
+        for stage in &funnel.stages {
+            println!("stage {}", serde_json::to_string(stage)?);
+        }
+    }
+    println!(
+        "portfolio={} candidates={}",
+        result.portfolio.len(),
+        result.candidates.len()
+    );
+    let replaced_index = replaced.as_ref().and_then(|name| {
+        result
+            .effective_feature_names
+            .iter()
+            .position(|n| n == name)
+    });
+    println!(
+        "replaced_column_survived_prefilter={}",
+        replaced_index.is_some()
+    );
+    let show = |label: &str, genes: &[neoethos_search::genetic::Gene]| -> Result<()> {
+        for (rank, gene) in genes.iter().take(5).enumerate() {
+            let uses = replaced_index.is_some_and(|index| gene.indices.contains(&index));
+            let mut value = serde_json::to_value(gene)?;
+            if let Some(map) = value.as_object_mut() {
+                map.remove("indices");
+                map.remove("weights");
+            }
+            println!("{label}[{rank}] uses_replaced={uses} {value}");
+        }
+        Ok(())
+    };
+    show("portfolio", &result.portfolio)?;
+    show("candidate", &result.candidates)?;
+    let users = result
+        .candidates
+        .iter()
+        .filter(|gene| replaced_index.is_some_and(|index| gene.indices.contains(&index)))
+        .count();
+    println!(
+        "candidates_using_replaced={users}/{}",
+        result.candidates.len()
+    );
+    println!("oos_written={}", oos_path.exists());
+    let dump = |genes: &[neoethos_search::genetic::Gene]| -> Result<Vec<serde_json::Value>> {
+        genes
+            .iter()
+            .map(|gene| {
+                let mut value = serde_json::to_value(gene)?;
+                if let Some(map) = value.as_object_mut() {
+                    let names: Vec<String> = gene
+                        .indices
+                        .iter()
+                        .map(|&index| {
+                            result
+                                .effective_feature_names
+                                .get(index)
+                                .cloned()
+                                .unwrap_or_else(|| format!("#{index}"))
+                        })
+                        .collect();
+                    map.insert("names".to_string(), serde_json::to_value(names)?);
+                }
+                Ok(value)
+            })
+            .collect()
+    };
+    std::fs::write(
+        out_dir.join(format!("{tag}-genes.json")),
+        serde_json::to_vec(&serde_json::json!({
+            "replaced": replaced,
+            "effective_features": result.effective_feature_names,
+            "candidates": dump(&result.candidates)?,
+            "portfolio": dump(&result.portfolio)?,
+        }))?,
+    )?;
+    Ok(())
+}
