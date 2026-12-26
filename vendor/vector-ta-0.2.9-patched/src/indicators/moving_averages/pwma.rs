@@ -490,7 +490,7 @@ unsafe fn pwma_avx512_vl(
         let high64 = _mm_unpackhi_pd(sum128, sum128);
         let total = _mm_cvtsd_f64(_mm_add_sd(sum128, high64));
 
-        _mm_stream_sd(out.as_mut_ptr().add(i), _mm_set_sd(total));
+        _mm_store_sd(out.as_mut_ptr().add(i), _mm_set_sd(total));
     }
 
     _mm_sfence();
@@ -547,7 +547,7 @@ pub unsafe fn pwma_avx2(
             total = (*data.get_unchecked(start + idx)).mul_add(*weights.get_unchecked(idx), total);
         }
 
-        _mm_stream_sd(out.as_mut_ptr().add(i), _mm_set_sd(total));
+        _mm_store_sd(out.as_mut_ptr().add(i), _mm_set_sd(total));
     }
 
     _mm_sfence();
@@ -591,7 +591,7 @@ pub unsafe fn pwma_avx512_short(
 
         let total = _mm512_reduce_add_pd(acc);
 
-        _mm_stream_sd(out.as_mut_ptr().add(i), _mm_set_sd(total));
+        _mm_store_sd(out.as_mut_ptr().add(i), _mm_set_sd(total));
     }
 
     _mm_sfence();
@@ -689,7 +689,7 @@ pub unsafe fn pwma_avx512_long(
 
         let total = _mm512_reduce_add_pd(acc);
 
-        _mm_stream_sd(out.as_mut_ptr().add(i), _mm_set_sd(total));
+        _mm_store_sd(out.as_mut_ptr().add(i), _mm_set_sd(total));
     }
 
     _mm_sfence();

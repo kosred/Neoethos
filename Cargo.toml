@@ -213,6 +213,10 @@ rlkit = { path = "vendor/rlkit" }
 # whenever a single-output indicator (cols=1) emitted a row-count-
 # style warm value. Reported upstream to VectorAlpha-dev/VectorTA;
 # remove this patch entry once the upstream crate ships a fix.
+# Second local fix (2026-12): `pwma.rs` and `trendflex.rs` stored output
+# with `_mm_stream_sd`, an AMD-only SSE4a instruction, so Intel CPUs died
+# with SIGILL. Replaced by the SSE2 `_mm_store_sd` (same values); the guard
+# is `neoethos-data/tests/vector_ta_cpu_kernel_portability.rs`.
 vector-ta = { path = "vendor/vector-ta-0.2.9-patched" }
 # CubeCL 0.10.0 asks `memory_cleanup()` to release only the calling thread's
 # stream, while CUDA owns separate allocator pools for every initialized stream.
