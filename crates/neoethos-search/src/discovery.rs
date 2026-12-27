@@ -14655,6 +14655,23 @@ fn screen_candidates_by_signal_count(
     ))
 }
 
+/// How many tries the luck test counts: every gene slot the genetic search
+/// scored, including genes it later dropped and candidates an earlier filter
+/// removed. A survivor scored again counts again, which only raises the bar.
+/// Without a record that covers the handed-over candidates there is no count.
+fn luck_trial_count(
+    census: Option<&crate::genetic::GenerationCensusV1>,
+    returned_candidates: usize,
+) -> std::result::Result<usize, String> {
+    census
+        .and_then(|census| usize::try_from(census.generation_evaluation_slots).ok())
+        .filter(|&slots| slots >= returned_candidates)
+        .ok_or_else(|| {
+            "REFUSED: the search did not record how many genes it scored for these candidates."
+                .to_string()
+        })
+}
+
 /// Indices of the monthly periods that do not overlap the window the genetic
 /// search trained on. A month that is only partly inside it counts as seen.
 fn months_outside_training(
@@ -16762,14 +16779,16 @@ where
             .iter()
             .map(|(candidate_idx, returns)| (*candidate_idx, unseen_returns(returns)))
             .collect();
-        // N is every candidate the search handed over, not only those whose
-        // returns reached the replay: the ones an earlier filter threw out were
-        // tries too. Genes the GA scored but did not hand over are still
-        // uncounted.
-        match crate::deflated::LuckBenchmark::from_trials(
-            trials.iter().map(|(_, returns)| returns.as_slice()),
-            ga_returned_candidates,
-        ) {
+        let census = funnel
+            .ga_handoff_v1
+            .as_ref()
+            .and_then(|handoff| handoff.generation_census.as_ref());
+        match luck_trial_count(census, ga_returned_candidates).and_then(|attempts| {
+            crate::deflated::LuckBenchmark::from_trials(
+                trials.iter().map(|(_, returns)| returns.as_slice()),
+                attempts,
+            )
+        }) {
             Ok(luck) => {
                 let passed: std::collections::HashSet<usize> = trials
                     .iter()

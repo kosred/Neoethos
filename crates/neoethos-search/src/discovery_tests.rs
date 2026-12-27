@@ -9137,6 +9137,26 @@ fn prefilter_drops_columns_that_are_missing_on_many_bars_after_warmup() {
 }
 
 #[test]
+fn luck_test_counts_every_scored_gene_and_refuses_without_the_record() {
+    let census = |slots: u64| crate::genetic::GenerationCensusV1 {
+        schema_version: 1,
+        generation_evaluation_slots: slots,
+        // Re-pricing the handed-over genes is not another try.
+        final_policy_replay_evaluation_slots: 200,
+        total_evaluation_slots: slots + 200,
+        whole_run_distinct_genomes: None,
+        archive_entries: 0,
+        final_population: 200,
+        returned_candidates: 200,
+        duplicate_handoff_entries: 0,
+        weekly_vector_archive: None,
+    };
+    assert_eq!(luck_trial_count(Some(&census(600)), 200), Ok(600));
+    assert!(luck_trial_count(None, 200).is_err());
+    assert!(luck_trial_count(Some(&census(199)), 200).is_err());
+}
+
+#[test]
 fn luck_test_months_exclude_every_month_the_search_trained_on() {
     let ms = |year: i32, month: u32| {
         chrono::NaiveDate::from_ymd_opt(year, month, 15)
