@@ -630,6 +630,8 @@ mod tests {
             mode: DiscoveryMode::PropFirm,
             initial_balance: 100_000.0,
             risk_per_trade_max: 0.01,
+            // The historical recipe searched Risky at the live 30% ceiling.
+            risky_risk_band: Some((0.0, 0.30)),
             // The historical recipe had no luck test.
             min_deflated_sharpe: 0.0,
             ..DiscoveryConfig::default()

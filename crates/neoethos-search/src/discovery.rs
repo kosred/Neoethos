@@ -853,7 +853,11 @@ pub fn resolve_discovery_risk_profile(
         shared_band: (shared_min, shared_max),
         risky_band_override: resolve_mode_risk_band(
             settings.risk.risky_min_risk_per_trade,
-            settings.risk.risky_max_risk_per_trade,
+            settings
+                .risk
+                .risky_search_max_risk_per_trade
+                .filter(|max| max.is_finite() && *max > 0.0)
+                .or(settings.risk.risky_max_risk_per_trade),
         ),
         prop_firm_band_override: resolve_mode_risk_band(
             settings.risk.prop_firm_min_risk_per_trade,
@@ -994,13 +998,12 @@ impl Default for DiscoveryConfig {
             // `DiscoveryConfig::from_settings(&Settings::default())`. A failed
             // YAML load must not silently switch the primary Risky policy.
             risk_per_trade_min: 0.0,
-            risk_per_trade_max: 0.30,
+            risk_per_trade_max: 0.02,
             high_quality_confidence: DEFAULT_HIGH_QUALITY_CONFIDENCE,
-            // Decision default (2026-08-09): the Risky 30% ceiling is operator
-            // intent, so the config-less fallback carries the same band as
-            // `from_settings` derives from `risk.risky_max_risk_per_trade`
-            // (min inherits 0.0). Kept in lockstep (divergence test).
-            risky_risk_band: Some((0.0, 0.30)),
+            // The search judges at 2% (`risk.risky_search_max_risk_per_trade`,
+            // operator decision 2026-12-27); the 30% ceiling is a live sizing
+            // limit. Kept in lockstep with `from_settings` (divergence test).
+            risky_risk_band: Some((0.0, 0.02)),
             risky_limits_policy: None,
             prop_firm_risk_band: Some((0.0, 0.01)),
             max_regime_loss_pct: 3.0,
@@ -14676,15 +14679,40 @@ fn luck_trial_count(
 /// The luck benchmark for this run, or why there is none. The label goes into
 /// the stage report: a refusal must not read like a candidate that was scored
 /// and failed.
-fn luck_benchmark<'a>(
+///
+/// `trials` pairs each scored series with whether the single-signal screen made
+/// it. The bar is the highest of the pooled one and one per family, all at the
+/// same count of tries: thousands of near-identical GA genes shrink the pooled
+/// spread of Sharpes, and with it the bar the screen would have to clear. A
+/// family with no series has no bar; one that has series but too few to measure
+/// refuses the whole test.
+fn luck_benchmark(
     census: Option<&crate::genetic::GenerationCensusV1>,
     returned_candidates: usize,
-    series: impl IntoIterator<Item = &'a [f64]>,
+    trials: &[(bool, &[f64])],
 ) -> std::result::Result<crate::deflated::LuckBenchmark, (&'static str, String)> {
     let attempts = luck_trial_count(census, returned_candidates)
         .map_err(|refusal| ("luck_census_refused", refusal))?;
-    crate::deflated::LuckBenchmark::from_trials(series, attempts)
-        .map_err(|refusal| ("luck_benchmark_refused", refusal))
+    let mut strictest = crate::deflated::LuckBenchmark::from_trials(
+        trials.iter().map(|(_, returns)| *returns),
+        attempts,
+    )
+    .map_err(|refusal| ("luck_benchmark_refused", refusal))?;
+    for screen in [true, false] {
+        let family = || trials.iter().filter(move |(family, _)| *family == screen);
+        if family().next().is_none() {
+            continue;
+        }
+        let bar = crate::deflated::LuckBenchmark::from_trials(
+            family().map(|(_, returns)| *returns),
+            attempts,
+        )
+        .map_err(|refusal| ("luck_family_refused", refusal))?;
+        if bar.expected_max_sharpe_per_period > strictest.expected_max_sharpe_per_period {
+            strictest = bar;
+        }
+    }
+    Ok(strictest)
 }
 
 /// Indices of the monthly periods that do not overlap the window the genetic
@@ -14926,6 +14954,12 @@ where
     let ranked_candidate_genes: Vec<Gene> = ranked_candidates
         .iter()
         .map(|(_, gene)| gene.clone())
+        .collect();
+    // For the luck test: which candidates the single-signal screen made.
+    let screen_candidates: std::collections::HashSet<usize> = ranked_candidates
+        .iter()
+        .filter(|(_, gene)| crate::genetic::signal_screen::is_screen_gene(gene))
+        .map(|(candidate_idx, _)| *candidate_idx)
         .collect();
     ensure_gene_artifact_metrics_finite_v1(
         &ranked_candidate_genes,
@@ -16799,11 +16833,16 @@ where
             .ga_handoff_v1
             .as_ref()
             .and_then(|handoff| handoff.generation_census.as_ref());
-        match luck_benchmark(
-            census,
-            ga_returned_candidates,
-            trials.iter().map(|(_, returns)| returns.as_slice()),
-        ) {
+        let by_family: Vec<(bool, &[f64])> = trials
+            .iter()
+            .map(|(candidate_idx, returns)| {
+                (
+                    screen_candidates.contains(candidate_idx),
+                    returns.as_slice(),
+                )
+            })
+            .collect();
+        match luck_benchmark(census, ga_returned_candidates, &by_family) {
             Ok(luck) => {
                 let passed: std::collections::HashSet<usize> = trials
                     .iter()
@@ -16818,7 +16857,9 @@ where
                     target: "neoethos_search::funnel",
                     before = before_luck_test,
                     after = filtered.len(),
-                    trials = luck.trials_n,
+                    attempts = luck.trials_n,
+                    replayed = by_family.len(),
+                    replayed_screen = by_family.iter().filter(|(screen, _)| *screen).count(),
                     months = unseen.len(),
                     luck_sharpe_per_month = luck.expected_max_sharpe_per_period,
                     min_deflated_sharpe = config.min_deflated_sharpe,

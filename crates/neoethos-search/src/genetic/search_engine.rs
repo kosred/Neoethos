@@ -3619,14 +3619,56 @@ fn weekly_generation_selection(
     })
 }
 
-fn attach_weekly_archive_summary(
+/// Score one generation in waves of at most `population` genes, the size the
+/// sizing receipt admitted. Only a first generation with the single-signal
+/// screen in it needs more than one.
+fn score_generation<E, M>(
+    genes: &mut [Gene],
+    config: &EvaluationConfig,
+    evaluation_span_days: f64,
+    population: usize,
+    evaluate: &mut E,
+    cancel_requested: &mut impl FnMut() -> bool,
+) -> Result<(
+    Vec<[f64; 11]>,
+    Option<Vec<crate::scoring::weekly_cadence::WeeklyRollingCadenceReportV1>>,
+)>
+where
+    E: FnMut(&[Gene], &EvaluationConfig) -> Result<M>,
+    M: Into<crate::eval::PopulationEvaluationV1>,
+{
+    let mut metrics = Vec::with_capacity(genes.len());
+    let mut cadence = config.weekly_objective.map(|_| Vec::new());
+    for (index, wave) in genes.chunks_mut(population).enumerate() {
+        if index > 0 && cancel_requested() {
+            bail!("__DISCOVERY_CANCELLED__: cancelled during the single-signal screen");
+        }
+        let observed: crate::eval::PopulationEvaluationV1 = evaluate(wave, config)?.into();
+        observed.apply(wave, config, evaluation_span_days)?;
+        anyhow::ensure!(
+            observed.metrics.len() == wave.len(),
+            "generation evaluator returned {} metric rows for {} candidates",
+            observed.metrics.len(),
+            wave.len()
+        );
+        metrics.extend(observed.metrics);
+        if let (Some(all), Some(reports)) = (&mut cadence, observed.cadence) {
+            all.extend(reports);
+        }
+    }
+    Ok((metrics, cadence))
+}
+
+fn attach_run_census(
     result: &mut SearchResult,
+    signal_screen_slots: Option<u64>,
     summary: Option<profitable_archive::WeeklyArchiveSummaryV1>,
 ) {
-    let Some(summary) = summary else {
-        return;
-    };
     if let Some(census) = &mut result.generation_census_v1 {
+        census.signal_screen_slots = signal_screen_slots;
+        let Some(summary) = summary else {
+            return;
+        };
         census.weekly_vector_archive = Some(super::strategy_gene::WeeklyVectorArchiveCensusV1 {
             capacity: summary.capacity,
             evaluated: summary.evaluated,
@@ -3739,6 +3781,7 @@ pub(crate) fn finish_evaluated_generation(
         generation_census_v1: Some(GenerationCensusV1 {
             schema_version: 1,
             generation_evaluation_slots: evaluation_slots,
+            signal_screen_slots: None,
             final_policy_replay_evaluation_slots: 0,
             total_evaluation_slots: evaluation_slots,
             whole_run_distinct_genomes: None,
@@ -3897,6 +3940,42 @@ fn evolve_search_with_generation_evaluator_v1<F, E, M>(
     max_runtime: Option<Duration>,
     eval_config: Option<EvaluationConfig>,
     sizing_policy: &ExactSearchSizingPolicyV1,
+    evaluate_generation: E,
+    progress_fn: F,
+    cancel_requested: impl FnMut() -> bool,
+) -> Result<SearchResult>
+where
+    F: FnMut(usize, usize, f64, usize, usize),
+    E: FnMut(&[Gene], &EvaluationConfig) -> Result<M>,
+    M: Into<crate::eval::PopulationEvaluationV1>,
+{
+    evolve_search_with_overrides(
+        feature_names,
+        evaluation_span_days,
+        population,
+        generations,
+        max_indicators,
+        max_runtime,
+        eval_config,
+        sizing_policy,
+        current_genetic_search_runtime_overrides(),
+        evaluate_generation,
+        progress_fn,
+        cancel_requested,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn evolve_search_with_overrides<F, E, M>(
+    feature_names: &[String],
+    evaluation_span_days: f64,
+    population: usize,
+    generations: usize,
+    max_indicators: usize,
+    max_runtime: Option<Duration>,
+    eval_config: Option<EvaluationConfig>,
+    sizing_policy: &ExactSearchSizingPolicyV1,
+    genetic_runtime_overrides: super::runtime_overrides::GeneticSearchRuntimeOverrides,
     mut evaluate_generation: E,
     mut progress_fn: F,
     mut cancel_requested: impl FnMut() -> bool,
@@ -3920,7 +3999,6 @@ where
     // All `NEOETHOS_BOT_*` search-engine knobs are resolved through the typed
     // `GeneticSearchRuntimeOverrides` boundary; the inline env reads that
     // used to live here are gone (P0-8).
-    let genetic_runtime_overrides = current_genetic_search_runtime_overrides();
     let resolved_smc_gate = genetic_runtime_overrides.resolved_smc_gate();
     let resolved_selection = genetic_runtime_overrides.resolved_selection();
 
@@ -4064,6 +4142,26 @@ where
         })
         .collect();
 
+    // Each column alone, beside the first generation: same bars, same scoring,
+    // same archive. Selection then breeds from whichever of them score well.
+    let screened = if !genetic_runtime_overrides.signal_screen {
+        Vec::new()
+    } else if generations == 0 || eval_cfg.weekly_objective.is_some() {
+        tracing::warn!(
+            target: "neoethos_search::funnel",
+            "models.search_runtime.signal_screen is on, but the resident GPU route and the \
+             weekly objective do not support it: columns are NOT tried alone in this run"
+        );
+        Vec::new()
+    } else {
+        super::signal_screen::single_signal_genes(n_indicators)
+    };
+    let screened_count = screened.len();
+    let signal_screen_slots = (screened_count > 0)
+        .then(|| u64::try_from(screened_count))
+        .transpose()?;
+    genes.extend(screened);
+
     let mut evaluation_slots = 0_u64;
     let mut evaluated_genomes = HashSet::new();
     // Archive scoring thresholds and selection policy come from the typed
@@ -4073,7 +4171,11 @@ where
     let archive_min_pf = genetic_runtime_overrides.archive_scoring.min_pf;
     let archive_min_sharpe = genetic_runtime_overrides.archive_scoring.min_sharpe;
     let archive_cap = match genetic_runtime_overrides.cpu_research_archive_cap {
-        None => genetic_runtime_overrides.effective_archive_cap(population, generations),
+        // Room of its own: the screen must not push the GA's genes out.
+        None => {
+            genetic_runtime_overrides.effective_archive_cap(population, generations)
+                + screened_count
+        }
         Some(capacity) => {
             anyhow::ensure!(
                 sizing_policy.explicit_cpu_research && eval_cfg.weekly_objective.is_none(),
@@ -4214,6 +4316,7 @@ where
         let generation_census_v1 = Some(GenerationCensusV1 {
             schema_version: 1,
             generation_evaluation_slots: u64::try_from(genes.len())?,
+            signal_screen_slots: None,
             final_policy_replay_evaluation_slots: 0,
             total_evaluation_slots: u64::try_from(genes.len())?,
             whole_run_distinct_genomes: Some(evaluated_genomes.len()),
@@ -4282,18 +4385,16 @@ where
         eval_cfg.smc_gate_threshold = gate_now.clamp(gate_lo, gate_hi);
 
         let evaluation_started = Instant::now();
-        let metrics = evaluate_generation(&genes, &eval_cfg);
-        timing.evaluation += evaluation_started.elapsed();
-        let observation: crate::eval::PopulationEvaluationV1 = metrics?.into();
-        observation.apply(&mut genes, &eval_cfg, evaluation_span_days)?;
-        let cadence = observation.cadence;
-        let metrics = observation.metrics;
-        anyhow::ensure!(
-            metrics.len() == genes.len(),
-            "generation evaluator returned {} metric rows for {} candidates",
-            metrics.len(),
-            genes.len()
+        let observed = score_generation(
+            &mut genes,
+            &eval_cfg,
+            evaluation_span_days,
+            population,
+            &mut evaluate_generation,
+            &mut cancel_requested,
         );
+        timing.evaluation += evaluation_started.elapsed();
+        let (metrics, cadence) = observed?;
         evaluation_slots = evaluation_slots
             .checked_add(u64::try_from(genes.len())?)
             .ok_or_else(|| anyhow!("GA evaluation-slot count overflow"))?;
@@ -4627,7 +4728,7 @@ where
                 &mut cancel_requested,
                 Some(evaluated_genomes.len()),
             )?;
-            attach_weekly_archive_summary(&mut result, weekly_archive_summary);
+            attach_run_census(&mut result, signal_screen_slots, weekly_archive_summary);
             return Ok(result);
         }
 
@@ -4647,7 +4748,7 @@ where
                 &mut cancel_requested,
                 Some(evaluated_genomes.len()),
             )?;
-            attach_weekly_archive_summary(&mut result, weekly_archive_summary);
+            attach_run_census(&mut result, signal_screen_slots, weekly_archive_summary);
             return Ok(result);
         }
 
@@ -4665,7 +4766,7 @@ where
                 &mut cancel_requested,
                 Some(evaluated_genomes.len()),
             )?;
-            attach_weekly_archive_summary(&mut result, weekly_archive_summary);
+            attach_run_census(&mut result, signal_screen_slots, weekly_archive_summary);
             return Ok(result);
         }
 
@@ -4745,11 +4846,14 @@ where
         // pure noise. We detect this state and inject fresh multi-TF
         // templates into 25% of the next population to break the
         // attractor.
-        let zero_trade_count = scored
-            .iter()
-            .filter(|(_, _, g, _)| g.trades_count < 1)
-            .count();
-        let rescue_active = zero_trade_count * 2 > scored.len();
+        // Columns that never trade alone say nothing about the population.
+        let bred = || {
+            scored
+                .iter()
+                .filter(|(_, _, g, _)| !super::signal_screen::is_screen_gene(g))
+        };
+        let zero_trade_count = bred().filter(|(_, _, g, _)| g.trades_count < 1).count();
+        let rescue_active = zero_trade_count * 2 > bred().count();
         let mut rescue_genes: Vec<Gene> = Vec::new();
         if rescue_active {
             let rescue_target = population / 4;
@@ -6579,6 +6683,113 @@ mod evaluated_generation_handoff_tests {
         assert_eq!(census.archive_entries, 0);
         assert_eq!(census.final_population, 200);
         assert!(evaluated_keys.len() <= 600);
+    }
+
+    /// Synthetic bars: every 40th bar is marked, and the price then moves 40
+    /// pips in the marked direction over ten bars. Other columns are noise.
+    #[test]
+    fn signal_screen_tries_each_column_alone_and_counts_every_try() {
+        const ROWS: usize = 2_000;
+        const COLUMNS: usize = 6;
+        const MARKER: usize = 4;
+        let mut state = 11_u64;
+        let mut noise = || {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            (state >> 33) as f64 / (1_u64 << 31) as f64 - 0.5
+        };
+        let mut matrix = Array2::<f64>::zeros((ROWS, COLUMNS));
+        let mut close = vec![1.10; ROWS];
+        let mut drift = 0.0;
+        for row in 1..ROWS {
+            if row % 40 == 10 {
+                drift = 0.0;
+            }
+            close[row] = close[row - 1] + drift + noise() * 0.0002;
+            for column in 0..COLUMNS {
+                matrix[[row, column]] = noise() * 4.0;
+            }
+            matrix[[row, MARKER]] = 0.0;
+            if row % 40 == 0 {
+                let side = if noise() > 0.0 { 1.0 } else { -1.0 };
+                matrix[[row, MARKER]] = side;
+                drift = side * 0.0004;
+            }
+        }
+        let timestamps: Vec<i64> = (0..ROWS as i64)
+            .map(|row| 1_600_000_000_000 + row * 3_600_000)
+            .collect();
+        let features = neoethos_data::test_fixtures::ctrader_test_feature_frame_from_matrix(
+            timestamps.clone(),
+            (0..COLUMNS).map(|column| format!("f{column}")).collect(),
+            matrix,
+        )
+        .expect("feature fixture");
+        let ohlcv = Ohlcv {
+            timestamp: Some(timestamps),
+            open: close.clone(),
+            high: close.iter().map(|price| price + 0.0001).collect(),
+            low: close.iter().map(|price| price - 0.0001).collect(),
+            close,
+            volume: None,
+        };
+        let mut config = EvaluationConfig::for_symbol("EURUSD", "USD", Some(1.10), None, None);
+        config.pip_value = 0.0001;
+        config.pip_value_per_lot = 10.0;
+        config.spread_pips = 1.0;
+        config.commission_per_trade = 0.0;
+        config.swap_long_pips_per_day = 0.0;
+        config.swap_short_pips_per_day = 0.0;
+        config.pnl_conversion_fee_rate = 0.0;
+
+        let policy = ExactSearchSizingPolicyV1::new(false, 3).expect("bounded policy");
+        let search = |signal_screen: bool| {
+            let mut waves = Vec::new();
+            let result = evolve_search_with_overrides(
+                &features.names,
+                80.0,
+                20,
+                3,
+                3,
+                None,
+                Some(config.clone()),
+                &policy,
+                super::super::runtime_overrides::GeneticSearchRuntimeOverrides {
+                    signal_screen,
+                    ..Default::default()
+                },
+                |genes, config| {
+                    waves.push(genes.len());
+                    evaluate_genes_test_oracle(&features, &ohlcv, genes, config)
+                },
+                |_, _, _, _, _| {},
+                || false,
+            )
+            .expect("search");
+            (result, waves)
+        };
+
+        let census = search(false).0.generation_census_v1.unwrap();
+        assert_eq!(census.signal_screen_slots, None);
+        assert_eq!(census.generation_evaluation_slots, 60);
+
+        // Six columns, two directions, four exits, beside the GA's own 60.
+        let (result, waves) = search(true);
+        let census = result.generation_census_v1.as_ref().unwrap();
+        assert_eq!(census.signal_screen_slots, Some(48));
+        assert_eq!(census.generation_evaluation_slots, 108);
+        assert_eq!(waves[..6], [20, 20, 20, 8, 20, 20]);
+
+        let (best, metrics) = result
+            .genes
+            .iter()
+            .zip(&result.metrics)
+            .filter(|(gene, _)| super::super::signal_screen::is_screen_gene(gene))
+            .max_by(|left, right| left.1[0].total_cmp(&right.1[0]))
+            .expect("a profitable single signal is handed over");
+        assert_eq!((best.indices[0], best.weights[0]), (MARKER, 1.0));
+        assert!(metrics[0] > 0.0);
     }
 
     #[test]

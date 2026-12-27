@@ -813,7 +813,8 @@ pub async fn update_settings(
             return response;
         }
         settings.risk.risky_min_risk_per_trade = Some(min);
-        settings.risk.risky_max_risk_per_trade = Some(max);
+        // Not `risky_max_risk_per_trade`: that one is the live ceiling.
+        settings.risk.risky_search_max_risk_per_trade = Some(max);
     }
 
     if payload.prop_firm_search_risk_min.is_some() || payload.prop_firm_search_risk_max.is_some() {
@@ -1156,7 +1157,7 @@ mod tests {
     fn discovery_settings_view_reports_resolved_mode_risk_and_gate() {
         let mut settings = Settings::default();
         settings.risk.risky_min_risk_per_trade = Some(0.03);
-        settings.risk.risky_max_risk_per_trade = Some(0.21);
+        settings.risk.risky_search_max_risk_per_trade = Some(0.21);
         settings.risk.prop_firm_min_risk_per_trade = Some(0.001);
         settings.risk.prop_firm_max_risk_per_trade = Some(0.009);
         settings.risk.high_quality_confidence = 0.70;

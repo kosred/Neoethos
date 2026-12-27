@@ -190,6 +190,11 @@ pub struct GeneticSearchRuntimeOverrides {
     pub smc_gate: SmcGateOverrides,
     pub archive_scoring: ArchiveScoringOverrides,
     pub selection: SelectionPolicyOverrides,
+    /// Try each column alone in the first generation
+    /// ([`super::signal_screen`]). Absent from the identity when off, so runs
+    /// recorded before it existed keep theirs.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub signal_screen: bool,
 }
 
 impl Default for GeneticSearchRuntimeOverrides {
@@ -209,6 +214,7 @@ impl Default for GeneticSearchRuntimeOverrides {
             smc_gate: SmcGateOverrides::default(),
             archive_scoring: ArchiveScoringOverrides::default(),
             selection: SelectionPolicyOverrides::default(),
+            signal_screen: false,
         }
     }
 }
@@ -280,6 +286,7 @@ impl GeneticSearchRuntimeOverrides {
                 survivor_fraction: c.survivor_fraction,
                 temperature: c.selection_temperature,
             },
+            signal_screen: c.signal_screen,
         }
     }
 

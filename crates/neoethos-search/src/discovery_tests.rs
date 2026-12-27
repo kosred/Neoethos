@@ -4771,7 +4771,7 @@ fn desktop_preflight_risk_profile_is_the_discovery_config_source() {
     settings.risk.min_risk_per_trade = 0.002;
     settings.risk.max_risk_per_trade = 0.025;
     settings.risk.risky_min_risk_per_trade = Some(0.04);
-    settings.risk.risky_max_risk_per_trade = Some(0.22);
+    settings.risk.risky_search_max_risk_per_trade = Some(0.22);
     settings.risk.prop_firm_min_risk_per_trade = Some(0.001);
     settings.risk.prop_firm_max_risk_per_trade = Some(0.008);
     settings.risk.high_quality_confidence = 0.72;
@@ -4967,7 +4967,7 @@ fn risk_band_is_clamped_and_ordered() {
     // A config-load failure must keep the primary Risky mode and its band.
     let d = DiscoveryConfig::default();
     assert!((d.risk_per_trade_min - 0.0).abs() < 1e-12);
-    assert!((d.risk_per_trade_max - 0.30).abs() < 1e-12);
+    assert!((d.risk_per_trade_max - 0.02).abs() < 1e-12);
     let from_settings = DiscoveryConfig::from_settings(&neoethos_core::Settings::default());
     assert!((d.risk_per_trade_min - from_settings.risk_per_trade_min).abs() < 1e-12);
     assert!((d.risk_per_trade_max - from_settings.risk_per_trade_max).abs() < 1e-12);
@@ -4984,7 +4984,7 @@ fn each_mode_keeps_its_own_risk_band() {
     let mut settings = neoethos_core::Settings::default();
     settings.risk.min_risk_per_trade = 0.0;
     settings.risk.max_risk_per_trade = 0.03; // shared fallback
-    settings.risk.risky_max_risk_per_trade = Some(0.30);
+    settings.risk.risky_search_max_risk_per_trade = Some(0.30);
     settings.risk.prop_firm_max_risk_per_trade = Some(0.01);
 
     let risky = DiscoveryConfig {
@@ -5019,7 +5019,7 @@ fn risky_survival_policy_keeps_deep_drawdown_and_full_risk_without_prop_rules() 
     settings.system.trading_mode = "risky".into();
     settings.models.discovery_runtime.risky_survival_only = true;
     settings.risk.risky_min_risk_per_trade = Some(0.0);
-    settings.risk.risky_max_risk_per_trade = Some(1.0);
+    settings.risk.risky_search_max_risk_per_trade = Some(1.0);
     let risky = DiscoveryConfig::from_settings(&settings);
     assert_eq!(
         (risky.risk_per_trade_min, risky.risk_per_trade_max),
@@ -5527,6 +5527,27 @@ fn prop_firm_mode_does_not_reimpose_a_fitness_sign_floor() {
 }
 
 #[test]
+fn risky_search_judges_at_two_percent_and_leaves_the_live_ceiling_alone() {
+    let mut settings = neoethos_core::Settings::default();
+    settings.system.trading_mode = "risky".to_string();
+    assert_eq!(settings.risk.risky_max_risk_per_trade, Some(0.30));
+    let band = |settings: &neoethos_core::Settings| {
+        let c = DiscoveryConfig::from_settings(settings).apply_mode_overrides();
+        (c.risk_per_trade_min, c.risk_per_trade_max)
+    };
+    assert_eq!(band(&settings), (0.0, 0.02));
+
+    // Unset: judged at the live ceiling, as before the two were separated.
+    settings.risk.risky_search_max_risk_per_trade = None;
+    assert_eq!(band(&settings), (0.0, 0.30));
+
+    // A fixed-band experiment sets the floor too and keeps its band.
+    settings.risk.risky_search_max_risk_per_trade = Some(0.02);
+    settings.risk.risky_min_risk_per_trade = Some(0.30);
+    assert_eq!(band(&settings), (0.30, 0.30));
+}
+
+#[test]
 fn unset_mode_band_inherits_the_shared_one() {
     // Behaviour when NO per-mode band is set must be pure inheritance of the
     // shared band. The Risky 30% ceiling is now a default (operator decision
@@ -5537,6 +5558,7 @@ fn unset_mode_band_inherits_the_shared_one() {
     settings.risk.max_risk_per_trade = 0.05;
     settings.risk.risky_min_risk_per_trade = None;
     settings.risk.risky_max_risk_per_trade = None;
+    settings.risk.risky_search_max_risk_per_trade = None;
     settings.risk.prop_firm_min_risk_per_trade = None;
     settings.risk.prop_firm_max_risk_per_trade = None;
 
@@ -5562,21 +5584,22 @@ fn mode_band_rejects_nonsense_and_orders_itself() {
     settings.risk.max_risk_per_trade = 0.03;
 
     // A zero / negative / non-finite max means "not set" -> inherit.
+    settings.risk.risky_max_risk_per_trade = None;
     for bad in [Some(0.0), Some(-0.5), Some(f64::NAN)] {
-        settings.risk.risky_max_risk_per_trade = bad;
+        settings.risk.risky_search_max_risk_per_trade = bad;
         let c = DiscoveryConfig::from_settings(&settings);
         assert!((c.risk_per_trade_max - 0.03).abs() < 1e-12, "bad={bad:?}");
     }
 
     // min above max cannot invert the band, and nothing exceeds 100%.
     settings.risk.risky_min_risk_per_trade = Some(0.9);
-    settings.risk.risky_max_risk_per_trade = Some(0.2);
+    settings.risk.risky_search_max_risk_per_trade = Some(0.2);
     let c = DiscoveryConfig::from_settings(&settings);
     assert!(c.risk_per_trade_max >= c.risk_per_trade_min);
     assert!(c.risk_per_trade_max <= 1.0 && c.risk_per_trade_min >= 0.0);
 
     settings.risk.risky_min_risk_per_trade = None;
-    settings.risk.risky_max_risk_per_trade = Some(9.0);
+    settings.risk.risky_search_max_risk_per_trade = Some(9.0);
     let c = DiscoveryConfig::from_settings(&settings);
     assert_eq!(c.risk_per_trade_max, 1.0, "capped at 100% of the account");
 }
@@ -9141,6 +9164,7 @@ fn luck_test_counts_every_scored_gene_and_refuses_without_the_record() {
     let census = |slots: u64| crate::genetic::GenerationCensusV1 {
         schema_version: 1,
         generation_evaluation_slots: slots,
+        signal_screen_slots: None,
         // Re-pricing the handed-over genes is not another try.
         final_policy_replay_evaluation_slots: 200,
         total_evaluation_slots: slots + 200,
@@ -9162,14 +9186,70 @@ fn luck_test_counts_every_scored_gene_and_refuses_without_the_record() {
                 .collect()
         })
         .collect();
-    let label = |census: Option<&crate::genetic::GenerationCensusV1>, rows: usize| {
-        luck_benchmark(census, 200, series.iter().take(rows).map(Vec::as_slice))
+    let ga = |rows: usize| -> Vec<(bool, &[f64])> {
+        series
+            .iter()
+            .take(rows)
+            .map(|row| (false, row.as_slice()))
+            .collect()
+    };
+    let label = |census: Option<&crate::genetic::GenerationCensusV1>, trials: &[(bool, &[f64])]| {
+        luck_benchmark(census, 200, trials)
             .err()
             .map(|(label, _)| label)
     };
-    assert_eq!(label(None, 20), Some("luck_census_refused"));
-    assert_eq!(label(Some(&census(600)), 5), Some("luck_benchmark_refused"));
-    assert_eq!(label(Some(&census(600)), 20), None);
+    assert_eq!(label(None, &ga(20)), Some("luck_census_refused"));
+    assert_eq!(
+        label(Some(&census(600)), &ga(5)),
+        Some("luck_benchmark_refused")
+    );
+    assert_eq!(label(Some(&census(600)), &ga(20)), None);
+
+    // A family with too few series to measure refuses the whole test.
+    let mut thin_screen = ga(20);
+    thin_screen[0].0 = true;
+    assert_eq!(
+        label(Some(&census(600)), &thin_screen),
+        Some("luck_family_refused")
+    );
+}
+
+#[test]
+fn luck_bar_is_the_highest_of_the_pool_and_each_family() {
+    // The screen's Sharpes spread widely. Two hundred GA genes that all score
+    // about the same shrink the pooled spread, and the bar with it.
+    let wave = |shift: f64| -> Vec<f64> {
+        (0..48)
+            .map(|m| f64::from(m * 7 % 11) - 5.0 + shift)
+            .collect()
+    };
+    let screen: Vec<Vec<f64>> = (0..20).map(|k| wave(f64::from(k) * 0.2 - 2.0)).collect();
+    let ga: Vec<Vec<f64>> = (0..200).map(|k| wave(f64::from(k) * 0.0001)).collect();
+    let mut trials: Vec<(bool, &[f64])> = Vec::new();
+    trials.extend(screen.iter().map(|row| (true, row.as_slice())));
+    trials.extend(ga.iter().map(|row| (false, row.as_slice())));
+    let alone = |rows: &[(bool, &[f64])]| {
+        crate::deflated::LuckBenchmark::from_trials(rows.iter().map(|(_, r)| *r), 600)
+            .expect("benchmark")
+            .expected_max_sharpe_per_period
+    };
+    let census = crate::genetic::GenerationCensusV1 {
+        schema_version: 1,
+        generation_evaluation_slots: 600,
+        signal_screen_slots: Some(20),
+        final_policy_replay_evaluation_slots: 0,
+        total_evaluation_slots: 600,
+        whole_run_distinct_genomes: None,
+        archive_entries: 0,
+        final_population: 220,
+        returned_candidates: 220,
+        duplicate_handoff_entries: 0,
+        weekly_vector_archive: None,
+    };
+    let bar = luck_benchmark(Some(&census), 220, &trials).expect("benchmark");
+    assert!(alone(&trials) < alone(&trials[..20]));
+    assert_eq!(bar.expected_max_sharpe_per_period, alone(&trials[..20]));
+    assert_eq!(bar.trials_n, 600);
 }
 
 #[test]
@@ -9267,6 +9347,63 @@ fn pre_search_fits_read_only_the_searched_stage1_rows() {
             assert_ne!(reference.2, inside.2, "{case}: ATR");
         }
     }
+}
+
+/// Bars outside Stage 1 cannot change what the single-signal screen measures,
+/// and so cannot change which genes the GA breeds from (synthetic bars).
+#[test]
+fn signal_screen_scores_read_only_the_stage1_bars() {
+    const ROWS: usize = 800;
+    const STAGE1: std::ops::Range<usize> = 0..200;
+    let mut config = DiscoveryConfig::default();
+    config.runtime_overrides.funnel_stage1_pct = 0.25;
+    config.runtime_overrides.stage1_window = Stage1Window::Earliest;
+    let scores = |factor_of: &dyn Fn(usize) -> f64| {
+        let (timestamps, mut ohlcv) = alternating_close_ohlcv(ROWS);
+        let mut data = ndarray::Array2::<f64>::zeros((ROWS, 3));
+        for row in 0..ROWS {
+            let wave = ((row as f64) * 0.35).sin() * factor_of(row);
+            ohlcv.close[row] = 1.10 + wave * 0.004;
+            ohlcv.open[row] = ohlcv.close[row];
+            ohlcv.high[row] = ohlcv.close[row] + 0.0005;
+            ohlcv.low[row] = ohlcv.close[row] - 0.0005;
+            for column in 0..3 {
+                data[[row, column]] = wave * (column + 1) as f64;
+            }
+        }
+        let names = (0..3).map(|column| format!("f{column}")).collect();
+        let features = neoethos_data::test_fixtures::ctrader_test_feature_frame_from_matrix(
+            timestamps, names, data,
+        )
+        .expect("feature fixture");
+        let rows = SearchRows::resolve(&features, &ohlcv, &config, false).expect("search rows");
+        let mut costs = EvaluationConfig::for_symbol("EURUSD", "USD", Some(1.10), None, None);
+        costs.pip_value = 0.0001;
+        costs.pip_value_per_lot = 10.0;
+        costs.spread_pips = 1.0;
+        costs.commission_per_trade = 0.0;
+        costs.swap_long_pips_per_day = 0.0;
+        costs.swap_short_pips_per_day = 0.0;
+        costs.pnl_conversion_fee_rate = 0.0;
+        crate::genetic::search_engine::evaluate_genes_test_oracle(
+            &rows.stage1_features().expect("stage-1 features"),
+            &rows.stage1_ohlcv(),
+            &crate::genetic::signal_screen::single_signal_genes(3),
+            &costs,
+        )
+        .expect("scores")
+    };
+    let reference = scores(&|_| 1.0);
+    assert_eq!(reference.len(), 24);
+    assert!(reference.iter().any(|metrics| metrics[8] > 0.0), "trades");
+    assert_eq!(
+        reference,
+        scores(&|row| if STAGE1.contains(&row) { 1.0 } else { -3.0 })
+    );
+    assert_ne!(
+        reference,
+        scores(&|row| if STAGE1.contains(&row) { -3.0 } else { 1.0 })
+    );
 }
 
 /// A normalized recipe fits on the Stage-1 rows of the searched history, and a

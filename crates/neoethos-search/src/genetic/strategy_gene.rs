@@ -853,6 +853,10 @@ pub struct WeeklyVectorArchiveCensusV1 {
 pub struct GenerationCensusV1 {
     pub schema_version: u16,
     pub generation_evaluation_slots: u64,
+    /// How many of those slots were single-signal screen genes. None when the
+    /// screen did not run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signal_screen_slots: Option<u64>,
     pub final_policy_replay_evaluation_slots: u64,
     pub total_evaluation_slots: u64,
     /// None means the complete evaluation history was not observed.
