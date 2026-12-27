@@ -1,0 +1,160 @@
+diff --git a/research/2026-12/news/news.py b/research/2026-12/news/news.py
+--- a/research/2026-12/news/news.py
++++ b/research/2026-12/news/news.py
+@@ -70,5 +70,5 @@
+         t, o = self.bars[pair]
+         i = np.searchsorted(t, minute)
+-        return o[i] if i < len(t) and t[i] - minute <= 3 else np.nan
++        return o[i] if i < len(t) and t[i] == minute else np.nan
+ 
+     def move(self, currency, pair, start, end):
+@@ -113,5 +113,5 @@
+             ]
+             both = np.isfinite(gain) & np.isfinite(fee)
+-            if both.any():
++            if both.all():
+                 made[i, k], paid[i, k] = np.mean(np.array(gain)[both]), np.mean(np.array(fee)[both])
+     return made, paid
+@@ -162,4 +162,14 @@
+     d = decide(news, book)
+     made, paid = outcomes(d, book, spread)
++    # Descriptive only. No exit-dependent selection of the initial reaction.
++    scored = pd.to_datetime(d.minute, unit="m").dt.year.between(2014, 2024)
++    for name in SIGNALS:
++        chosen = scored & d[name].ne(0)
++        missing = (~np.isfinite(made[chosen.to_numpy()])).sum(axis=0)
++        print(name, "signals", int(chosen.sum()), "unpriced baskets", dict(zip(EXITS, missing)))
++        if name == "SURPRISE":
++            aligned = d.loc[chosen, name] * d.loc[chosen, "moved"]
++            print("T-1 to T+5 aligned", int(aligned.gt(0).sum()), "of", len(aligned),
++                  "mean bp", aligned.mean())
+     print(f"{len(news)} release minutes, {len(d)} with enough past, by currency {d.currency.value_counts().to_dict()}")
+ 
+@@ -168,9 +178,9 @@
+     for t, o in changed.bars.values():
+         o[t >= cut] *= 1 + rng.normal(0, 0.01, (t >= cut).sum())
+-    later = [(m, c, p, z if m < cut - 60 else {e: -3 * v for e, v in z.items()}) for m, c, p, z in news]
++    later = [(m, c, p, z if m < cut else {e: -3 * v for e, v in z.items()}) for m, c, p, z in news]
+     again = decide(later, changed)
+-    early = lambda x: x[x.minute < cut - 60].drop(columns="pairs").to_numpy()
++    early = lambda x: x[x.minute + SEEN < cut].reset_index(drop=True)
+     before, after = early(d), early(again)
+-    print("decisions before a changed future are the same:", (before == after).all(), "| after it they differ:", len(d) != len(again) or bool((d.moved != again.moved).any()))
++    print("decisions before a changed future are the same:", before.equals(after), "| after it they differ:", len(d) != len(again) or bool((d.moved != again.moved).any()))
+ 
+     grown = np.array([[min(1.0, (end - x.minute - ENTER) / 60) for end in exits(x.minute)] for x in d.itertuples()])
+diff --git a/research/2026-12/news/releases.py b/research/2026-12/news/releases.py
+--- a/research/2026-12/news/releases.py
++++ b/research/2026-12/news/releases.py
+@@ -5,6 +5,6 @@
+    21 September of 2023 and 2024 the stamps are one hour early.
+ 2. Of several releases in the same minute the site prints the time once. The rest carry midnight in
+-   Tehran. They get, in this order: the usual local time of the same release within a year, or the
+-   time of the release that shares at least 80% of its days, counted both ways.
++   Tehran. They use the usual local time of the same release in the preceding year.
++   Omit the partner fallback because same-day releases could be later.
+ """
+ import numpy as np
+@@ -16,6 +16,6 @@
+ }
+ UNITS = {"K": 1e3, "M": 1e6, "B": 1e9, "T": 1e12, "%": 1.0}
+-YEAR = 366  # days on each side that define "usual"
+-# The partner rule picks business inventories for these two; the Census Bureau prints them at 08:30.
++YEAR = 366  # days before the release that define "usual"
++# Retain the original fixed schedules for these two series.
+ FIXED = {("USD", "Retail Sales m/m"): 510, ("USD", "Core Retail Sales m/m"): 510}
+ 
+@@ -45,15 +45,9 @@
+ def usual_time(days, clock, day):
+     """Minute of the day at home that a release has on at least 80% of its timed dates near `day`."""
+-    near = clock[(np.abs(days - day) <= YEAR) & ~np.isnan(clock)]
++    near = clock[(days < day) & (days >= day - YEAR) & ~np.isnan(clock)]
+     if len(near) < 3:
+         return None
+     values, counts = np.unique(near, return_counts=True)
+     return values[counts.argmax()] if counts.max() >= 0.8 * len(near) else None
+-
+-
+-def together(first, second, day):
+-    """How often two releases share their day around `day`: 1 when always, both ways."""
+-    first, second = (set(x[np.abs(x - day) <= YEAR]) for x in (first, second))
+-    return len(first & second) / len(first | second) if len(first) >= 4 else 0.0
+ 
+ 
+@@ -83,13 +77,4 @@
+                 if minute is not None:
+                     found[i], how[i] = minute, "usual"
+-        known = {}  # day -> {release: its minute, given or usual}
+-        for i in np.flatnonzero(~np.isnan(found)):
+-            known.setdefault(days[i], {})[event[i]] = found[i]
+-        for i in np.flatnonzero(np.isnan(found)):
+-            share = {x: together(days[rows_of[event[i]]], days[rows_of[x]], days[i]) for x in known.get(days[i], ())}
+-            family = lambda x: x.split()[0] == event[i].split()[0]  # German with German, French with French
+-            best = max(share, key=lambda x: (round(share[x], 1), family(x)), default=None)
+-            if best is not None and share[best] >= 0.8:
+-                found[i], how[i] = known[days[i]][best], "partner"
+         whens = g.when.tolist()
+         for i in np.flatnonzero(np.isnan(clock) & ~np.isnan(found)):
+diff --git a/research/2026-12/news/test_news_asof.py b/research/2026-12/news/test_news_asof.py
+new file mode 100644
+--- /dev/null
++++ b/research/2026-12/news/test_news_asof.py
+@@ -0,0 +1,58 @@
++"""Synthetic tests for the separate as-of sensitivity run. No external files."""
++from io import StringIO
++
++import numpy as np
++import pandas as pd
++
++from news import Book, decide, outcomes, exits, EXITS
++from releases import releases
++
++
++def history(m):
++    return [(m - i * 1440, "EUR", ["EURUSD"], {"test": 1.0}) for i in range(12, -1, -1)]
++
++
++def signal(q, minute):
++    book = Book.__new__(Book)
++    m = 28000000
++    ticks = [(t + delta, 1.) for t, *_ in history(m)[:-1] for delta in (-1, 5)]
++    ticks.extend([(m - 1, 1.), (m + minute, q)])
++    book.bars = {"EURUSD": tuple(map(np.array, zip(*ticks)))}
++    return decide(history(m), book).MOVE.tolist()
++
++
++def calendar(n, later):
++    # Jan 10 midnight Tehran has no time. Other January observations are 08:30 NY.
++    records = [f"2020-01-{i:02} 13:30:00" for i in range(1, n + 1)]
++    records.append("2020-01-09 20:30:00")
++    records += [f"2020-01-{i} 13:30:00" for i in range(11, 11 + later)]
++    csv = "utc,Currency,Impact,Event,Actual,Forecast\n"
++    csv += "".join(t + ",USD,High,test,2,1\n" for t in records)
++    d = releases(StringIO(csv))
++    return d.loc[d.when.dt.day == 10, "when"].astype(str).tolist()
++
++
++def partial(missing):
++    m = 28000000
++    pairs = ("EURUSD", "GBPUSD")
++    book = Book.__new__(Book)
++    ticks = np.array([m + 6, *exits(m)])
++    book.bars = {p: (ticks, np.ones(4)) for p in pairs}
++    if missing:
++        book.bars["GBPUSD"] = (np.delete(ticks, 1), np.ones(3))
++    spread = pd.DataFrame(1., index=pairs, columns=["entry", *EXITS])
++    d = pd.DataFrame([dict(minute=m, currency="USD", pairs=pairs)])
++    made, paid = outcomes(d, book, spread)
++    assert np.isfinite(made).tolist() == np.isfinite(paid).tolist()
++    return np.isfinite(made)[0].tolist()
++
++
++if __name__ == "__main__":
++    assert signal(1.002, 5) == [1.] and signal(.998, 5) == [-1.]
++    for minute in (6, 7, 8):
++        assert signal(1.002, minute) == signal(.998, minute) == []
++    assert calendar(2, 0) == calendar(2, 1) == []
++    assert calendar(3, 0) == calendar(3, 1) == ["2020-01-10 13:30:00+00:00"]
++    assert partial(False) == [True, True, True]
++    assert partial(True) == [False, True, True]
++    print("Exact-minute, calendar-prefix and basket tests passed")
