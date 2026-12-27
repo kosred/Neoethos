@@ -9,7 +9,8 @@ dropped and counted; nothing is filled in.
 
 Some feeds in the release (EURUSD among them) are stamped in broker server time,
 Europe/Athens, while the engine and live cTrader bars use UTC; those stamps are
-converted. The clock is pinned per feed in CLOCKS and not guessed from the rows,
+converted. Until the week that ended on 2014-11-21 the same feeds carry
+Europe/Berlin time, one hour less (seen in every US jobs report). The clock is pinned per feed in CLOCKS and not guessed from the rows,
 so adding later rows never moves an earlier one. `<out-dir>/manifest.json`
 records the clock and a hash of each CSV. The release files hold both periods:
 only the reader opens them, and it filters on the timestamp.
@@ -25,6 +26,8 @@ import numpy as np
 
 PRICES = ("open", "high", "low", "close")
 BROKER_ZONE = ZoneInfo("Europe/Athens")
+OLD_BROKER_ZONE = ZoneInfo("Europe/Berlin")
+BROKER_ZONE_FROM_MS = 1_416_787_200_000  # stored stamp 2014-11-24 00:00, a Monday
 HOUR_MS = 3_600_000
 DAY_MS = 24 * HOUR_MS
 UNIT_MS = {"M": 60_000, "H": HOUR_MS, "D": DAY_MS, "W": 7 * DAY_MS, "MN": 31 * DAY_MS}
@@ -68,7 +71,8 @@ def check_clock(hourly_ms: np.ndarray, clock: str) -> None:
 def to_utc(stamps_ms: np.ndarray) -> np.ndarray:
     def convert(stamp: int) -> int:
         wall = datetime.fromtimestamp(stamp // 1000, tz=timezone.utc)
-        return int(wall.replace(tzinfo=BROKER_ZONE).timestamp()) * 1000
+        zone = BROKER_ZONE if stamp >= BROKER_ZONE_FROM_MS else OLD_BROKER_ZONE
+        return int(wall.replace(tzinfo=zone).timestamp()) * 1000
 
     return np.fromiter((convert(int(s)) for s in stamps_ms), np.int64, len(stamps_ms))
 

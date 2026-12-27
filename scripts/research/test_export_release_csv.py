@@ -41,6 +41,17 @@ class ExportClockTests(unittest.TestCase):
         np.testing.assert_array_equal(export.to_utc(short), converted[: len(short)])
         self.assertEqual(converted[0], day_ms("2019-03-10T22:00"))
 
+    def test_us_jobs_reports_land_on_their_real_minute(self) -> None:
+        # Stored stamp of the jump in the release, and 08:30 New York in UTC.
+        reports = {
+            "2014-07-03T14:30": "2014-07-03T12:30",
+            "2014-11-07T14:30": "2014-11-07T13:30",
+            "2014-12-05T15:30": "2014-12-05T13:30",
+            "2015-07-02T15:30": "2015-07-02T12:30",
+        }
+        stored = np.array([day_ms(stamp) for stamp in reports], np.int64)
+        self.assertEqual(export.to_utc(stored).tolist(), [day_ms(real) for real in reports.values()])
+
     def test_a_feed_that_contradicts_its_clock_is_refused(self) -> None:
         with self.assertRaises(SystemExit):
             export.check_clock(self.window("2019-05-01"), "utc")
