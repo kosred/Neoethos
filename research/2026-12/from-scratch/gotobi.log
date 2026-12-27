@@ -53,3 +53,9 @@ with the Japanese bank calendar (32 of the days above were holidays)
 2020-24 sell  avg +2.78 pips, total   +973, worst drop  226, yearly Sharpe +1.44, t +3.2, n 350
 2020-24 both  avg +3.60 pips, total  +1261, worst drop  239, yearly Sharpe +1.22, t +2.7, n 350
 by year, both: 2015 -214, 2016 +255, 2017 +598, 2018 +198, 2019 +115, 2020 +312, 2021 +112, 2022 +361, 2023 +8, 2024 +468
+
+pre-registered test 1: sell 09:56, buy back 10:15 (pips per settlement day)
+  2015-19: n 317, gross +1.74, net +0.64 at 1.1, +0.14 at 1.6, -0.26 at 2.0; minus control +0.64, monthly t +0.9 (54 months)
+  2020-24: n 350, gross +2.18, net +1.08 at 1.1, +0.58 at 1.6, +0.18 at 2.0; minus control +1.10, monthly t +1.6 (60 months)
+  all: n 667, gross +1.97, net +0.87 at 1.1, +0.37 at 1.6, -0.03 at 2.0; minus control +0.88, monthly t +1.8 (114 months)
+decision: FAIL (checks met: 4 of 5)

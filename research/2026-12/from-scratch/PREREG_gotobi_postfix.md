@@ -16,4 +16,16 @@ Registered 2026-12-27 and committed before the first run. The code is the last s
 
   Otherwise FAIL and this window is dropped. Any other window is a new registered trial.
 - **Trial count:** 1 registered trial. It is not independent of earlier work: `gotobi.py` had already looked at these data with 8 reversal minutes, 7 clock shifts, 4 cost levels and a delayed fill. Its reversal-minute table suggests the fall happens within two minutes of the fix, so this entry may be too late.
-- **What a PASS would mean:** a candidate only. The one unseen period left is 2025-2026, which stays sealed until Konstantinos approves a single evaluation.
+- **What a PASS would mean:** a candidate only. The one unseen period left is 2025-2026, which stays sealed until the owner approves a single evaluation.
+
+## Result (first run, after commit 91d463bd)
+
+**FAIL**, 4 of 5 checks met. The whole-period monthly t is 1.8, below 2.0. Full output at the end of `gotobi.log`.
+
+| Period | Days | Net pips at 1.1 | Minus control | Monthly t |
+|---|---|---|---|---|
+| 2015-2019 | 317 | +0.64 | +0.64 | 0.9 |
+| 2020-2024 | 350 | +1.08 | +1.10 | 1.6 |
+| All | 667 | +0.87 | +0.88 | 1.8 |
+
+At 2.0 pip the net is -0.03 over the whole period.
