@@ -765,6 +765,10 @@ pub struct DiscoveryConfig {
     /// Fill at the open after a signal instead of one bar later. Research only:
     /// the caller sets it from the base bars the search runs on.
     pub next_open_fills: Option<crate::eval::NextOpenFills>,
+    /// Close positions and drop signals where a cross-validation fold skips
+    /// rows, and give the folds their bar times. Research only; off keeps the
+    /// historical folds, which run as if their parts were adjacent.
+    pub cpcv_cut_folds: bool,
     /// Which named scoring table the GA maximises (docs/autoresearch-loop.md
     /// section 14.7; the autoresearch search-* capability features write this,
     /// read-only to the loop). GaFitness keeps the canonical
@@ -961,6 +965,7 @@ impl Default for DiscoveryConfig {
             // same horizon policy as before the knob existed.
             max_hold_bars: 0,
             next_open_fills: None,
+            cpcv_cut_folds: false,
             population: 1000,
             population_auto: true,
             generations: 10,
@@ -1420,6 +1425,7 @@ impl DiscoveryConfig {
             // exactly the behaviour every run had before the knob existed.
             max_hold_bars: model_settings.exit_policy.max_hold_bars,
             next_open_fills: None,
+            cpcv_cut_folds: false,
             population: model_settings.prop_search_population.max(10),
             population_auto: model_settings.prop_search_population_auto,
             generations: model_settings.prop_search_generations.max(1),
@@ -2923,6 +2929,9 @@ pub struct DiscoveryRunProfile {
     /// Orders filled at the open after the signal, not one bar later.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub next_open_fills: bool,
+    /// CPCV folds with bar times and with cuts where they skip rows.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub cpcv_cut_folds: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -4898,6 +4907,34 @@ fn walkforward_rejection_reasons(
     reasons
 }
 
+/// Which rows of a fold do not follow the row before them in the series.
+fn cuts_between(rows: &[usize]) -> std::sync::Arc<[bool]> {
+    let follows = rows.windows(2).map(|pair| pair[1] != pair[0] + 1);
+    std::iter::once(false)
+        .take(rows.len())
+        .chain(follows)
+        .collect()
+}
+
+/// The per-bar stop base of the whole series, when any gene scales its stop by
+/// it. `None` also for a series too short to have one: fixed pips stand.
+fn cpcv_stop_base<'g>(
+    genes: impl Iterator<Item = &'g Gene>,
+    ohlcv: &Ohlcv,
+    evaluation: &EvaluationConfig,
+) -> Result<Option<Vec<f64>>> {
+    if !genes.into_iter().any(|gene| gene.stop_vol_mult > 0.0) {
+        return Ok(None);
+    }
+    let pip = crate::genetic::adaptive_pip_size(evaluation.pip_value, &evaluation.symbol);
+    match crate::stop_target::adaptive_base_pips_series(&ohlcv.high, &ohlcv.low, &ohlcv.close, pip)
+    {
+        Ok(base) => Ok(Some(base)),
+        Err(crate::stop_target::StopDistanceError::TooShort { .. }) => Ok(None),
+        Err(error) => Err(anyhow::anyhow!("adaptive stop base for CPCV: {error}")),
+    }
+}
+
 fn evaluate_cpcv_gate(
     portfolio: &[Gene],
     // AREA 2 / Stage B (2026-06-09): the GPU population path re-synthesizes each
@@ -5060,16 +5097,6 @@ fn evaluate_cpcv_gate(
     } else {
         return Ok((false, 0, 0.0, None, true));
     };
-    // The folds pass no bar times, so next-open fills go in row by row.
-    let settings_for_rows = |rows: &[usize]| -> Result<crate::eval::BacktestSettings> {
-        let mut settings = settings_template.clone();
-        if let Some(fills) = &settings_template.next_open_fills {
-            let times = ohlcv.timestamp.as_deref().context("CPCV bar times")?;
-            settings.next_open_fills = Some(fills.for_gathered_rows(times, rows));
-        }
-        Ok(settings)
-    };
-
     // Full-series indicators + SMC, computed ONCE and gathered per fold. The SMC
     // arrays carry cross-bar lookback, so they MUST be derived on the full
     // contiguous series and then gathered — never recomputed on a gathered slice.
@@ -5085,39 +5112,62 @@ fn evaluate_cpcv_gate(
         ]);
     }
 
+    let series_times = ohlcv.timestamp.as_deref().unwrap_or_default();
+    let cut_folds = config.cpcv_cut_folds;
+    anyhow::ensure!(
+        !(cut_folds || settings_template.next_open_fills.is_some()) || series_times.len() == full_n,
+        "cut folds and next-open fills need the time of every bar"
+    );
+    // The volatility behind adaptive stops comes from the whole series, as the
+    // SMC rows do: on gathered rows it would jump at every cut.
+    let full_stop_base = if cut_folds {
+        cpcv_stop_base(portfolio.iter().chain(pbo_candidates), ohlcv, &eval_config)?
+    } else {
+        None
+    };
+    // One population evaluation on the rows of one fold. Serialize the device
+    // launch behind GPU_LAUNCH_LOCK so the (possible) outer parallelism never
+    // spins up N GPU clients → VRAM × N → OOM. The CPU-fallback inside the
+    // helper still parallelises across genes.
+    let evaluate_fold = |genes: &[Gene], fold: &[usize]| -> Result<Vec<[f64; 11]>> {
+        let rows: Vec<usize> = fold.iter().map(|row| offset + row).collect();
+        let prices = |series: &[f64]| -> Vec<f64> { rows.iter().map(|&row| series[row]).collect() };
+        let labels = |series: &[i64]| -> Vec<i64> { rows.iter().map(|&row| series[row]).collect() };
+        let mut settings = settings_template.clone();
+        // Without times a fold has no swap, no Friday close and no gap exit.
+        let mut times = Vec::new();
+        if let Some(fills) = &settings_template.next_open_fills {
+            settings.next_open_fills = Some(fills.for_gathered_rows(series_times, &rows));
+        }
+        if cut_folds {
+            times = labels(series_times);
+            settings.cut_before = Some(cuts_between(&rows));
+            settings.adaptive_base_pips = full_stop_base.as_deref().map(|base| prices(base).into());
+        }
+        #[cfg(feature = "gpu")]
+        let _gpu_guard = GPU_LAUNCH_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+        crate::genetic::search_engine::validation_genes_population_gathered_exact(
+            full_indicators.view(),
+            &full_smc,
+            genes,
+            &eval_config,
+            &settings,
+            &rows,
+            &prices(&ohlcv.close),
+            &prices(&ohlcv.high),
+            &prices(&ohlcv.low),
+            &labels(months),
+            &labels(days),
+            &times,
+            population_execution_run,
+        )
+    };
+
     for (_, test_idx) in &splits {
         if test_idx.is_empty() {
             continue;
         }
-        let absolute_idx: Vec<usize> = test_idx.iter().map(|idx| offset + *idx).collect();
-        let close: Vec<f64> = absolute_idx.iter().map(|idx| ohlcv.close[*idx]).collect();
-        let high: Vec<f64> = absolute_idx.iter().map(|idx| ohlcv.high[*idx]).collect();
-        let low: Vec<f64> = absolute_idx.iter().map(|idx| ohlcv.low[*idx]).collect();
-        let fold_months: Vec<i64> = absolute_idx.iter().map(|idx| months[*idx]).collect();
-        let fold_days: Vec<i64> = absolute_idx.iter().map(|idx| days[*idx]).collect();
-
-        // ONE GPU launch over the whole portfolio on this gathered fold. Serialize
-        // the device launch behind GPU_LAUNCH_LOCK so the (possible) outer
-        // parallelism never spins up N GPU clients → VRAM × N → OOM. The
-        // CPU-fallback inside the helper still parallelises across genes.
-        let metrics_per_gene = {
-            #[cfg(feature = "gpu")]
-            let _gpu_guard = GPU_LAUNCH_LOCK.lock().unwrap_or_else(|p| p.into_inner());
-            crate::genetic::search_engine::validation_genes_population_gathered_exact(
-                full_indicators.view(),
-                &full_smc,
-                portfolio,
-                &eval_config,
-                &settings_for_rows(&absolute_idx)?,
-                &absolute_idx,
-                &close,
-                &high,
-                &low,
-                &fold_months,
-                &fold_days,
-                population_execution_run,
-            )?
-        };
+        let metrics_per_gene = evaluate_fold(portfolio, test_idx)?;
         if metrics_per_gene.len() != portfolio.len() {
             anyhow::bail!(
                 "CPCV fold eval returned {} metric rows for {} genes — internal bug",
@@ -5158,30 +5208,7 @@ fn evaluate_cpcv_gate(
     if config.max_pbo > 0.0 && pbo_candidates.len() >= 8 {
         let cands: Vec<Gene> = pbo_candidates.iter().take(64).cloned().collect();
         let eval_pool = |idx: &[usize]| -> Result<Vec<f64>> {
-            let absolute_idx: Vec<usize> = idx.iter().map(|i| offset + *i).collect();
-            let close: Vec<f64> = absolute_idx.iter().map(|i| ohlcv.close[*i]).collect();
-            let high: Vec<f64> = absolute_idx.iter().map(|i| ohlcv.high[*i]).collect();
-            let low: Vec<f64> = absolute_idx.iter().map(|i| ohlcv.low[*i]).collect();
-            let m: Vec<i64> = absolute_idx.iter().map(|i| months[*i]).collect();
-            let d: Vec<i64> = absolute_idx.iter().map(|i| days[*i]).collect();
-            let metrics = {
-                #[cfg(feature = "gpu")]
-                let _gpu_guard = GPU_LAUNCH_LOCK.lock().unwrap_or_else(|p| p.into_inner());
-                crate::genetic::search_engine::validation_genes_population_gathered_exact(
-                    full_indicators.view(),
-                    &full_smc,
-                    &cands,
-                    &eval_config,
-                    &settings_for_rows(&absolute_idx)?,
-                    &absolute_idx,
-                    &close,
-                    &high,
-                    &low,
-                    &m,
-                    &d,
-                    population_execution_run,
-                )?
-            };
+            let metrics = evaluate_fold(&cands, idx)?;
             Ok(metrics
                 .into_iter()
                 .map(|arr| BacktestMetrics::from_metric_array(arr).net_profit)
@@ -19447,6 +19474,7 @@ pub fn build_discovery_profile(
         // DiscoveryConfig without this destructure noticing it.
         max_hold_bars: _max_hold_bars @ _,
         next_open_fills,
+        cpcv_cut_folds,
         timeframe_label,
         evaluation_symbol,
         evaluation_account_currency,
@@ -19555,6 +19583,7 @@ pub fn build_discovery_profile(
     } = runtime_overrides;
     DiscoveryRunProfile {
         next_open_fills: next_open_fills.is_some(),
+        cpcv_cut_folds: *cpcv_cut_folds,
         risky_survival_only: *risky_survival_only,
         risky_account_experiment_v3: *risky_account_experiment_v3,
         risky_minimum_weekly_entries: *risky_minimum_weekly_entries,

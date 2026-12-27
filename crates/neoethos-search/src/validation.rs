@@ -2421,6 +2421,7 @@ mod tests {
             adaptive_rr: 2.0,
             hold_overrides: None,
             next_open_fills: None,
+            cut_before: None,
         }
     }
 

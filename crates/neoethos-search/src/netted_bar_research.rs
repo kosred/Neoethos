@@ -234,8 +234,8 @@ impl PreparedNettedCanonicalBarResearchV1 {
             "netted bar preparation requires complete aligned OHLC with at least two rows"
         );
         ensure!(
-            settings.next_open_fills.is_none(),
-            "netted bar replay fills at the close; it does not support next-open fills"
+            settings.next_open_fills.is_none() && settings.cut_before.is_none(),
+            "netted bar replay supports neither next-open fills nor cut folds"
         );
         for row in 0..n {
             ensure!(

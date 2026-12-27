@@ -1977,8 +1977,10 @@ fn validation_genes_scenarios_inner(
 ///     REAL per-bar confidence into the risk sizer. The kernel recomputes the
 ///     identical confidence on-device (pointwise), so risk-based sizing matches.
 ///
-/// `timestamps` is passed empty (`&[]`) so the backtest uses index-delta carry —
-/// EXACTLY as the serial CPCV path does (`fast_evaluate_strategy_core(..., &[], ...)`).
+/// `gathered_timestamps` is empty for the historical folds, which then have no
+/// swap, no Friday close and no gap exit. Cut folds
+/// (`DiscoveryConfig::cpcv_cut_folds`) pass one time per row and a template with
+/// `cut_before` and, for adaptive genes, the stop base of the whole series.
 ///
 /// Per-gene `sl_pips`/`tp_pips` use the SAME finite-positive-else-20/40 fallback
 /// `discovery_backtest_settings` applies, so SL/TP exits match the serial run.
@@ -1997,36 +1999,7 @@ pub(crate) fn validation_genes_population_gathered_exact(
     gathered_low: &[f64],
     gathered_months: &[i64],
     gathered_days: &[i64],
-    exact_run: &crate::population_execution_evidence_v1::ExactPopulationExecutionRunV1<'_>,
-) -> Result<Vec<[f64; 11]>> {
-    validation_genes_population_gathered_inner(
-        full_indicators,
-        full_smc,
-        genes,
-        config,
-        settings_template,
-        absolute_idx,
-        gathered_close,
-        gathered_high,
-        gathered_low,
-        gathered_months,
-        gathered_days,
-        exact_run,
-    )
-}
-
-fn validation_genes_population_gathered_inner(
-    full_indicators: ndarray::ArrayView2<'_, f64>,
-    full_smc: &[crate::eval::SmcRow],
-    genes: &[Gene],
-    config: &EvaluationConfig,
-    settings_template: &BacktestSettings,
-    absolute_idx: &[usize],
-    gathered_close: &[f64],
-    gathered_high: &[f64],
-    gathered_low: &[f64],
-    gathered_months: &[i64],
-    gathered_days: &[i64],
+    gathered_timestamps: &[i64],
     exact_run: &crate::population_execution_evidence_v1::ExactPopulationExecutionRunV1<'_>,
 ) -> Result<Vec<[f64; 11]>> {
     crate::historical_evaluation_authority::require_historical_evaluation_authority_v1()?;
@@ -2048,6 +2021,7 @@ fn validation_genes_population_gathered_inner(
         || gathered_low.len() != fold_n
         || gathered_months.len() != fold_n
         || gathered_days.len() != fold_n
+        || !(gathered_timestamps.is_empty() || gathered_timestamps.len() == fold_n)
     {
         bail!(
             "gathered per-bar arrays must all have length {} (the fold index count)",
@@ -2093,7 +2067,7 @@ fn validation_genes_population_gathered_inner(
     // gathered validation scales the stop by volatility exactly like scoring (the
     // base series is open-independent, so gathered high/low/close suffice). CPCV
     // keeps `risk_based_sizing` true so the gene's per-bar confidence drives
-    // sizing; empty `timestamps` ⇒ index-delta carry, identical to the serial path.
+    // sizing.
     let mut settings = settings_template.clone();
     let stop_vol_mults = resolve_adaptive_stops(
         genes,
@@ -2103,6 +2077,10 @@ fn validation_genes_population_gathered_inner(
         config,
         &mut settings,
     )?;
+    if settings_template.adaptive_base_pips.is_some() {
+        // The volatility of gathered rows jumps at every cut.
+        settings.adaptive_base_pips = settings_template.adaptive_base_pips.clone();
+    }
     let inputs = crate::eval::PopulationEvalInputs {
         close: gathered_close,
         high: gathered_high,
@@ -2115,7 +2093,7 @@ fn validation_genes_population_gathered_inner(
         short_thr: &short_thr,
         month_idx: gathered_months,
         day_idx: gathered_days,
-        timestamps: &[],
+        timestamps: gathered_timestamps,
         sl_pips: &sl_pips,
         tp_pips: &tp_pips,
         stop_vol_mult: &stop_vol_mults,
@@ -2129,7 +2107,11 @@ fn validation_genes_population_gathered_inner(
         .seal_evaluation_with_timestamp_mode(
             &settings,
             crate::exact_resident_dataset_authority_v1::ExactResidentDatasetViewRequestV1::OrderedIndices(absolute_idx),
-            crate::population_execution_evidence_v1::ExactPopulationTimestampModeV1::DisabledIndexDelta,
+            if gathered_timestamps.is_empty() {
+                crate::population_execution_evidence_v1::ExactPopulationTimestampModeV1::DisabledIndexDelta
+            } else {
+                crate::population_execution_evidence_v1::ExactPopulationTimestampModeV1::Canonical
+            },
         )
         .map_err(anyhow::Error::new)?;
     Ok(crate::eval::validation_backtest_population_with_evidence(

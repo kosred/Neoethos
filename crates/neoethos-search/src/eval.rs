@@ -613,6 +613,10 @@ pub struct BacktestSettings {
     /// Fill an order at the open after its signal, as live trading does. `None`
     /// fills one bar later, at that bar's close. CPU research only.
     pub next_open_fills: Option<NextOpenFills>,
+    /// For rows gathered from separate parts of a series: whether a row does not
+    /// follow the one before it. No position and no signal passes such a cut; an
+    /// open position ends at the last close before it. CPU research only.
+    pub cut_before: Option<std::sync::Arc<[bool]>>,
     /// Run-level account stopping/observation policy, separate from the
     /// per-entry geometry above. Absent preserves historical CPU arithmetic.
     pub risky_account_experiment: Option<RiskyAccountExperimentV1>,
@@ -779,6 +783,7 @@ impl Default for BacktestSettings {
             adaptive_rr: 2.0,
             hold_overrides: None,
             next_open_fills: None,
+            cut_before: None,
         }
     }
 }
@@ -1424,6 +1429,11 @@ fn evaluate_strategy_with_ledger_core<const RECORD_TRADES: bool>(
         .next_open_fills
         .as_ref()
         .map(|fills| (fills.at(timestamps, n), fills.bar_ms));
+    let cuts = settings.cut_before.as_deref().unwrap_or(&[]);
+    assert!(
+        cuts.is_empty() || cuts.len() == n,
+        "the cuts are for other rows"
+    );
     // A fill at the open holds its first bar in full: the stop, the target and
     // the holding time all count from that bar.
     let (entry_bar_held, entry_bar_ms) = match &next_open {
@@ -1435,6 +1445,11 @@ fn evaluate_strategy_with_ledger_core<const RECORD_TRADES: bool>(
         let timestamp = timestamps.get(i).copied().unwrap_or(0);
         let (session_close, session_block_entry) =
             weekend_session_policy(timestamp, settings.kill_zones_enabled && use_timestamps);
+        let last_before_cut = cuts.get(i + 1) == Some(&true);
+        // The signal is from the other side of the cut, or a fill at this close
+        // would never see another bar.
+        let cut_block_entry =
+            cuts.get(i) == Some(&true) || (last_before_cut && next_open.is_none());
         // Per-bar spread cost. When `session_spread_profile` is unset
         // these collapse to the loop-invariant scalar, which the
         // optimiser is free to hoist; the explicit per-bar form keeps
@@ -1500,7 +1515,7 @@ fn evaluate_strategy_with_ledger_core<const RECORD_TRADES: bool>(
             // the trade was peeking at the very bar it was supposed to
             // execute on. This 1-bar shift removes that intra-bar look-ahead.
             let s = signals[i - 1];
-            if s != 0 && !session_block_entry {
+            if s != 0 && !session_block_entry && !cut_block_entry {
                 // max_trades_per_day gate
                 if settings.max_trades_per_day > 0 && day_trade_count >= settings.max_trades_per_day
                 {
@@ -1623,6 +1638,7 @@ fn evaluate_strategy_with_ledger_core<const RECORD_TRADES: bool>(
                     settings.risky_account_experiment.is_some(),
                 )
                 .or_else(|| session_close.then_some((close[i], TradeExitReason::SessionClose)))
+                .or_else(|| last_before_cut.then_some((close[i], TradeExitReason::DataGap)))
             };
             let new_accounting = settings.risky_account_experiment.is_some();
             // Explicit OHLC path: stop first on a dual touch, otherwise the

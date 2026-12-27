@@ -92,6 +92,7 @@ pub(crate) fn canonical_discovery_config_digest_v1(
         discovery_ledger_cache_dir,
         discovery_ledger_archive_top_n,
         next_open_fills,
+        cpcv_cut_folds,
     } = config;
 
     let mut encoder = CanonicalDigestEncoderV1::new();
@@ -176,6 +177,9 @@ pub(crate) fn canonical_discovery_config_digest_v1(
     }
     if next_open_fills.is_some() {
         encoder.boolean("next_open_fills_v1", true)?;
+    }
+    if *cpcv_cut_folds {
+        encoder.boolean("cpcv_cut_folds_v1", true)?;
     }
     if *min_deflated_sharpe > 0.0 {
         encoder.f64("min_deflated_sharpe", *min_deflated_sharpe)?;

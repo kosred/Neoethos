@@ -9491,3 +9491,12 @@ fn normalization_fits_exactly_the_searched_stage1_rows() {
     // A recipe saved before the Stage-1 fit still runs; it is only reported.
     assert!(rows.check_normalization_fit(Some(&recipe(None))).is_ok());
 }
+
+#[test]
+fn a_fold_is_cut_only_where_it_skips_rows() {
+    assert_eq!(
+        cuts_between(&[4, 5, 6, 9, 10, 20]).as_ref(),
+        [false, false, false, true, false, true]
+    );
+    assert!(cuts_between(&[]).is_empty());
+}

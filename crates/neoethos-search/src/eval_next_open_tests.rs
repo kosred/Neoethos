@@ -215,3 +215,94 @@ fn unusable_bars_and_saved_policies_are_refused() {
     evaluation.next_open_fills = Some(fills);
     assert!(serde_json::to_string(&evaluation).is_err());
 }
+
+/// Trades of the gathered `parts` of a series, in one evaluation with cuts.
+fn cut_trades(
+    bars: &Ohlcv,
+    parts: &[std::ops::Range<usize>],
+    signals: &[i8],
+    open: bool,
+) -> Vec<Trade> {
+    let rows: Vec<usize> = parts.iter().cloned().flatten().collect();
+    let gather = |series: &[f64]| rows.iter().map(|&row| series[row]).collect::<Vec<_>>();
+    let times = bars.timestamp.as_ref().expect("timestamps");
+    let mut settings = policy(6, open.then(|| NextOpenFills::new(bars).expect("fills")));
+    settings.cut_before = Some(
+        rows.iter()
+            .enumerate()
+            .map(|(at, &row)| at > 0 && rows[at - 1] + 1 != row)
+            .collect(),
+    );
+    simulate_trades_core(
+        &gather(&bars.close),
+        &gather(&bars.high),
+        &gather(&bars.low),
+        &rows.iter().map(|&row| times[row]).collect::<Vec<_>>(),
+        &rows.iter().map(|&row| signals[row]).collect::<Vec<_>>(),
+        &settings,
+    )
+}
+
+#[test]
+fn a_cut_fold_trades_like_its_parts_alone() {
+    let bars = market(21, 1_000, true);
+    let signals: Vec<i8> = (0..1_000).map(|row| [1, 0, -1, 0, 0][row % 5]).collect();
+    let parts = [100..303, 303..400, 611..702];
+    for open in [false, true] {
+        let gathered = cut_trades(&bars, &parts, &signals, open);
+        // Rows 303.. follow row 302, so the first two parts are one.
+        let alone: Vec<Trade> = [100..400, 611..702]
+            .into_iter()
+            .flat_map(|part| trades(&bars, part, &signals, 6, open))
+            .collect();
+        let whole: Vec<&Trade> = gathered
+            .iter()
+            .filter(|trade| trade.exit_reason != Some(TradeExitReason::DataGap))
+            .collect();
+        assert!(whole.len() > 40);
+        assert_eq!(
+            format!("{whole:?}"),
+            format!("{:?}", alone.iter().collect::<Vec<_>>())
+        );
+        assert!(
+            gathered.len() <= whole.len() + 1,
+            "one cut ends one trade at most"
+        );
+    }
+}
+
+#[test]
+fn a_cut_settles_at_the_last_close_before_it_and_drops_the_signal() {
+    let mut bars = market(5, 60, true);
+    // Quiet enough that no stop or target is in reach.
+    for series in [
+        &mut bars.open,
+        &mut bars.high,
+        &mut bars.low,
+        &mut bars.close,
+    ] {
+        series
+            .iter_mut()
+            .for_each(|price| *price = 1.1 + (*price - 1.1) / 20.0);
+    }
+    let close_trade = |signal_at: usize, open: bool| {
+        let mut signals = [0_i8; 60];
+        signals[signal_at] = 1;
+        cut_trades(&bars, &[10..20, 40..50], &signals, open)
+    };
+    for open in [false, true] {
+        // Entered at bar 18, cut after bar 19.
+        let held = close_trade(17, open);
+        assert_eq!(held.len(), 1);
+        assert_eq!(held[0].exit_reason, Some(TradeExitReason::DataGap));
+        assert_eq!(held[0].exit_time, Some(20 * HOUR));
+        let entry = if open { bars.open[18] } else { bars.close[18] };
+        let hours = if open { 2.0 } else { 1.0 };
+        let pips = (bars.close[19] - entry) / PIP - 1.0 - 0.6 * hours / 24.0;
+        assert!((held[0].pnl - (pips * 9.2 - 6.0)).abs() < 1e-6);
+        // The signal of the last bar before the cut never fills.
+        assert!(close_trade(19, open).is_empty());
+        // At the last bar only a fill at its open still sees a price move.
+        assert_eq!(close_trade(18, open).len(), usize::from(open));
+    }
+}

@@ -996,19 +996,24 @@ pub struct HoldingSearchV1 {
     /// Fills at the open after the signal. Absent for fills one bar later.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     next_open_fills: bool,
+    /// Cross-validation folds end positions where they skip rows.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    cpcv_cut_folds: bool,
 }
 
 impl HoldingSearchV1 {
     /// `None` when nothing here differs from a plain run, so such a run keeps
     /// the hash it had before this was recorded.
     fn resolve(
-        max_hold_bars: usize,
-        next_open_fills: bool,
+        config: &DiscoveryConfig,
         knobs: &crate::genetic::GeneticSearchRuntimeOverrides,
     ) -> Option<Self> {
-        (max_hold_bars > 0 || knobs.signal_screen || next_open_fills).then(|| Self {
-            max_hold_bars,
+        let next_open_fills = config.next_open_fills.is_some();
+        let plain = config.max_hold_bars == 0 && !next_open_fills && !config.cpcv_cut_folds;
+        (!plain || knobs.signal_screen).then(|| Self {
+            max_hold_bars: config.max_hold_bars,
             next_open_fills,
+            cpcv_cut_folds: config.cpcv_cut_folds,
             signal_screen_hold_bars: knobs
                 .signal_screen
                 .then(|| knobs.signal_screen_hold_bars.clone()),
@@ -1266,8 +1271,7 @@ pub fn build_population_auto_search_authority_v1(
         weekly_search_limits: weekly_limits,
         weekly_scoring_identity,
         holding_search: HoldingSearchV1::resolve(
-            config.max_hold_bars,
-            config.next_open_fills.is_some(),
+            config,
             &crate::genetic::current_genetic_search_runtime_overrides(),
         ),
     };
@@ -2085,14 +2089,29 @@ mod tests {
         let (config, receipt) = cpu_selection_authority_fixture();
         let authority =
             build_population_auto_search_authority_v1(&config, &receipt, 10.0, false).unwrap();
-        let fills = |max_hold_bars: usize, next_open: bool, screen: Option<&[usize]>| {
+        let bars = neoethos_data::Ohlcv {
+            timestamp: Some(vec![1, 2]),
+            open: vec![1.0; 2],
+            high: vec![1.0; 2],
+            low: vec![1.0; 2],
+            close: vec![1.0; 2],
+            volume: None,
+        };
+        let hash = |max_hold_bars: usize, rule: &str, screen: Option<&[usize]>| {
+            let config = DiscoveryConfig {
+                max_hold_bars,
+                next_open_fills: (rule == "next open")
+                    .then(|| crate::eval::NextOpenFills::new(&bars).unwrap()),
+                cpcv_cut_folds: rule == "cut folds",
+                ..config.clone()
+            };
             let knobs = crate::genetic::GeneticSearchRuntimeOverrides {
                 signal_screen: screen.is_some(),
                 signal_screen_hold_bars: screen.unwrap_or(&[0]).to_vec(),
                 ..Default::default()
             };
             let mut changed = authority.clone();
-            changed.holding_search = HoldingSearchV1::resolve(max_hold_bars, next_open, &knobs);
+            changed.holding_search = HoldingSearchV1::resolve(&config, &knobs);
             changed.search_config_hash = changed.computed_search_config_hash_v1().unwrap();
             let encoded = serde_json::to_vec(&changed).unwrap();
             let restored: PopulationAutoSearchAuthorityV1 =
@@ -2101,21 +2120,21 @@ mod tests {
             assert_eq!(restored, changed);
             restored.search_config_hash
         };
-        let hash = |max_hold_bars, screen| fills(max_hold_bars, false, screen);
-        assert_eq!(hash(0, None), authority.search_config_hash);
+        assert_eq!(hash(0, "", None), authority.search_config_hash);
         let distinct: std::collections::HashSet<String> = [
-            hash(0, None),
-            hash(8, None),
-            hash(0, Some(&[0])),
-            hash(8, Some(&[0])),
-            hash(0, Some(&[0, 1, 2, 4, 8, 16, 24])),
-            hash(0, Some(&[24, 16, 8, 4, 2, 1, 0])),
-            fills(0, true, None),
-            fills(8, true, None),
+            hash(0, "", None),
+            hash(8, "", None),
+            hash(0, "", Some(&[0])),
+            hash(8, "", Some(&[0])),
+            hash(0, "", Some(&[0, 1, 2, 4, 8, 16, 24])),
+            hash(0, "", Some(&[24, 16, 8, 4, 2, 1, 0])),
+            hash(0, "next open", None),
+            hash(8, "next open", None),
+            hash(0, "cut folds", None),
         ]
         .into_iter()
         .collect();
-        assert_eq!(distinct.len(), 8);
+        assert_eq!(distinct.len(), 9);
     }
 
     #[test]

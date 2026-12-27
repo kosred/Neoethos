@@ -43,6 +43,7 @@
 //! raises highs; `stage1-columns.txt` in `OUT_DIR` and the lines of
 //! `RUST_LOG=neoethos_search::generation_digest=trace` must stay the same),
 //! `COLUMNS_ONLY=1` to stop once `stage1-columns.txt` is written,
+//! `CPCV_CUTS=1` to end positions where a cross-validation fold skips rows,
 //! `FILL` next_close (one bar after the signal) or next_open (as live fills),
 //! `LEDGER=1` to keep the per-trial return matrix,
 //! `RANKING_AUDIT=1` to write the prefilter score table and stop before the GA.
@@ -604,6 +605,7 @@ fn main() -> Result<()> {
         )?),
         other => anyhow::bail!("FILL={other}: use next_close or next_open"),
     };
+    config.cpcv_cut_folds = env("CPCV_CUTS", "0") == "1";
     let config = config.apply_mode_overrides();
     println!(
         "config: fill_at_next_open={} mode={:?} pop={} gens={} candidates={} portfolio={} risk={}..{} stage1={} wf={} cpcv={} max_pbo={} prop_min_pass={}",
