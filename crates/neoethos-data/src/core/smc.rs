@@ -3,15 +3,25 @@ use super::features::{FeatureCellValidity, FeatureColumnF64};
 use super::smc_log1p_exact_v1::smc_log1p_exact_v1;
 use super::timestamps::validate_canonical_millisecond_timestamps;
 use anyhow::{Result, ensure};
-use chrono::{Datelike, TimeZone, Timelike, Utc};
+use chrono::{TimeZone, Timelike, Utc};
 use std::collections::HashMap;
 
 /// Semantic v3 replaces the platform-dependent FVG-age `ln_1p` call with the
-/// shared fixed-order CPU/CUDA authority. Semantic-v2 feature/search artifacts
-/// are migration inputs only and must be refused until regenerated under v3.
-pub const SMC_SEMANTIC_VERSION: u32 = 3;
+/// shared fixed-order CPU/CUDA authority. Semantic v4 takes NDOG/NWOG against
+/// the close just before the new day or week, and starts weeks on Sunday.
+/// Artifacts of older versions are migration inputs only and must be refused
+/// until regenerated.
+pub const SMC_SEMANTIC_VERSION: u32 = 4;
 pub const SMC_V2_ARTIFACT_MIGRATION_POLICY: &str =
     "refuse semantic-v2 SMC artifacts; require a new content-addressed v3 generation";
+
+/// UTC day and week of a bar, for the opening gaps. Weeks start on Sunday: a
+/// UTC feed opens its week on Sunday evening and a broker-clock feed on Monday
+/// 00:00, and both must see the weekend gap. The CUDA kernel computes the same.
+fn smc_gap_periods(timestamp_ms: i64) -> (i64, i64) {
+    let day = timestamp_ms.div_euclid(86_400_000);
+    (day, (day + 4).div_euclid(7))
+}
 
 pub fn compute_smc_feature_columns(ohlcv: &Ohlcv) -> Vec<(String, Vec<f64>)> {
     let n = ohlcv.len();
@@ -156,8 +166,6 @@ pub fn compute_smc_feature_columns(ohlcv: &Ohlcv) -> Vec<(String, Vec<f64>)> {
     let mut asian_range_set = false;
 
     // For NWOG/NDOG
-    let mut prev_day_close = f64::NAN;
-    let mut prev_week_close = f64::NAN;
     let mut last_day: i64 = -1;
     let mut last_week: i64 = -1;
 
@@ -248,26 +256,19 @@ pub fn compute_smc_feature_columns(ohlcv: &Ohlcv) -> Vec<(String, Vec<f64>)> {
                 asian_range_set = false;
             }
 
-            // NWOG/NDOG: New Day/Week Opening Gaps
-            let day_key = dt.ordinal() as i64 + dt.year() as i64 * 400;
-            let week_key = dt.iso_week().week() as i64 + dt.year() as i64 * 60;
-
+            // NWOG/NDOG: the first open of a new day or week against the close
+            // of the bar just before it.
+            let (day_key, week_key) = smc_gap_periods(t_ms);
             if day_key != last_day {
-                if prev_day_close.is_finite() {
-                    // Gap between previous day close and current open
-                    let gap = open - prev_day_close;
-                    ndog[i] = gap / running_atr.max(1e-10);
+                if i > 0 {
+                    ndog[i] = (open - ohlcv.close[i - 1]) / running_atr.max(1e-10);
                 }
-                prev_day_close = if i > 0 { ohlcv.close[i - 1] } else { close };
                 last_day = day_key;
             }
-
             if week_key != last_week {
-                if prev_week_close.is_finite() {
-                    let gap = open - prev_week_close;
-                    nwog[i] = gap / running_atr.max(1e-10);
+                if i > 0 {
+                    nwog[i] = (open - ohlcv.close[i - 1]) / running_atr.max(1e-10);
                 }
-                prev_week_close = if i > 0 { ohlcv.close[i - 1] } else { close };
                 last_week = week_key;
             }
 
@@ -1300,8 +1301,7 @@ pub fn compute_smc_feature_columns_f64(ohlcv: &Ohlcv) -> Result<Vec<FeatureColum
                 asian_set = false;
             }
 
-            let day = (date.year(), date.ordinal());
-            let week = (date.year(), date.iso_week().week());
+            let (day, week) = smc_gap_periods(timestamps[row]);
             if last_day.is_some_and(|previous| previous != day) && running_atr[row] <= EPS {
                 smc_validity_mut(&mut validity_by_name, "smc_ndog")?[row] =
                     FeatureCellValidity::ZeroDenominator;

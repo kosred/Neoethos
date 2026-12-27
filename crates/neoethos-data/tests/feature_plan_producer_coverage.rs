@@ -248,8 +248,8 @@ fn smc_validity_contract_has_its_own_semantic_version() {
         .expect("SMC manifest row");
     assert_eq!(
         row.semantic_version(),
-        3,
-        "semantic-v3 binds fixed-order CPU/CUDA FVG-age log1p plus calendar, warmup, denominator, and FVG-magnet validity; semantic-v2 artifacts must be regenerated"
+        4,
+        "semantic-v4 takes NDOG/NWOG against the close before the period, with Sunday-start weeks; older artifacts must be regenerated"
     );
 }
 

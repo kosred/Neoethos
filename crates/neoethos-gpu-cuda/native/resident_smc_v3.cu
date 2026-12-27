@@ -140,41 +140,13 @@ __device__ __forceinline__ std::int64_t positive_mod_v3(std::int64_t value,
   return remainder < 0 ? remainder + divisor : remainder;
 }
 
-__device__ __forceinline__ bool leap_year_v3(std::int64_t year) {
-  return year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
-}
-
 struct CivilTimeV3 {
   std::int64_t year;
   int month;
   int day;
-  int ordinal;
   int hour;
   int minute;
-  int iso_week;
 };
-
-__device__ __forceinline__ std::int64_t days_from_civil_v3(std::int64_t year,
-                                                           unsigned int month,
-                                                           unsigned int day) {
-  year -= month <= 2U ? 1 : 0;
-  const std::int64_t era = floor_div_v3(year, 400);
-  const unsigned int year_of_era = static_cast<unsigned int>(year - era * 400);
-  const unsigned int shifted_month = month > 2U ? month - 3U : month + 9U;
-  const unsigned int day_of_year = (153U * shifted_month + 2U) / 5U + day - 1U;
-  const unsigned int day_of_era = year_of_era * 365U + year_of_era / 4U -
-                                  year_of_era / 100U + day_of_year;
-  return era * 146097 + static_cast<std::int64_t>(day_of_era) - 719468;
-}
-
-__device__ __forceinline__ int weekday_monday_one_v3(std::int64_t epoch_days) {
-  return static_cast<int>(positive_mod_v3(epoch_days + 3, 7)) + 1;
-}
-
-__device__ __forceinline__ int weeks_in_year_v3(std::int64_t year) {
-  const int january_first = weekday_monday_one_v3(days_from_civil_v3(year, 1U, 1U));
-  return january_first == 4 || (january_first == 3 && leap_year_v3(year)) ? 53 : 52;
-}
 
 __device__ __forceinline__ bool civil_time_v3(std::int64_t timestamp_ms,
                                               CivilTimeV3* output) {
@@ -201,28 +173,12 @@ __device__ __forceinline__ bool civil_time_v3(std::int64_t timestamp_ms,
   const int month = static_cast<int>(shifted_month) + (shifted_month < 10U ? 3 : -9);
   year += month <= 2 ? 1 : 0;
 
-  constexpr int kMonthOffsets[12] = {0, 31, 59, 90, 120, 151,
-                                     181, 212, 243, 273, 304, 334};
-  int ordinal = kMonthOffsets[month - 1] + static_cast<int>(day);
-  if (month > 2 && leap_year_v3(year)) {
-    ++ordinal;
-  }
-  const int weekday = weekday_monday_one_v3(epoch_days);
-  int iso_week = (ordinal - weekday + 10) / 7;
-  if (iso_week < 1) {
-    iso_week = weeks_in_year_v3(year - 1);
-  } else if (iso_week > weeks_in_year_v3(year)) {
-    iso_week = 1;
-  }
-
   output->year = year;
   output->month = month;
   output->day = static_cast<int>(day);
-  output->ordinal = ordinal;
   output->hour = static_cast<int>(millis_of_day / kMillisecondsPerHour);
   output->minute = static_cast<int>(
       (millis_of_day % kMillisecondsPerHour) / kMillisecondsPerMinute);
-  output->iso_week = iso_week;
   return true;
 }
 
@@ -451,8 +407,6 @@ __global__ void resident_smc_parent_features_f64_v3(
   double asian_high = -kPositiveInfinityV3;
   double asian_low = kPositiveInfinityV3;
   bool asian_range_set = false;
-  double previous_day_close = canonical_nan_v3();
-  double previous_week_close = canonical_nan_v3();
   std::int64_t last_day_key = -1;
   std::int64_t last_week_key = -1;
   double atr_sum = 0.0;
@@ -530,22 +484,21 @@ __global__ void resident_smc_parent_features_f64_v3(
       values[kAsianRange] = (row_close - asian_low) / (asian_high - asian_low);
     }
 
-    const std::int64_t day_key = civil.ordinal + civil.year * 400;
-    const std::int64_t week_key = civil.iso_week + civil.year * 60;
+    // Opening gaps as in smc.rs: UTC days, weeks starting on Sunday.
+    const std::int64_t day_key = floor_div_v3(timestamps[row], 86400000);
+    const std::int64_t week_key = floor_div_v3(day_key + 4, 7);
     const bool day_changed = day_key != last_day_key;
     const bool week_changed = week_key != last_week_key;
     if (day_changed) {
-      if (isfinite(previous_day_close)) {
-        values[kNdog] = (row_open - previous_day_close) / max_v3(running_atr, 1.0e-10);
+      if (row > 0) {
+        values[kNdog] = (row_open - close[row - 1]) / max_v3(running_atr, 1.0e-10);
       }
-      previous_day_close = row > 0 ? close[row - 1] : row_close;
       last_day_key = day_key;
     }
     if (week_changed) {
-      if (isfinite(previous_week_close)) {
-        values[kNwog] = (row_open - previous_week_close) / max_v3(running_atr, 1.0e-10);
+      if (row > 0) {
+        values[kNwog] = (row_open - close[row - 1]) / max_v3(running_atr, 1.0e-10);
       }
-      previous_week_close = row > 0 ? close[row - 1] : row_close;
       last_week_key = week_key;
     }
     if ((hour == 7 || hour == 13) && minute < 30 && row >= 1) {

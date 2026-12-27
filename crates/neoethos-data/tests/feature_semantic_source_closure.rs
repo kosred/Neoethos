@@ -99,13 +99,13 @@ fn embedded_semantic_sources_match_current_canonical_source_bytes() {
 }
 
 #[test]
-fn smc_semantic_v3_binds_the_shared_exact_logarithm_authority() {
+fn smc_semantic_v4_binds_the_shared_exact_logarithm_authority() {
     let row = production_feature_producer_manifest_v1()
         .expect("embedded producer manifest")
         .into_iter()
         .find(|row| row.producer() == ProductionFeatureProducerId::SmartMoneyConcept)
         .expect("SMC producer row");
-    assert_eq!(row.semantic_version(), 3);
+    assert_eq!(row.semantic_version(), 4);
     assert!(
         row.semantic_sources()
             .entries()
