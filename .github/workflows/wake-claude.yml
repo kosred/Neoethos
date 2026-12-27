@@ -1,13 +1,17 @@
 name: Wake Claude
 
-# Calls a Claude scheduled task when a comment or issue is written here, so it is read at
-# once. Unlike the other workflows this one is automatic: it only sends one request.
+# Calls a Claude scheduled task when a comment, a review or a new issue is written here, so
+# it is read at once. Unlike the other workflows this one is automatic: it only sends one
+# request. Comments and issues use the copy on the default branch; reviews use the copy in
+# the pull request, so a branch needs this file for its reviews to count.
 #
 # Needs two Actions secrets, both from claude.ai/code/routines (the task's API trigger):
 #   CLAUDE_FIRE_URL and CLAUDE_FIRE_TOKEN
 on:
   issue_comment:
     types: [created]
+  pull_request_review:
+    types: [submitted]
   issues:
     types: [opened]
 
@@ -19,7 +23,7 @@ jobs:
     # Claude ends its own comments with <!-- claude --> so they do not wake it again.
     if: >-
       contains(fromJSON('["kosred", "chatgpt-codex-connector[bot]"]'), github.event.sender.login) &&
-      !contains(github.event.comment.body || github.event.issue.body || '', '<!-- claude -->')
+      !contains(github.event.comment.body || github.event.review.body || github.event.issue.body || '', '<!-- claude -->')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -29,16 +33,22 @@ jobs:
           FIRE_URL: ${{ secrets.CLAUDE_FIRE_URL }}
           FIRE_TOKEN: ${{ secrets.CLAUDE_FIRE_TOKEN }}
         # The written text is read from the event file, never pasted into the script.
+        # The reply is not printed: the log is public and the reply holds the session link.
         run: |
           if [ -z "$FIRE_URL" ] || [ -z "$FIRE_TOKEN" ]; then
             echo "::warning::CLAUDE_FIRE_URL or CLAUDE_FIRE_TOKEN is not set; nothing sent."
             exit 0
           fi
-          jq '{text: ("sender=\(.sender.login) url=\(.comment.html_url // .issue.html_url)\n\n\(.comment.body // .issue.body // "")"[0:60000])}' \
+          status=$(jq '{text: ("sender=\(.sender.login) url=\(.comment.html_url // .review.html_url // .issue.html_url)\n\n\(.comment.body // .review.body // .issue.body // "")"[0:60000])}' \
             "$GITHUB_EVENT_PATH" |
-          curl --fail-with-body --silent --show-error --max-time 60 -X POST "$FIRE_URL" \
-            -H "Authorization: Bearer $FIRE_TOKEN" \
-            -H "anthropic-version: 2023-06-01" \
-            -H "anthropic-beta: experimental-cc-routine-2026-04-01" \
-            -H "Content-Type: application/json" \
-            --data-binary @-
+            curl --silent --show-error --max-time 60 --output reply.json --write-out '%{http_code}' -X POST "$FIRE_URL" \
+              -H "Authorization: Bearer $FIRE_TOKEN" \
+              -H "anthropic-version: 2023-06-01" \
+              -H "anthropic-beta: experimental-cc-routine-2026-04-01" \
+              -H "Content-Type: application/json" \
+              --data-binary @-)
+          if [ "$status" != 200 ]; then
+            echo "::error::The task was not started (HTTP $status): $(jq -r '.error.message // empty' reply.json 2>/dev/null)"
+            exit 1
+          fi
+          echo "Task started."
