@@ -20,10 +20,12 @@
 //!   or the gates lose it". `TARGET` is the name prefix of the column to
 //!   replace (default `rsi`); a force-kept family such as `fp_` reaches the GA
 //!   whatever the prefilter thinks of it.
+//! * `next_range` - high minus low of the next bar, a one-bar leak. Only to see
+//!   that `SUFFIX_PROBE` finds it.
 //! * `real`   - no replacement (the ordinary run).
 //!
-//! Never trade its output: three of the four modes contain look-ahead or noise
-//! by construction.
+//! Never trade its output: most modes contain look-ahead or noise by
+//! construction.
 //!
 //! ```text
 //! python scripts/research/export_release_csv.py <release-dir> csv
@@ -36,13 +38,16 @@
 //! `BASE` H1, `HIGHER` H4,D1, `POP` 200, `GENS` 1000, `MAX_HOURS` 1.0,
 //! `CONFIG_FILE` config.yaml, `PINS` the approved sha256 per timeframe
 //! (required for `real`), `SUFFIX_PROBE` to change every bar the search must not
-//! have seen (`exact` and `aligned` mirror prices, `volume` scales volume; compare
-//! runs with `RUST_LOG=neoethos_search::generation_digest=trace`), `LEDGER=1` to keep the per-trial return matrix,
+//! have seen (`exact` and `aligned` mirror prices, `volume` scales volume, `range`
+//! raises highs; `stage1-columns.txt` in `OUT_DIR` and the lines of
+//! `RUST_LOG=neoethos_search::generation_digest=trace` must stay the same),
+//! `COLUMNS_ONLY=1` to stop once `stage1-columns.txt` is written,
+//! `LEDGER=1` to keep the per-trial return matrix,
 //! `RANKING_AUDIT=1` to write the prefilter score table and stop before the GA.
 
 use std::collections::BTreeMap;
 use std::io::BufRead;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use anyhow::{Context, Result, ensure};
 use neoethos_data::core::dataset_manifest::ProducerProvenanceEnvelopeV1;
@@ -110,12 +115,16 @@ fn parse_pins(pins: &str) -> Result<BTreeMap<String, String>> {
     Ok(parsed)
 }
 
+/// The bars that open at `cut_ms` or later.
+fn bars_from(bars: &Ohlcv, cut_ms: i64) -> std::ops::Range<usize> {
+    let times = bars.timestamp.as_deref().unwrap_or_default();
+    times.partition_point(|&t| t < cut_ms)..times.len()
+}
+
 /// Mirror every bar from `cut_ms` on around `pivot`. What the search did before
 /// that moment must not change.
 fn mirror_from(bars: &mut Ohlcv, cut_ms: i64, pivot: f64) {
-    let timestamps = bars.timestamp.as_deref().unwrap_or_default();
-    let start = timestamps.partition_point(|&t| t < cut_ms);
-    for i in start..timestamps.len() {
+    for i in bars_from(bars, cut_ms) {
         let flip = |price: f64| 2.0 * pivot - price;
         bars.open[i] = flip(bars.open[i]);
         bars.close[i] = flip(bars.close[i]);
@@ -124,14 +133,36 @@ fn mirror_from(bars: &mut Ohlcv, cut_ms: i64, pivot: f64) {
 }
 
 fn scale_volume_from(bars: &mut Ohlcv, cut_ms: i64) {
-    let start = bars
-        .timestamp
-        .as_deref()
-        .unwrap_or_default()
-        .partition_point(|&t| t < cut_ms);
-    for volume in bars.volume.iter_mut().flat_map(|v| &mut v[start..]) {
+    let later = bars_from(bars, cut_ms);
+    for volume in bars.volume.iter_mut().flat_map(|v| &mut v[later.clone()]) {
         *volume = 3.0 * *volume + 1.0;
     }
+}
+
+/// Raise the highs from `cut_ms` on by one and two ranges in turn. A mirror
+/// keeps every bar's high minus low, so it cannot show who reads that.
+fn widen_from(bars: &mut Ohlcv, cut_ms: i64) {
+    for (step, i) in bars_from(bars, cut_ms).enumerate() {
+        let range = (bars.high[i] - bars.low[i]).max(0.0001);
+        bars.high[i] += range * (1 + step % 2) as f64;
+    }
+}
+
+/// One digest per column over the rows up to the end of Stage 1. It shows a
+/// leak even in a column the search never picks.
+fn column_digests(features: &FeatureFrame, end: usize) -> Result<String> {
+    let mut lines = String::new();
+    for index in 0..features.n_features() {
+        let batch = features.project_columns(&[index], 0..end)?;
+        let column = &batch.columns[0];
+        let mut digest = Sha256::new();
+        for (value, validity) in column.values.iter().zip(&column.validity) {
+            digest.update(value.to_bits().to_le_bytes());
+            digest.update([*validity as u8]);
+        }
+        lines += &format!("{} {:x}\n", column.name, digest.finalize());
+    }
+    Ok(lines)
 }
 
 fn duration_ms(tf: &str) -> Result<i64> {
@@ -248,6 +279,11 @@ fn replace_column(
                 "random" => Some(noise),
                 "rule" => Some(marked_candle_rule(ohlcv, row)),
                 "marker" => Some(marked_body(ohlcv, row).unwrap_or(0.0)),
+                // Reads one bar ahead: a leakage check has to find it.
+                "next_range" => ohlcv
+                    .high
+                    .get(row + 1)
+                    .map(|high| high - ohlcv.low[row + 1]),
                 "oracle" => item.map(|v| (v - mean) / sd),
                 "noisy" => item.map(|v| rho * (v - mean) / sd + (1.0 - rho * rho).sqrt() * noise),
                 _ => None,
@@ -370,9 +406,9 @@ fn main() -> Result<()> {
         loaded.push((*tf, read_csv(&bytes, start_ms)?));
     }
     let probe = env("SUFFIX_PROBE", "none");
+    let base_times = loaded[0].1.timestamp.clone().context("base timestamps")?;
+    let fit = stage1_rows(&settings, &base, &base_times)?;
     if probe != "none" {
-        let base_times = loaded[0].1.timestamp.clone().context("base timestamps")?;
-        let fit = stage1_rows(&settings, &base, &base_times)?;
         let last = fit.end - 1;
         let base_ms = duration_ms(&base)?;
         let stage1_close = base_times[last] + base_ms;
@@ -399,18 +435,17 @@ fn main() -> Result<()> {
                 "aligned" => mirror_from(bars, aligned, aligned_pivot),
                 "exact" => mirror_from(bars, first_open, exact_pivot),
                 "volume" => scale_volume_from(bars, first_open),
-                other => anyhow::bail!("SUFFIX_PROBE={other}: use aligned, exact or volume"),
+                "range" => widen_from(bars, first_open),
+                other => {
+                    anyhow::bail!("SUFFIX_PROBE={other}: use aligned, exact, volume or range")
+                }
             }
-            let times = bars.timestamp.as_deref().unwrap_or_default();
             let from = if probe == "aligned" {
                 aligned
             } else {
                 first_open
             };
-            changed.push(format!(
-                "{tf}:{}",
-                times.len() - times.partition_point(|&t| t < from)
-            ));
+            changed.push(format!("{tf}:{}", bars_from(bars, from).len()));
         }
         println!(
             "SUFFIX_PROBE={probe}: Stage 1 is rows {fit:?}, bars changed {}",
@@ -480,6 +515,20 @@ fn main() -> Result<()> {
         features.n_samples(),
         features.n_features()
     );
+    ensure!(
+        features.n_samples() == base_times.len(),
+        "features have {} rows, the base series {}",
+        features.n_samples(),
+        base_times.len()
+    );
+    std::fs::write(
+        out_dir.join("stage1-columns.txt"),
+        column_digests(&features, fit.end)?,
+    )?;
+    if env("COLUMNS_ONLY", "0") == "1" {
+        println!("COLUMNS_ONLY=1: stopped before the search");
+        return Ok(());
+    }
     let identity = CanonicalDatasetIdentity::external(
         "positive-control",
         "EURUSD",
@@ -705,6 +754,24 @@ mod tests {
         let mut settings = neoethos_core::Settings::default();
         settings.models.discovery_runtime.funnel_stage1_pct = 0.25;
         assert_eq!(stage1_rows(&settings, "H1", &times).expect("rows"), 0..960);
+        settings.models.prop_search_max_rows = 1_201;
+        assert_eq!(
+            stage1_rows(&settings, "H1", &times).expect("rows"),
+            2_639..2_939
+        );
+    }
+
+    #[test]
+    fn widening_changes_the_later_ranges_a_mirror_keeps() {
+        let bars = b"t,o,h,l,c,v\n1,1.0,1.25,0.75,1.0,5\n2,1.0,1.5,1.0,1.25,5\n";
+        let range = |bars: &Ohlcv, row: usize| bars.high[row] - bars.low[row];
+        let original = read_csv(bars, 0).expect("bars");
+        let (mut mirrored, mut widened) = (original.clone(), original.clone());
+        mirror_from(&mut mirrored, 2, 1.0);
+        widen_from(&mut widened, 2);
+        assert_eq!(range(&mirrored, 1), range(&original, 1));
+        assert_eq!(range(&widened, 1), 2.0 * range(&original, 1));
+        assert_eq!(widened.high[0], original.high[0]);
     }
 
     #[test]
