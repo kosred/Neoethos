@@ -2419,6 +2419,7 @@ mod tests {
             adaptive_base_pips: None,
             adaptive_vol_mult: 0.0,
             adaptive_rr: 2.0,
+            hold_overrides: None,
         }
     }
 

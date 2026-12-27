@@ -379,6 +379,14 @@ impl ExactPopulationExecutionRunV1<'_> {
         view: ExactResidentDatasetViewRequestV1<'_>,
         timestamp_mode: ExactPopulationTimestampModeV1,
     ) -> Result<ExactPopulationEvaluationV1<'_>, ExactPopulationExecutionErrorV1> {
+        if settings.hold_overrides.is_some()
+            && let Err(source) = self.strict_device_route.require_cpu_route_receipt_v1()
+        {
+            return Err(error(
+                ExactPopulationExecutionErrorCodeV1::DeviceRoute,
+                format!("per-gene holding times run on the CPU route only: {source}"),
+            ));
+        }
         let authority = derive_exact_resident_dataset_authority_v1(
             ExactResidentDatasetAuthorityDeriveRequestV1 {
                 parent: &self.parent,

@@ -334,6 +334,11 @@ pub fn gene_signature_hash(gene: &Gene) -> u64 {
     h = fnv1a_update(h, &quantize_f64(gene.tp_pips, 100.0).to_le_bytes());
     h = fnv1a_update(h, &quantize_f64(gene.sl_pips, 100.0).to_le_bytes());
     h = fnv1a_update(h, &quantize_f64(gene.stop_vol_mult, 100.0).to_le_bytes());
+    // Tagged, and absent when unset, so older signatures keep their value.
+    if let Some(bars) = gene.hold_override {
+        h = fnv1a_update(h, b"H");
+        h = fnv1a_update(h, &(bars as u64).to_le_bytes());
+    }
     h
 }
 
@@ -1109,6 +1114,7 @@ pub fn new_random_gene(
         slice_pass_rate: 0.0,
         consistency: 0.0,
         stop_vol_mult,
+        hold_override: None,
     };
     randomize_smc_flags(&mut gene, smc_cfg, rng);
     enforce_min_structural_smc_flags(&mut gene, smc_cfg, rng);

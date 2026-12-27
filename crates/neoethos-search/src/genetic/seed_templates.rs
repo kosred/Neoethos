@@ -528,6 +528,7 @@ fn build_variant(
         slice_pass_rate: 0.0,
         consistency: 0.0,
         stop_vol_mult: 0.0,
+        hold_override: None,
     };
     gene.normalize(n_features.max(1), 1);
     Some(gene)

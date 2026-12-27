@@ -1056,6 +1056,8 @@ impl LivePortfolioArtifact {
                     gene.strategy_id
                 );
             }
+            // The live loop closes the whole portfolio on one holding time.
+            gene.refuse_hold_override("live trading")?;
             for (label, value) in [
                 ("long_threshold", gene.long_threshold),
                 ("short_threshold", gene.short_threshold),

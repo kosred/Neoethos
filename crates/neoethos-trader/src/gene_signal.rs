@@ -132,6 +132,7 @@ impl<'a> ArchivedGeneVotes<'a> {
             "portfolio vote count exceeds its exact accumulator"
         );
         for gene in genes {
+            gene.refuse_hold_override("the archived signal replay")?;
             ensure!(
                 [gene.sl_pips, gene.tp_pips]
                     .iter()

@@ -195,6 +195,13 @@ pub struct GeneticSearchRuntimeOverrides {
     /// recorded before it existed keep theirs.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub signal_screen: bool,
+    /// Holding times the screen tries, in bars; 0 is the run's own policy.
+    #[serde(skip_serializing_if = "is_run_policy_only")]
+    pub signal_screen_hold_bars: Vec<usize>,
+}
+
+fn is_run_policy_only(hold_bars: &Vec<usize>) -> bool {
+    hold_bars == &[0]
 }
 
 impl Default for GeneticSearchRuntimeOverrides {
@@ -215,6 +222,7 @@ impl Default for GeneticSearchRuntimeOverrides {
             archive_scoring: ArchiveScoringOverrides::default(),
             selection: SelectionPolicyOverrides::default(),
             signal_screen: false,
+            signal_screen_hold_bars: vec![0],
         }
     }
 }
@@ -287,6 +295,7 @@ impl GeneticSearchRuntimeOverrides {
                 temperature: c.selection_temperature,
             },
             signal_screen: c.signal_screen,
+            signal_screen_hold_bars: c.signal_screen_hold_bars.clone(),
         }
     }
 

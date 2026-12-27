@@ -515,6 +515,11 @@ pub struct BacktestSettings {
     pub adaptive_base_pips: Option<std::sync::Arc<[f64]>>,
     pub adaptive_vol_mult: f64,
     pub adaptive_rr: f64,
+    /// Holding time of each gene in the population (`Gene.hold_override`), in
+    /// population order. `None` when no gene has its own: `max_hold_bars` holds
+    /// for all of them. The device kernels cannot carry it, so sealing an
+    /// evaluation for a device refuses it.
+    pub hold_overrides: Option<std::sync::Arc<[Option<usize>]>>,
     /// Run-level account stopping/observation policy, separate from the
     /// per-entry geometry above. Absent preserves historical CPU arithmetic.
     pub risky_account_experiment: Option<RiskyAccountExperimentV1>,
@@ -679,6 +684,7 @@ impl Default for BacktestSettings {
             adaptive_base_pips: None,
             adaptive_vol_mult: 0.0,
             adaptive_rr: 2.0,
+            hold_overrides: None,
         }
     }
 }
@@ -816,6 +822,14 @@ pub fn current_backtest_runtime_overrides() -> BacktestRuntimeOverrides {
 }
 
 impl BacktestSettings {
+    /// Bars after which gene `gene` of this population closes; 0 is never.
+    fn holding_time(&self, gene: usize) -> usize {
+        self.hold_overrides
+            .as_ref()
+            .and_then(|overrides| overrides.get(gene).copied().flatten())
+            .unwrap_or(self.max_hold_bars)
+    }
+
     pub(crate) fn resolved_lot_grid(
         &self,
         supplied: Option<BarReplayLotGridV1>,
@@ -2776,6 +2790,7 @@ pub(crate) fn validation_backtest_population_observed_cpu<const RECORD_TRADES: b
         // Per-gene adaptive stop multiplier (0.0 / empty slice => fixed path).
         // Pairs with the shared `adaptive_base_pips` on the cloned settings.
         gene_settings.adaptive_vol_mult = stop_vol_mult.get(g).copied().unwrap_or(0.0);
+        gene_settings.max_hold_bars = settings.holding_time(g);
         let (metrics, trades, entries, monthly) = if weekly.is_some() {
             // Retain entry times only, not a population-sized trade ledger.
             let mut entries = Vec::new();
@@ -3024,6 +3039,7 @@ fn validation_backtest_scenarios_cpu_unchecked(
             gene_settings.sl_pips = perturbed.as_ref().map_or(sl_pips[gene], |p| p.sl_pips);
             gene_settings.tp_pips = perturbed.as_ref().map_or(tp_pips[gene], |p| p.tp_pips);
             gene_settings.adaptive_vol_mult = stop_vol_mult.get(gene).copied().unwrap_or(0.0);
+            gene_settings.max_hold_bars = settings.holding_time(gene);
             if descriptor.spread_ticks != scenario::NO_TICK_OVERRIDE {
                 gene_settings.spread_pips =
                     f64::from(descriptor.spread_ticks) / scenario::TICKS_PER_PIP;

@@ -483,6 +483,14 @@ fn weighted_gene_features(features: &FeatureFrame, gene: &Gene) -> Result<(Vec<f
 }
 
 /// Field order shared by scalar signals, population evaluation and validation.
+/// Each gene's own holding time, or `None` when no gene has one.
+fn hold_overrides(genes: &[Gene]) -> Option<std::sync::Arc<[Option<usize>]>> {
+    genes
+        .iter()
+        .any(|gene| gene.hold_override.is_some())
+        .then(|| genes.iter().map(|gene| gene.hold_override).collect())
+}
+
 fn gene_smc_row(gene: &Gene) -> crate::eval::SmcRow {
     [
         gene.use_ob as i8,
@@ -1288,6 +1296,7 @@ pub(crate) fn pack_resident_generation_genes_v1(
             "resident Generation-0 gene `{}` has an invalid adaptive multiplier",
             gene.strategy_id
         );
+        gene.refuse_hold_override("the resident GPU search")?;
         let term_offset = u32::try_from(indices.len())
             .context("resident Generation-0 term offset does not fit u32")?;
         for (&index, &weight) in gene.indices.iter().zip(&gene.weights) {
@@ -2207,7 +2216,8 @@ impl WalkforwardPopulationGenePack {
         let stop_vol_mult: Vec<f64> = genes.iter().map(|g| g.stop_vol_mult).collect();
         let gene_smc_flags: Vec<_> = genes.iter().map(gene_smc_row).collect();
         let smc_weights = evaluation_smc_weights(config);
-        let settings = settings_template.clone();
+        let mut settings = settings_template.clone();
+        settings.hold_overrides = hold_overrides(genes);
         Self {
             offsets,
             indices,
@@ -2588,11 +2598,12 @@ fn resolve_stop_target_arrays(
     (sl_pips, tp_pips)
 }
 
-/// Per-gene adaptive stop multiplier array for `PopulationEvalInputs`, and — when
+/// Installs each gene's own holding time onto `settings` and returns the
+/// per-gene adaptive stop multiplier array for `PopulationEvalInputs`, and — when
 /// ANY gene is adaptive (`stop_vol_mult > 0`) — installs the shared per-bar base
 /// vol-distance series (in pips) and reward:risk onto `settings` so the backtest
-/// scales each entry's stop by volatility. When no gene is adaptive, `settings`
-/// is left untouched (fixed path, byte-identical) and every returned mult is 0.
+/// scales each entry's stop by volatility. When no gene is adaptive, the stops
+/// are left untouched (fixed path, byte-identical) and every returned mult is 0.
 /// Computing the base series ONCE here (not per gene) is why the gene only needs
 /// a scalar multiplier — see `BacktestSettings::adaptive_base_pips`.
 fn resolve_adaptive_stops(
@@ -2603,6 +2614,7 @@ fn resolve_adaptive_stops(
     config: &EvaluationConfig,
     settings: &mut BacktestSettings,
 ) -> Result<Vec<f64>> {
+    settings.hold_overrides = hold_overrides(genes);
     let mults: Vec<f64> = genes.iter().map(|g| g.stop_vol_mult).collect();
     if mults.iter().any(|&m| m > 0.0) {
         let pip = adaptive_pip_size(config.pip_value, &config.symbol);
@@ -3294,6 +3306,7 @@ struct EvaluatedGeneBehaviorKey {
     indices: Vec<usize>,
     weights: Vec<u64>,
     numeric_traits: [u64; 5],
+    hold_override: Option<usize>,
     smc_flags: u16,
 }
 
@@ -3309,6 +3322,7 @@ impl EvaluatedGeneBehaviorKey {
                 gene.tp_pips.to_bits(),
                 gene.stop_vol_mult.to_bits(),
             ],
+            hold_override: gene.hold_override,
             smc_flags: super::diversity::smc_mask(gene),
         }
     }
@@ -3513,6 +3527,7 @@ fn other_traits_equal(left: &Gene, right: &Gene) -> bool {
         && left.sl_pips == right.sl_pips
         && left.tp_pips == right.tp_pips
         && left.stop_vol_mult == right.stop_vol_mult
+        && left.hold_override == right.hold_override
 }
 
 #[cfg(test)]
@@ -4154,7 +4169,14 @@ where
         );
         Vec::new()
     } else {
-        super::signal_screen::single_signal_genes(n_indicators)
+        let hold_bars = &genetic_runtime_overrides.signal_screen_hold_bars;
+        let distinct: HashSet<usize> = hold_bars.iter().copied().collect();
+        anyhow::ensure!(
+            !hold_bars.is_empty() && distinct.len() == hold_bars.len(),
+            "models.search_runtime.signal_screen_hold_bars needs at least one value and no \
+             repeats, got {hold_bars:?}"
+        );
+        super::signal_screen::single_signal_genes(n_indicators, hold_bars)
     };
     let screened_count = screened.len();
     let signal_screen_slots = (screened_count > 0)
@@ -6790,6 +6812,90 @@ mod evaluated_generation_handoff_tests {
             .expect("a profitable single signal is handed over");
         assert_eq!((best.indices[0], best.weights[0]), (MARKER, 1.0));
         assert!(metrics[0] > 0.0);
+    }
+
+    /// Every holding time stays its own candidate in the archive, the hand-over
+    /// and the seen memory; an unset one keeps the signature it always had.
+    #[test]
+    fn holding_times_survive_both_gene_keys() {
+        let genes = super::super::signal_screen::single_signal_genes(6, &[0, 1, 2, 4, 8, 16, 24]);
+        let keys: HashSet<_> = genes.iter().map(EvaluatedGeneBehaviorKey::new).collect();
+        let signatures: HashSet<_> = genes
+            .iter()
+            .map(super::super::evolution_math::gene_signature_hash)
+            .collect();
+        let ids: HashSet<_> = genes.iter().map(|gene| &gene.strategy_id).collect();
+        assert_eq!(
+            (genes.len(), keys.len(), signatures.len(), ids.len()),
+            (336, 336, 336, 336)
+        );
+    }
+
+    /// A gene's own holding time gives the metrics a whole run with that limit
+    /// gives, beside genes that follow the run's limit of 8 bars.
+    #[test]
+    fn a_gene_with_its_own_holding_time_scores_like_a_run_with_that_limit() {
+        const ROWS: usize = 600;
+        let wave: Vec<f64> = (0..ROWS).map(|row| (row as f64 * 0.11).sin()).collect();
+        let timestamps: Vec<i64> = (0..ROWS as i64)
+            .map(|row| 1_600_000_000_000 + row * 3_600_000)
+            .collect();
+        let features = neoethos_data::test_fixtures::ctrader_test_feature_frame_from_matrix(
+            timestamps.clone(),
+            vec!["wave".to_string()],
+            Array2::from_shape_vec((ROWS, 1), wave.clone()).expect("matrix"),
+        )
+        .expect("feature fixture");
+        let close: Vec<f64> = wave.iter().map(|value| 1.10 + value * 0.002).collect();
+        let ohlcv = Ohlcv {
+            timestamp: Some(timestamps),
+            open: close.clone(),
+            high: close.iter().map(|price| price + 0.0002).collect(),
+            low: close.iter().map(|price| price - 0.0002).collect(),
+            close,
+            volume: None,
+        };
+        let score = |run_limit: usize, overrides: &[Option<usize>]| {
+            let mut config = EvaluationConfig::for_symbol("EURUSD", "USD", Some(1.10), None, None);
+            config.pip_value = 0.0001;
+            config.pip_value_per_lot = 10.0;
+            config.spread_pips = 1.0;
+            config.commission_per_trade = 0.0;
+            config.swap_long_pips_per_day = 0.0;
+            config.swap_short_pips_per_day = 0.0;
+            config.pnl_conversion_fee_rate = 0.0;
+            config.max_hold_bars = run_limit;
+            let genes: Vec<Gene> = overrides
+                .iter()
+                .map(|&hold_override| Gene {
+                    hold_override,
+                    ..super::super::signal_screen::single_signal_genes(1, &[0])[3].clone()
+                })
+                .collect();
+            evaluate_genes_test_oracle(&features, &ohlcv, &genes, &config).expect("metrics")
+        };
+        let mixed = score(8, &[None, Some(0), Some(1), Some(8)]);
+        for (row, limit) in [(0, 8), (1, 0), (2, 1), (3, 8)] {
+            assert_eq!(mixed[row], score(limit, &[None])[0], "limit {limit}");
+        }
+        assert!(
+            mixed.iter().all(|metrics| metrics[8] > 0.0),
+            "every gene trades"
+        );
+        assert_ne!(mixed[0], mixed[1]);
+        assert_ne!(mixed[0], mixed[2]);
+
+        // Walk-forward replays through its own pack of the same genes.
+        let genes = super::super::signal_screen::single_signal_genes(1, &[0, 4]);
+        let pack = WalkforwardPopulationGenePack::new(
+            &genes[..2],
+            &EvaluationConfig::for_symbol("EURUSD", "USD", Some(1.10), None, None),
+            &BacktestSettings::default(),
+        );
+        assert_eq!(
+            pack.settings.hold_overrides.as_deref(),
+            Some(&[None, Some(4)][..])
+        );
     }
 
     #[test]

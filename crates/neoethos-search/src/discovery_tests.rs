@@ -9424,7 +9424,7 @@ fn signal_screen_scores_read_only_the_stage1_bars() {
         crate::genetic::search_engine::evaluate_genes_test_oracle(
             &rows.stage1_features().expect("stage-1 features"),
             &rows.stage1_ohlcv(),
-            &crate::genetic::signal_screen::single_signal_genes(3),
+            &crate::genetic::signal_screen::single_signal_genes(3, &[0]),
             &costs,
         )
         .expect("scores")

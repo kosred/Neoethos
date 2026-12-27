@@ -24,22 +24,29 @@ pub fn is_screen_gene(gene: &Gene) -> bool {
     gene.strategy_id.starts_with(SCREEN_ID_PREFIX)
 }
 
-/// One gene per column, direction and exit, in a fixed order.
-pub(crate) fn single_signal_genes(columns: usize) -> Vec<Gene> {
-    let mut genes = Vec::with_capacity(columns * 2 * SCREEN_EXITS_PIPS.len());
+/// One gene per column, direction, exit and holding time, in a fixed order.
+/// `hold_bars` counts completed bars of the base timeframe; 0 leaves the
+/// position to the run's own exit policy.
+pub(crate) fn single_signal_genes(columns: usize, hold_bars: &[usize]) -> Vec<Gene> {
+    let mut genes = Vec::with_capacity(columns * 2 * SCREEN_EXITS_PIPS.len() * hold_bars.len());
     for column in 0..columns {
         for (side, weight) in [("long", 1.0), ("short", -1.0)] {
             for (sl_pips, tp_pips) in SCREEN_EXITS_PIPS {
-                genes.push(Gene {
-                    indices: vec![column],
-                    weights: vec![weight],
-                    long_threshold: 0.5,
-                    short_threshold: -0.5,
-                    sl_pips,
-                    tp_pips,
-                    strategy_id: format!("{SCREEN_ID_PREFIX}{column}_{side}_{sl_pips}_{tp_pips}"),
-                    ..Gene::default()
-                });
+                for &bars in hold_bars {
+                    genes.push(Gene {
+                        indices: vec![column],
+                        weights: vec![weight],
+                        long_threshold: 0.5,
+                        short_threshold: -0.5,
+                        sl_pips,
+                        tp_pips,
+                        hold_override: (bars > 0).then_some(bars),
+                        strategy_id: format!(
+                            "{SCREEN_ID_PREFIX}{column}_{side}_{sl_pips}_{tp_pips}_h{bars}"
+                        ),
+                        ..Gene::default()
+                    });
+                }
             }
         }
     }

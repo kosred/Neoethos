@@ -1372,6 +1372,11 @@ pub struct SearchRuntimeConfig {
     /// acceptance test (`scripts/research/STATE.md`). The resident GPU search
     /// does not run it.
     pub signal_screen: bool,
+    /// Holding times the screen tries for each column, in bars of the base
+    /// timeframe; 0 keeps the run's own exit policy. More values are more
+    /// tries. Any value above 0 is CPU research only: the GPU evaluators and
+    /// live trading refuse such a strategy.
+    pub signal_screen_hold_bars: Vec<usize>,
     pub seed: Option<u64>,
     pub novelty_weight: f64,
     /// Explicit neighborhood size for novelty scoring. This is versioned run
@@ -1451,6 +1456,7 @@ impl Default for SearchRuntimeConfig {
             min_improvement: 1e-12,
             convergence_min_elapsed_fraction: 0.5,
             signal_screen: false,
+            signal_screen_hold_bars: vec![0],
         }
     }
 }

@@ -3579,6 +3579,9 @@ impl<'c> GeneEvalSettingsResolver<'c> {
             settings.adaptive_base_pips = self.base.clone();
             settings.adaptive_rr = self.adaptive_rr;
         }
+        if let Some(bars) = gene.hold_override {
+            settings.max_hold_bars = bars;
+        }
         settings
     }
 

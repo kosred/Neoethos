@@ -340,6 +340,8 @@ models:
     min_improvement: 1e-12
     convergence_min_elapsed_fraction: 0.5
     signal_screen: false
+    signal_screen_hold_bars:
+    - 0
   discovery_runtime:
     prefilter_top_k: 240
     prefilter_insample_frac: 1.0
