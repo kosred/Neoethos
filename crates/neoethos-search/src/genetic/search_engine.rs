@@ -4170,11 +4170,22 @@ where
         Vec::new()
     } else {
         let hold_bars = &genetic_runtime_overrides.signal_screen_hold_bars;
-        let distinct: HashSet<usize> = hold_bars.iter().copied().collect();
+        // 0 follows the run's own limit, so it repeats that value if listed too.
+        let distinct: HashSet<usize> = hold_bars
+            .iter()
+            .map(|&bars| {
+                if bars == 0 {
+                    eval_cfg.max_hold_bars
+                } else {
+                    bars
+                }
+            })
+            .collect();
         anyhow::ensure!(
             !hold_bars.is_empty() && distinct.len() == hold_bars.len(),
-            "models.search_runtime.signal_screen_hold_bars needs at least one value and no \
-             repeats, got {hold_bars:?}"
+            "models.search_runtime.signal_screen_hold_bars needs at least one value and no two \
+             that mean the same, got {hold_bars:?} with a run limit of {} (0 follows the run)",
+            eval_cfg.max_hold_bars
         );
         super::signal_screen::single_signal_genes(n_indicators, hold_bars)
     };
@@ -6829,6 +6840,52 @@ mod evaluated_generation_handoff_tests {
             (genes.len(), keys.len(), signatures.len(), ids.len()),
             (336, 336, 336, 336)
         );
+    }
+
+    /// 0 follows the run's limit, so listing that limit too would try the same
+    /// strategies twice.
+    #[test]
+    fn screen_refuses_holding_times_that_mean_the_same() {
+        let names = vec!["f0".to_string()];
+        let policy = ExactSearchSizingPolicyV1::new(false, 1).expect("bounded policy");
+        let run = |run_limit: usize, hold_bars: &[usize]| {
+            let config = EvaluationConfig {
+                max_hold_bars: run_limit,
+                ..EvaluationConfig::default()
+            };
+            evolve_search_with_overrides(
+                &names,
+                0.0,
+                10,
+                1,
+                1,
+                None,
+                Some(config),
+                &policy,
+                super::super::runtime_overrides::GeneticSearchRuntimeOverrides {
+                    signal_screen: true,
+                    signal_screen_hold_bars: hold_bars.to_vec(),
+                    ..Default::default()
+                },
+                |genes: &[Gene], _: &EvaluationConfig| Ok(vec![[-1.0; 11]; genes.len()]),
+                |_, _, _, _, _| {},
+                || false,
+            )
+            .map(|result| {
+                result
+                    .generation_census_v1
+                    .and_then(|census| census.signal_screen_slots)
+            })
+        };
+        assert_eq!(run(0, &[0, 8]).unwrap(), Some(16));
+        assert_eq!(run(8, &[0, 4]).unwrap(), Some(16));
+        for (run_limit, hold_bars) in [(8, &[0, 8][..]), (0, &[4, 4]), (0, &[])] {
+            let error = run(run_limit, hold_bars).expect_err("same meaning twice, or none");
+            assert!(
+                error.to_string().contains("signal_screen_hold_bars"),
+                "{error}"
+            );
+        }
     }
 
     /// A gene's own holding time gives the metrics a whole run with that limit

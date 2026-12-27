@@ -978,6 +978,37 @@ pub struct PopulationAutoSelectionSemanticsV1 {
     weekly_search_limits: Option<crate::scoring::weekly_cadence::WeeklySearchLimitsV1>,
     #[serde(skip_serializing_if = "Option::is_none")]
     weekly_scoring_identity: Option<WeeklyScoringIdentityV1>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    holding_search: Option<HoldingSearchV1>,
+}
+
+/// How long the search may hold a position, and which times its single-signal
+/// screen tries. Two searches that differ here must not share a ledger: one
+/// would skip genes the other tried under another exit.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HoldingSearchV1 {
+    /// The run's own limit in bars; 0 is none.
+    max_hold_bars: usize,
+    /// `None` when the screen is off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    signal_screen_hold_bars: Option<Vec<usize>>,
+}
+
+impl HoldingSearchV1 {
+    /// `None` for no limit and no screen, so such a run keeps the hash it had
+    /// before this was recorded.
+    fn resolve(
+        max_hold_bars: usize,
+        knobs: &crate::genetic::GeneticSearchRuntimeOverrides,
+    ) -> Option<Self> {
+        (max_hold_bars > 0 || knobs.signal_screen).then(|| Self {
+            max_hold_bars,
+            signal_screen_hold_bars: knobs
+                .signal_screen
+                .then(|| knobs.signal_screen_hold_bars.clone()),
+        })
+    }
 }
 
 /// Strict persisted authority for the selection-changing population decision.
@@ -1003,6 +1034,8 @@ pub struct PopulationAutoSearchAuthorityV1 {
     weekly_search_limits: Option<crate::scoring::weekly_cadence::WeeklySearchLimitsV1>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     weekly_scoring_identity: Option<WeeklyScoringIdentityV1>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    holding_search: Option<HoldingSearchV1>,
 }
 
 impl PopulationAutoSearchAuthorityV1 {
@@ -1072,6 +1105,7 @@ impl PopulationAutoSearchAuthorityV1 {
             growth_goal: self.growth_goal,
             weekly_search_limits: self.weekly_search_limits,
             weekly_scoring_identity: self.weekly_scoring_identity.clone(),
+            holding_search: self.holding_search.clone(),
         })
     }
 
@@ -1226,6 +1260,10 @@ pub fn build_population_auto_search_authority_v1(
         growth_goal,
         weekly_search_limits: weekly_limits,
         weekly_scoring_identity,
+        holding_search: HoldingSearchV1::resolve(
+            config.max_hold_bars,
+            &crate::genetic::current_genetic_search_runtime_overrides(),
+        ),
     };
     authority.search_config_hash = authority.computed_search_config_hash_v1()?;
     authority.validate()?;
@@ -2033,6 +2071,42 @@ mod tests {
                 .to_string()
                 .contains("self-hash mismatch")
         );
+    }
+
+    /// Searches that hold positions for other times may not share a ledger.
+    #[test]
+    fn holding_search_changes_the_search_hash_only_when_it_is_used() {
+        let (config, receipt) = cpu_selection_authority_fixture();
+        let authority =
+            build_population_auto_search_authority_v1(&config, &receipt, 10.0, false).unwrap();
+        let hash = |max_hold_bars: usize, screen: Option<&[usize]>| {
+            let knobs = crate::genetic::GeneticSearchRuntimeOverrides {
+                signal_screen: screen.is_some(),
+                signal_screen_hold_bars: screen.unwrap_or(&[0]).to_vec(),
+                ..Default::default()
+            };
+            let mut changed = authority.clone();
+            changed.holding_search = HoldingSearchV1::resolve(max_hold_bars, &knobs);
+            changed.search_config_hash = changed.computed_search_config_hash_v1().unwrap();
+            let encoded = serde_json::to_vec(&changed).unwrap();
+            let restored: PopulationAutoSearchAuthorityV1 =
+                serde_json::from_slice(&encoded).unwrap();
+            restored.validate().unwrap();
+            assert_eq!(restored, changed);
+            restored.search_config_hash
+        };
+        assert_eq!(hash(0, None), authority.search_config_hash);
+        let distinct: std::collections::HashSet<String> = [
+            hash(0, None),
+            hash(8, None),
+            hash(0, Some(&[0])),
+            hash(8, Some(&[0])),
+            hash(0, Some(&[0, 1, 2, 4, 8, 16, 24])),
+            hash(0, Some(&[24, 16, 8, 4, 2, 1, 0])),
+        ]
+        .into_iter()
+        .collect();
+        assert_eq!(distinct.len(), 6);
     }
 
     #[test]
