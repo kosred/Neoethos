@@ -1,0 +1,164 @@
+--- a/crates/neoethos-search/src/eval.rs
++++ b/crates/neoethos-search/src/eval.rs
+@@ -425,6 +425,10 @@
+ }
+ 
+ impl NextOpenFills {
++    pub(crate) fn width_ms(&self) -> i64 {
++        self.bar_ms
++    }
++
+     pub fn new(base: &neoethos_data::Ohlcv, bar_ms: i64) -> anyhow::Result<Self> {
+         let timestamps = base.timestamp.clone().unwrap_or_default();
+         anyhow::ensure!(
+--- a/crates/neoethos-search/src/canonical_discovery_config_digest_v1.rs
++++ b/crates/neoethos-search/src/canonical_discovery_config_digest_v1.rs
+@@ -175,8 +175,9 @@
+     if *holding_horizon_bars != 0 {
+         encoder.usize("max_hold_bars", *holding_horizon_bars)?;
+     }
+-    if next_open_fills.is_some() {
++    if let Some(fills) = next_open_fills {
+         encoder.boolean("next_open_fills_v1", true)?;
++        encoder.string("next_open_bar_ms", &fills.width_ms().to_string())?;
+     }
+     if *cpcv_cut_folds {
+         encoder.boolean("cpcv_cut_folds_v2", true)?;
+@@ -707,6 +708,26 @@
+     }
+ 
+     #[test]
++    fn next_open_width_changes_canonical_config_digest() {
++        let bars = neoethos_data::Ohlcv {
++            timestamp: Some(vec![1, 3]),
++            open: vec![1.0; 2],
++            high: vec![1.0; 2],
++            low: vec![1.0; 2],
++            close: vec![1.0; 2],
++            volume: None,
++        };
++        let digest = |ms| {
++            let config = DiscoveryConfig {
++                next_open_fills: Some(crate::eval::NextOpenFills::new(&bars, ms).unwrap()),
++                ..DiscoveryConfig::default()
++            };
++            canonical_discovery_config_digest_v1(&config).unwrap()
++        };
++        assert_ne!(digest(1), digest(2));
++    }
++
++    #[test]
+     fn weekly_opt_in_changes_canonical_config_digest() {
+         let mut config = DiscoveryConfig::default();
+         let old = canonical_discovery_config_digest_v1(&config).unwrap();
+--- a/crates/neoethos-search/src/run_identity.rs
++++ b/crates/neoethos-search/src/run_identity.rs
+@@ -996,6 +996,8 @@
+     /// Fills at the open after the signal. Absent for fills one bar later.
+     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+     next_open_fills: bool,
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    next_open_bar_ms: Option<i64>,
+     /// Cross-validation folds end positions where they skip rows.
+     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+     cpcv_cut_folds: bool,
+@@ -1013,6 +1015,7 @@
+         (!plain || knobs.signal_screen).then(|| Self {
+             max_hold_bars: config.max_hold_bars,
+             next_open_fills,
++            next_open_bar_ms: config.next_open_fills.as_ref().map(|f| f.width_ms()),
+             cpcv_cut_folds: config.cpcv_cut_folds,
+             signal_screen_hold_bars: knobs
+                 .signal_screen
+@@ -1138,6 +1141,13 @@
+             "unsupported population-auto search authority schema {}",
+             self.schema_version
+         );
++        if let Some(rule) = &self.holding_search {
++            anyhow::ensure!(
++                matches!((rule.next_open_fills, rule.next_open_bar_ms), (false, None))
++                    || (rule.next_open_fills && rule.next_open_bar_ms.is_some_and(|ms| ms > 0)),
++                "inconsistent or missing next-open bar width"
++            );
++        }
+         self.resolved_config_stamp.validate()?;
+         self.population_auto_sizing_receipt
+             .validate()
+@@ -2135,6 +2145,16 @@
+         .into_iter()
+         .collect();
+         assert_eq!(distinct.len(), 9);
++        let mut sparse = bars.clone();
++        sparse.timestamp = Some(vec![1, 3]);
++        let by_width = |ms| {
++            let mut cfg = config.clone();
++            cfg.next_open_fills = Some(crate::eval::NextOpenFills::new(&sparse, ms).unwrap());
++            let mut changed = authority.clone();
++            changed.holding_search = HoldingSearchV1::resolve(&cfg, &Default::default());
++            changed.computed_search_config_hash_v1().unwrap()
++        };
++        assert_ne!(by_width(1), by_width(2));
+     }
+ 
+     #[test]
+--- a/crates/neoethos-search/src/live_portfolio/sealed_evaluation.rs
++++ b/crates/neoethos-search/src/live_portfolio/sealed_evaluation.rs
+@@ -70,6 +70,8 @@
+     /// replay needs the bars again; other fills would be another strategy.
+     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+     next_open_fills: bool,
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    next_open_bar_ms: Option<i64>,
+ }
+ 
+ #[cfg(test)]
+@@ -121,7 +123,7 @@
+         let plain = serde_json::to_string(&seal(&evaluation)).unwrap();
+         assert!(!plain.contains("next_open_fills"));
+         let bars = neoethos_data::Ohlcv {
+-            timestamp: Some(vec![1, 2]),
++            timestamp: Some(vec![1, 3]),
+             open: vec![1.0; 2],
+             high: vec![1.0; 2],
+             low: vec![1.0; 2],
+@@ -140,6 +142,11 @@
+         let fills = fills.as_ref();
+         let replayed = sealed.to_evaluation(fills).unwrap();
+         assert_eq!(replayed.next_open_fills, evaluation.next_open_fills);
++        let other = crate::eval::NextOpenFills::new(&bars, 2).unwrap();
++        assert!(sealed.to_evaluation(Some(&other)).is_err());
++        let mut legacy = sealed.clone();
++        legacy.next_open_bar_ms = None;
++        assert!(legacy.to_evaluation(fills).is_err());
+         evaluation.next_open_fills = None;
+         assert!(seal(&evaluation).to_evaluation(fills).is_err());
+     }
+@@ -455,6 +462,9 @@
+             "weekly_scoring_identity".to_owned(),
+             serde_json::to_value(weekly_scoring_identity)?,
+         );
++        if let Some(fills) = &value.next_open_fills {
++            object.insert("next_open_bar_ms".to_owned(), fills.width_ms().into());
++        }
+         let snapshot: Self = serde_json::from_value(body)?;
+         snapshot.validate()?;
+         Ok(snapshot)
+@@ -475,6 +485,10 @@
+             } else {
+                 "without"
+             }
++        );
++        anyhow::ensure!(
++            self.next_open_bar_ms == fills.map(|f| f.width_ms()),
++            "missing or different next-open bar width on replay"
+         );
+         let weekly_objective = match self.weekly_objective {
+             Some(objective) => Some(objective.checked_for_evaluation(
+@@ -493,6 +507,7 @@
+         object.remove("adaptive_stops_v1");
+         object.remove("weekly_scoring_identity");
+         object.remove("next_open_fills");
++        object.remove("next_open_bar_ms");
+         object.insert(
+             "weekly_objective".to_owned(),
+             serde_json::to_value(weekly_objective)?,
