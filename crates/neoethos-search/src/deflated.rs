@@ -485,6 +485,14 @@ fn moments(xs: &[f64]) -> Option<(f64, f64, f64, f64)> {
     Some((mean, sd_sample, skew, kurt))
 }
 
+/// How many of these series have a Sharpe at all.
+pub(crate) fn computable_sharpes<'a>(series: impl IntoIterator<Item = &'a [f64]>) -> usize {
+    series
+        .into_iter()
+        .filter(|returns| per_period_sharpe(returns).is_some())
+        .count()
+}
+
 /// Per-period Sharpe of a return series, or `None` when it is constant/degenerate.
 fn per_period_sharpe(xs: &[f64]) -> Option<f64> {
     if xs.len() < 2 || xs.iter().any(|v| !v.is_finite()) {
@@ -499,14 +507,6 @@ fn per_period_sharpe(xs: &[f64]) -> Option<f64> {
     }
     let sr = mean / var.sqrt();
     sr.is_finite().then_some(sr)
-}
-
-/// How many of these series have a Sharpe at all.
-pub(crate) fn computable_sharpes<'a>(series: impl IntoIterator<Item = &'a [f64]>) -> usize {
-    series
-        .into_iter()
-        .filter(|returns| per_period_sharpe(returns).is_some())
-        .count()
 }
 
 // ---------------------------------------------------------------------------
