@@ -95,3 +95,34 @@ print("by year, both: " + ", ".join(f"{y} {np.nansum(both[(year == y) & jp_flag]
 
 np.save("gotobi_daily.npy", np.where(flag, both, 0.0))
 np.save("gotobi_dates.npy", np.array([d.toordinal() for d in days]))
+
+# Pre-registered test 1 (PREREG_gotobi_postfix.md, committed before the first run of this part):
+# sell 09:56, buy back 10:15 Tokyo on settlement days, against matched other business days.
+short = (price(tm(9, 56)) - price(tm(10, 15))) / 0.01
+open_day = np.array([business(d) for d in days])
+month = np.array([d.year * 100 + d.month for d in days])
+weekday = np.array([d.weekday() for d in days])
+excess = np.full(len(days), np.nan)
+for i in np.nonzero(jp_flag & ~np.isnan(short))[0]:
+    pool = open_day & ~jp_flag & (month == month[i]) & ~np.isnan(short)
+    use = pool & (weekday == weekday[i])
+    use = use if use.any() else pool
+    excess[i] = short[i] - short[use].mean()
+
+def monthly_t(mask):
+    m = np.array([excess[mask & (month == k)].mean() for k in np.unique(month[mask])])
+    return m.mean() / m.std(ddof=1) * np.sqrt(len(m)), len(m)
+
+print("\npre-registered test 1: sell 09:56, buy back 10:15 (pips per settlement day)")
+checks = []
+for label, mask in (("2015-19", year <= 2019), ("2020-24", year >= 2020), ("all", year >= 2015)):
+    mask = mask & jp_flag & ~np.isnan(excess)
+    t, months = monthly_t(mask)
+    net = ", ".join(f"{short[mask].mean() - c:+.2f} at {c}" for c in (1.1, 1.6, 2.0))
+    print(f"  {label}: n {mask.sum()}, gross {short[mask].mean():+.2f}, net {net}; "
+          f"minus control {excess[mask].mean():+.2f}, monthly t {t:+.1f} ({months} months)")
+    if label == "all":
+        checks.append(t >= 2.0)
+    else:
+        checks += [short[mask].mean() - 1.1 > 0, excess[mask].mean() > 0]
+print("decision:", "PASS" if all(checks) else "FAIL", f"(checks met: {sum(checks)} of {len(checks)})")
