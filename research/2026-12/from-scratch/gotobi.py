@@ -70,5 +70,28 @@ print("\nplacebo: same shape at other hours (settlement days, net avg both trade
 for shift in (-2, 2, 4, 6, 9, 12, 16):
     u, d = trade(tm(9 + shift, 0), tm(9 + shift, 55), tm(9 + shift, 55), tm(11 + shift, 0), 1.1)
     print(f"  {shift:+3d}h: {np.nanmean(u[(year<=2019)&flag] + d[(year<=2019)&flag]):+5.2f} | {np.nanmean(u[(year>=2020)&flag] + d[(year>=2020)&flag]):+5.2f}")
+# Correction, added 2026-12-27: the run above has no Japanese holidays, so it also traded on days
+# without a settlement. Here a settlement date that is not a Japanese business day moves to the
+# business day before it (needs `pip install holidays`). Same trades and costs, nothing re-chosen.
+import holidays
+
+jp = holidays.country_holidays("JP", years=range(2015, 2026))
+business = lambda d: d.weekday() < 5 and d not in jp and not (d.month == 1 and d.day <= 3) and not (d.month == 12 and d.day == 31)
+settled, x = set(), days[0]
+while x <= days[-1]:
+    if x.day % 5 == 0:
+        d = x
+        while not business(d):
+            d -= dt.timedelta(1)
+        settled.add(d)
+    x += dt.timedelta(1)
+jp_flag = np.array([d in settled for d in days])
+print(f"\nwith the Japanese bank calendar ({sum(d in jp for d, f in zip(days, flag) if f)} of the days above were holidays)")
+for label, mask in (("2015-19", (year <= 2019) & jp_flag), ("2020-24", (year >= 2020) & jp_flag)):
+    print(f"{label} buy   {line(up[mask], per_year)}")
+    print(f"{label} sell  {line(down[mask], per_year)}")
+    print(f"{label} both  {line(both[mask], per_year)}")
+print("by year, both: " + ", ".join(f"{y} {np.nansum(both[(year == y) & jp_flag]):+.0f}" for y in range(2015, 2025)))
+
 np.save("gotobi_daily.npy", np.where(flag, both, 0.0))
 np.save("gotobi_dates.npy", np.array([d.toordinal() for d in days]))
