@@ -11934,7 +11934,7 @@ where
     // "the configuration said no".
     {
         let pip_value_per_lot = config
-            .evaluation_config(ohlcv.close.last().copied())
+            .evaluation_config(ohlcv.close[rows.stage1.clone()].last().copied())
             .pip_value_per_lot;
         let inputs = crate::run_identity::payoff_inputs_for_config(config, pip_value_per_lot);
         match crate::run_identity::assert_payoff_floor_reachable(
@@ -11960,39 +11960,6 @@ where
                     "config-identity gate passed — the configured payoff floor is reachable \
                      under this run's own settings"
                 );
-                // Stamp the resolved config into the LOG as well as the ledger,
-                // so a run with the ledger disabled still names what it
-                // searched under. Same function, same hash — a log line and a
-                // ledger entry from one run are comparable by the same legacy
-                // resolved-config subset hash. Full S3b search authority also
-                // requires the sizing receipt and exact stage-1 projection.
-                let normalize_features = features.normalization_fitted_state().is_some();
-                match crate::run_identity::stamp_resolved_config(
-                    config,
-                    &inputs,
-                    ceiling,
-                    pip_value_per_lot,
-                    normalize_features,
-                ) {
-                    Ok(stamp) => {
-                        let stamp_json = serde_json::to_string(&stamp)
-                            .unwrap_or_else(|e| format!("<unserializable: {e}>"));
-                        tracing::info!(
-                            target: "neoethos_search::run_identity",
-                            config_hash = %stamp.config_hash,
-                            stamp = %stamp_json,
-                            "resolved-config stamp — the legacy decision subset this run \
-                             resolved. Equal subset hashes are not an exhaustive experiment \
-                             identity; use the strict search authority plus sizing receipt."
-                        );
-                    }
-                    Err(err) => tracing::warn!(
-                        target: "neoethos_search::run_identity",
-                        error = %err,
-                        "could not stamp the resolved config — this run will not be \
-                         attributable to a configuration after the fact"
-                    ),
-                }
             }
             Err(err) => {
                 funnel.finalize("preflight_failed_payoff_floor_unreachable");
@@ -12503,6 +12470,16 @@ where
     // ledger, trial-return matrix, and new ledger all name the search that
     // actually runs rather than the caller's unresolved request.
     let search_state_config_hash = search_authority.search_config_hash().to_owned();
+    // The same stamp the ledger carries, so a run with the ledger disabled
+    // still names what it searched under.
+    let stamp = search_authority.resolved_config_stamp();
+    tracing::info!(
+        target: "neoethos_search::run_identity",
+        config_hash = %stamp.config_hash,
+        search_config_hash = %search_state_config_hash,
+        stamp = %serde_json::to_string(stamp)?,
+        "resolved search configuration"
+    );
 
     // Search-memory + weekly-refresh: seed only from state addressed by this
     // exact receipt and resolved config. Corruption, a legacy unbound ledger, or
