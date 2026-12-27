@@ -31,7 +31,7 @@
 //!     cargo run --release -p neoethos-search --example positive_control
 //! ```
 //!
-//! Variables (defaults): `MODE` oracle, `RHO` 0.1, `HORIZON` 24 bars,
+//! Variables (defaults): `MODE` (none, it must be set), `RHO` 0.1, `HORIZON` 24 bars,
 //! `START_MS` 2019-01-01, `END_MS` 2025-01-01 (later data stays sealed),
 //! `BASE` H1, `HIGHER` H4,D1, `POP` 200, `GENS` 1000, `MAX_HOURS` 1.0,
 //! `CONFIG_FILE` config.yaml, `LEDGER=1` to keep the per-trial return matrix,
@@ -210,7 +210,8 @@ fn main() -> Result<()> {
     let csv_dir = PathBuf::from(env("CSV_DIR", "csv"));
     let out_dir = PathBuf::from(env("OUT_DIR", "target/positive-control"));
     std::fs::create_dir_all(&out_dir)?;
-    let mode = env("MODE", "oracle");
+    // No default: a run on real bars must not fall back to a planted column.
+    let mode = std::env::var("MODE").context("set MODE; `real` replaces no column")?;
     let rho: f64 = env("RHO", "0.1").parse()?;
     let horizon: usize = env("HORIZON", "24").parse()?;
     let start_ms: i64 = env("START_MS", "1546300800000").parse()?; // 2019-01-01
@@ -340,22 +341,45 @@ fn main() -> Result<()> {
         CanonicalSearchRunInputV2::from_fresh_feature_frame(&identity, &features, &base_frame)
             .map_err(|e| anyhow::anyhow!(e.to_string()))?;
 
-    let source_sha = "a".repeat(64);
+    ensure!(
+        (mode == "real") == replaced.is_none(),
+        "MODE={mode} left the features in the wrong state: replaced {replaced:?}"
+    );
+
+    let costs = CanonicalTrendbarResearchCostAssumptionsV2 {
+        symbol: "EURUSD",
+        account_currency: "EUR",
+        assumption_source_id: "neoethos.positive-control.v1",
+        assumption_source_sha256: "",
+        pip_size: 0.0001,
+        pip_value_per_lot: 9.2,
+        full_spread_pips_assumption: 0.8,
+        slippage_pips_per_fill_assumption: 0.1,
+        commission_account_per_lot_per_fill_assumption: 3.0,
+        swap_long_pips_per_day: -0.6,
+        swap_short_pips_per_day: 0.1,
+        pnl_conversion_fee_rate: 0.0,
+    };
+    // The assumptions are their own source: hash what is written here.
+    let cost_spec = format!(
+        "EURUSD EUR pip_size={} pip_value_per_lot={} spread={} slippage_per_fill={} \
+         commission_per_fill={} swap_long={} swap_short={} conversion_fee={}",
+        costs.pip_size,
+        costs.pip_value_per_lot,
+        costs.full_spread_pips_assumption,
+        costs.slippage_pips_per_fill_assumption,
+        costs.commission_account_per_lot_per_fill_assumption,
+        costs.swap_long_pips_per_day,
+        costs.swap_short_pips_per_day,
+        costs.pnl_conversion_fee_rate,
+    );
+    let source_sha = format!("{:x}", Sha256::digest(cost_spec.as_bytes()));
+    println!("costs: {cost_spec} sha256={source_sha}");
     let contract = CanonicalTrendbarResearchExecutionContractV3::new(
         input.receipt().clone(),
         CanonicalTrendbarResearchCostAssumptionsV2 {
-            symbol: "EURUSD",
-            account_currency: "EUR",
-            assumption_source_id: "neoethos.positive-control.v1",
             assumption_source_sha256: &source_sha,
-            pip_size: 0.0001,
-            pip_value_per_lot: 9.2,
-            full_spread_pips_assumption: 0.8,
-            slippage_pips_per_fill_assumption: 0.1,
-            commission_account_per_lot_per_fill_assumption: 3.0,
-            swap_long_pips_per_day: -0.6,
-            swap_short_pips_per_day: 0.1,
-            pnl_conversion_fee_rate: 0.0,
+            ..costs
         },
     )?;
 
