@@ -762,6 +762,9 @@ pub struct DiscoveryConfig {
     /// Max-hold-horizon bars for the evaluation time stop (0 = disabled).
     /// Resolved by `from_settings` from `models.exit_policy.max_hold_bars`.
     pub max_hold_bars: usize,
+    /// Fill at the open after a signal instead of one bar later. Research only:
+    /// the caller sets it from the base bars the search runs on.
+    pub next_open_fills: Option<crate::eval::NextOpenFills>,
     /// Which named scoring table the GA maximises (docs/autoresearch-loop.md
     /// section 14.7; the autoresearch search-* capability features write this,
     /// read-only to the loop). GaFitness keeps the canonical
@@ -957,6 +960,7 @@ impl Default for DiscoveryConfig {
             // max-hold exit), so the config-less fallback searches under the
             // same horizon policy as before the knob existed.
             max_hold_bars: 0,
+            next_open_fills: None,
             population: 1000,
             population_auto: true,
             generations: 10,
@@ -1415,6 +1419,7 @@ impl DiscoveryConfig {
             // `models.exit_policy.max_hold_bars`. 0 = unchanged/disabled —
             // exactly the behaviour every run had before the knob existed.
             max_hold_bars: model_settings.exit_policy.max_hold_bars,
+            next_open_fills: None,
             population: model_settings.prop_search_population.max(10),
             population_auto: model_settings.prop_search_population_auto,
             generations: model_settings.prop_search_generations.max(1),
@@ -2013,6 +2018,7 @@ impl DiscoveryConfig {
         // Max-hold horizon of the resolved exit policy; set AFTER the
         // research-contract seal so both branches carry the configured value.
         cfg.max_hold_bars = self.max_hold_bars;
+        cfg.next_open_fills = self.next_open_fills.clone();
         cfg
     }
 
@@ -2914,6 +2920,9 @@ pub struct DiscoveryRunProfile {
     /// [`crate::execution_profile::ExecutionEnvironmentProfile`].
     pub execution: crate::execution_profile::ExecutionEnvironmentProfile,
     pub min_deflated_sharpe: f64,
+    /// Orders filled at the open after the signal, not one bar later.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub next_open_fills: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -3453,6 +3462,7 @@ fn discovery_backtest_settings(
         high_quality_confidence: config.high_quality_confidence,
         initial_equity_override: Some(config.initial_balance),
         risky_account_experiment: evaluation.risky_account_experiment,
+        next_open_fills: evaluation.next_open_fills,
         ..crate::eval::BacktestSettings::default()
     }
 }
@@ -5050,6 +5060,15 @@ fn evaluate_cpcv_gate(
     } else {
         return Ok((false, 0, 0.0, None, true));
     };
+    // The folds pass no bar times, so next-open fills go in row by row.
+    let settings_for_rows = |rows: &[usize]| -> Result<crate::eval::BacktestSettings> {
+        let mut settings = settings_template.clone();
+        if let Some(fills) = &settings_template.next_open_fills {
+            let times = ohlcv.timestamp.as_deref().context("CPCV bar times")?;
+            settings.next_open_fills = Some(fills.for_gathered_rows(times, rows));
+        }
+        Ok(settings)
+    };
 
     // Full-series indicators + SMC, computed ONCE and gathered per fold. The SMC
     // arrays carry cross-bar lookback, so they MUST be derived on the full
@@ -5089,7 +5108,7 @@ fn evaluate_cpcv_gate(
                 &full_smc,
                 portfolio,
                 &eval_config,
-                &settings_template,
+                &settings_for_rows(&absolute_idx)?,
                 &absolute_idx,
                 &close,
                 &high,
@@ -5153,7 +5172,7 @@ fn evaluate_cpcv_gate(
                     &full_smc,
                     &cands,
                     &eval_config,
-                    &settings_template,
+                    &settings_for_rows(&absolute_idx)?,
                     &absolute_idx,
                     &close,
                     &high,
@@ -11285,7 +11304,8 @@ fn locked_holdout_evaluation(
     policy: Option<&crate::live_portfolio::LiveTradingPolicyV1>,
 ) -> Result<(EvaluationConfig, bool)> {
     if let Some(policy) = policy {
-        let mut evaluation = policy.sealed_evaluation_config()?;
+        let mut evaluation =
+            policy.sealed_evaluation_config_with_fills(config.next_open_fills.as_ref())?;
         evaluation.smc_gate_threshold = final_gate;
         Ok((evaluation, policy.sealed_smc_gate_disabled()?))
     } else {
@@ -19426,6 +19446,7 @@ pub fn build_discovery_profile(
         // section 14.8 stamp gap); a new field can never be added to
         // DiscoveryConfig without this destructure noticing it.
         max_hold_bars: _max_hold_bars @ _,
+        next_open_fills,
         timeframe_label,
         evaluation_symbol,
         evaluation_account_currency,
@@ -19533,6 +19554,7 @@ pub fn build_discovery_profile(
         label_cost_symmetric,
     } = runtime_overrides;
     DiscoveryRunProfile {
+        next_open_fills: next_open_fills.is_some(),
         risky_survival_only: *risky_survival_only,
         risky_account_experiment_v3: *risky_account_experiment_v3,
         risky_minimum_weekly_entries: *risky_minimum_weekly_entries,

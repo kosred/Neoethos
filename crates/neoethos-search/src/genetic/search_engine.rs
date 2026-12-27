@@ -1013,6 +1013,7 @@ pub(crate) fn evaluation_backtest_settings(config: &EvaluationConfig) -> Result<
 
     Ok(BacktestSettings {
         risky_account_experiment: config.risky_account_experiment.clone(),
+        next_open_fills: config.next_open_fills.clone(),
         initial_equity_override: Some(config.initial_equity),
         max_hold_bars: config.max_hold_bars,
         trailing_enabled: config.trailing_enabled,

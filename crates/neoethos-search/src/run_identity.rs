@@ -982,8 +982,8 @@ pub struct PopulationAutoSelectionSemanticsV1 {
     holding_search: Option<HoldingSearchV1>,
 }
 
-/// How long the search may hold a position, and which times its single-signal
-/// screen tries. Two searches that differ here must not share a ledger: one
+/// When the search opens a position, how long it may hold it, and which times
+/// its single-signal screen tries. Two searches that differ here must not share a ledger: one
 /// would skip genes the other tried under another exit.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -993,17 +993,22 @@ pub struct HoldingSearchV1 {
     /// `None` when the screen is off.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     signal_screen_hold_bars: Option<Vec<usize>>,
+    /// Fills at the open after the signal. Absent for fills one bar later.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    next_open_fills: bool,
 }
 
 impl HoldingSearchV1 {
-    /// `None` for no limit and no screen, so such a run keeps the hash it had
-    /// before this was recorded.
+    /// `None` when nothing here differs from a plain run, so such a run keeps
+    /// the hash it had before this was recorded.
     fn resolve(
         max_hold_bars: usize,
+        next_open_fills: bool,
         knobs: &crate::genetic::GeneticSearchRuntimeOverrides,
     ) -> Option<Self> {
-        (max_hold_bars > 0 || knobs.signal_screen).then(|| Self {
+        (max_hold_bars > 0 || knobs.signal_screen || next_open_fills).then(|| Self {
             max_hold_bars,
+            next_open_fills,
             signal_screen_hold_bars: knobs
                 .signal_screen
                 .then(|| knobs.signal_screen_hold_bars.clone()),
@@ -1262,6 +1267,7 @@ pub fn build_population_auto_search_authority_v1(
         weekly_scoring_identity,
         holding_search: HoldingSearchV1::resolve(
             config.max_hold_bars,
+            config.next_open_fills.is_some(),
             &crate::genetic::current_genetic_search_runtime_overrides(),
         ),
     };
@@ -2079,14 +2085,14 @@ mod tests {
         let (config, receipt) = cpu_selection_authority_fixture();
         let authority =
             build_population_auto_search_authority_v1(&config, &receipt, 10.0, false).unwrap();
-        let hash = |max_hold_bars: usize, screen: Option<&[usize]>| {
+        let fills = |max_hold_bars: usize, next_open: bool, screen: Option<&[usize]>| {
             let knobs = crate::genetic::GeneticSearchRuntimeOverrides {
                 signal_screen: screen.is_some(),
                 signal_screen_hold_bars: screen.unwrap_or(&[0]).to_vec(),
                 ..Default::default()
             };
             let mut changed = authority.clone();
-            changed.holding_search = HoldingSearchV1::resolve(max_hold_bars, &knobs);
+            changed.holding_search = HoldingSearchV1::resolve(max_hold_bars, next_open, &knobs);
             changed.search_config_hash = changed.computed_search_config_hash_v1().unwrap();
             let encoded = serde_json::to_vec(&changed).unwrap();
             let restored: PopulationAutoSearchAuthorityV1 =
@@ -2095,6 +2101,7 @@ mod tests {
             assert_eq!(restored, changed);
             restored.search_config_hash
         };
+        let hash = |max_hold_bars, screen| fills(max_hold_bars, false, screen);
         assert_eq!(hash(0, None), authority.search_config_hash);
         let distinct: std::collections::HashSet<String> = [
             hash(0, None),
@@ -2103,10 +2110,12 @@ mod tests {
             hash(8, Some(&[0])),
             hash(0, Some(&[0, 1, 2, 4, 8, 16, 24])),
             hash(0, Some(&[24, 16, 8, 4, 2, 1, 0])),
+            fills(0, true, None),
+            fills(8, true, None),
         ]
         .into_iter()
         .collect();
-        assert_eq!(distinct.len(), 6);
+        assert_eq!(distinct.len(), 8);
     }
 
     #[test]

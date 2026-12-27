@@ -969,6 +969,10 @@ pub struct EvaluationConfig {
     pub risky_limits_policy: Option<neoethos_core::domain::risky_mode::RiskyLimitsPolicy>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub risky_account_experiment: Option<crate::eval::RiskyAccountExperimentV1>,
+    /// See `BacktestSettings::next_open_fills`. Saving a policy that has them
+    /// fails: it could only replay other fills.
+    #[serde(skip_deserializing, skip_serializing_if = "Option::is_none")]
+    pub next_open_fills: Option<crate::eval::NextOpenFills>,
     pub weekly_objective: Option<crate::scoring::weekly_cadence::WeeklySearchObjectiveV1>,
     /// Which named scoring table the GA maximises (docs/autoresearch-loop.md
     /// section 14.7; the autoresearch search-* capability features write this).
@@ -1053,6 +1057,7 @@ impl Default for EvaluationConfig {
             growth_objective: false,
             growth_goal: None,
             risky_limits_policy: None,
+            next_open_fills: None,
             risky_account_experiment: None,
             weekly_objective: None,
             fitness_table: crate::scoring::FitnessTable::default(),

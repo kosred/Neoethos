@@ -14,8 +14,9 @@
 //! * `rule`   - only for the synthetic twin market with a marked candle: the
 //!   sign of a body of at least 12 pips printed 1 to 6 bars ago, else 0.
 //! * `marker` - the same without the lag: the sign of this bar's own body if it
-//!   is at least 12 pips. The backtest fills at the next close, so this is the
-//!   signal that captures the whole drift.
+//!   is at least 12 pips. The market drifts from the second bar after it, so this
+//!   is the signal that captures the whole drift when fills wait for the next
+//!   close.
 //!   Causal, so it separates "no feature shows the signal" from "the search
 //!   or the gates lose it". `TARGET` is the name prefix of the column to
 //!   replace (default `rsi`); a force-kept family such as `fp_` reaches the GA
@@ -42,6 +43,7 @@
 //! raises highs; `stage1-columns.txt` in `OUT_DIR` and the lines of
 //! `RUST_LOG=neoethos_search::generation_digest=trace` must stay the same),
 //! `COLUMNS_ONLY=1` to stop once `stage1-columns.txt` is written,
+//! `FILL` next_close (one bar after the signal) or next_open (as live fills),
 //! `LEDGER=1` to keep the per-trial return matrix,
 //! `RANKING_AUDIT=1` to write the prefilter score table and stop before the GA.
 
@@ -595,9 +597,17 @@ fn main() -> Result<()> {
     config.max_hours = env("MAX_HOURS", "1.0").parse()?;
     config.discovery_ledger_enabled = env("LEDGER", "0") == "1";
     config.discovery_ledger_cache_dir = out_dir.join("ledger").display().to_string();
+    config.next_open_fills = match env("FILL", "next_close").as_str() {
+        "next_close" => None,
+        "next_open" => Some(neoethos_search::eval::NextOpenFills::new(
+            base_frame.ohlcv(),
+        )?),
+        other => anyhow::bail!("FILL={other}: use next_close or next_open"),
+    };
     let config = config.apply_mode_overrides();
     println!(
-        "config: mode={:?} pop={} gens={} candidates={} portfolio={} risk={}..{} stage1={} wf={} cpcv={} max_pbo={} prop_min_pass={}",
+        "config: fill_at_next_open={} mode={:?} pop={} gens={} candidates={} portfolio={} risk={}..{} stage1={} wf={} cpcv={} max_pbo={} prop_min_pass={}",
+        config.next_open_fills.is_some(),
         config.mode,
         config.population,
         config.generations,

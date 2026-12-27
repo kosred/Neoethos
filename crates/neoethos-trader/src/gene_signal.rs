@@ -826,6 +826,7 @@ mod tests {
         // Explicit numerical signal fixture: no private Search constructor,
         // ambient broker metadata or runtime-policy defaults are involved.
         let evaluation = EvaluationConfig {
+            next_open_fills: None,
             symbol: "EURUSD".into(),
             account_currency: "USD".into(),
             initial_equity: 1_000.0,

@@ -2420,6 +2420,7 @@ mod tests {
             adaptive_vol_mult: 0.0,
             adaptive_rr: 2.0,
             hold_overrides: None,
+            next_open_fills: None,
         }
     }
 

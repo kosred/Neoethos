@@ -91,6 +91,7 @@ pub(crate) fn canonical_discovery_config_digest_v1(
         discovery_ledger_enabled,
         discovery_ledger_cache_dir,
         discovery_ledger_archive_top_n,
+        next_open_fills,
     } = config;
 
     let mut encoder = CanonicalDigestEncoderV1::new();
@@ -172,6 +173,9 @@ pub(crate) fn canonical_discovery_config_digest_v1(
     }
     if *holding_horizon_bars != 0 {
         encoder.usize("max_hold_bars", *holding_horizon_bars)?;
+    }
+    if next_open_fills.is_some() {
+        encoder.boolean("next_open_fills_v1", true)?;
     }
     if *min_deflated_sharpe > 0.0 {
         encoder.f64("min_deflated_sharpe", *min_deflated_sharpe)?;

@@ -317,6 +317,7 @@ fn hash_settings(hasher: &mut ExactHasherV1, settings: &BacktestSettings) {
         adaptive_vol_mult,
         adaptive_rr,
         hold_overrides,
+        next_open_fills,
     } = settings;
 
     // Bind the effective account money, not merely the optional override tag.
@@ -361,6 +362,10 @@ fn hash_settings(hasher: &mut ExactHasherV1, settings: &BacktestSettings) {
         for bars in overrides.iter() {
             hasher.u64(bars.map_or(u64::MAX, |bars| bars as u64));
         }
+    }
+    if let Some(fills) = next_open_fills {
+        hasher.u8(0xa3);
+        fills.hash_into(|value| hasher.u64(value));
     }
     // None retains the historical settings identity. The opt-in CPU policy
     // must never alias the full-window/whole-bar legacy experiment.

@@ -13,6 +13,10 @@ use std::sync::OnceLock;
 mod cpu_execution_ledger_tests;
 
 #[cfg(test)]
+#[path = "eval_next_open_tests.rs"]
+mod eval_next_open_tests;
+
+#[cfg(test)]
 #[path = "eval_diagnostic_tests.rs"]
 mod eval_diagnostic_tests;
 
@@ -408,6 +412,92 @@ impl RiskyAccountExperimentV1 {
 #[path = "eval_risky_account_tests.rs"]
 mod risky_account_tests;
 
+/// Opening prices of a whole base series, found by bar time. Every evaluation of
+/// a slice of that series reads its own rows from here, so no caller has to cut
+/// the opens along with the other prices.
+#[derive(Debug, Clone, PartialEq)]
+pub struct NextOpenFills {
+    timestamps: std::sync::Arc<[i64]>,
+    opens: std::sync::Arc<[f64]>,
+    /// Time from a bar's open to its close.
+    bar_ms: i64,
+}
+
+impl NextOpenFills {
+    pub fn new(base: &neoethos_data::Ohlcv) -> anyhow::Result<Self> {
+        let timestamps = base.timestamp.clone().unwrap_or_default();
+        anyhow::ensure!(
+            timestamps.len() > 1 && timestamps.len() == base.open.len(),
+            "next-open fills need an open and a timestamp for every bar"
+        );
+        anyhow::ensure!(
+            base.open.iter().all(|open| open.is_finite() && *open > 0.0),
+            "next-open fills need finite, positive opens"
+        );
+        let bar_ms = timestamps
+            .windows(2)
+            .map(|pair| pair[1] - pair[0])
+            .min()
+            .filter(|step| *step > 0)
+            .ok_or_else(|| anyhow::anyhow!("next-open fills need increasing timestamps"))?;
+        Ok(Self {
+            timestamps: timestamps.into(),
+            opens: base.open.as_slice().into(),
+            bar_ms,
+        })
+    }
+
+    pub(crate) fn hash_into(&self, mut push: impl FnMut(u64)) {
+        push(self.opens.len() as u64);
+        for (time, open) in self.timestamps.iter().zip(self.opens.iter()) {
+            push(*time as u64);
+            push(open.to_bits());
+        }
+    }
+
+    /// The same fills for an evaluation that gathers `rows` of a series and
+    /// passes no bar times, as the cross-validation folds do.
+    pub(crate) fn for_gathered_rows(&self, series: &[i64], rows: &[usize]) -> Self {
+        let times: Vec<i64> = rows.iter().map(|&row| series[row]).collect();
+        Self {
+            timestamps: std::sync::Arc::from([]),
+            opens: self.at(&times, rows.len()).into_owned().into(),
+            bar_ms: self.bar_ms,
+        }
+    }
+
+    /// The opens of the `rows` bars at `times`. Panics on a bar the series does
+    /// not have: another price there would be a wrong fill, not a missing one.
+    fn at(&self, times: &[i64], rows: usize) -> std::borrow::Cow<'_, [f64]> {
+        if self.timestamps.is_empty() {
+            assert_eq!(self.opens.len(), rows, "next-open fills are for other rows");
+            return std::borrow::Cow::Borrowed(&self.opens);
+        }
+        assert_eq!(times.len(), rows, "next-open fills need a time per bar");
+        let row = |time: &i64| {
+            self.timestamps
+                .binary_search(time)
+                .unwrap_or_else(|_| panic!("next-open fills have no bar at {time}"))
+        };
+        let start = times.first().map_or(0, row);
+        match self.timestamps.get(start..start + rows) {
+            Some(same) if same == times => {
+                std::borrow::Cow::Borrowed(&self.opens[start..start + rows])
+            }
+            _ => times.iter().map(|time| self.opens[row(time)]).collect(),
+        }
+    }
+}
+
+/// A saved policy carries no prices, so it cannot carry these fills.
+impl serde::Serialize for NextOpenFills {
+    fn serialize<S: serde::Serializer>(&self, _: S) -> Result<S::Ok, S::Error> {
+        Err(serde::ser::Error::custom(
+            "a run with next-open fills cannot be saved as an evaluation policy",
+        ))
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct BacktestSettings {
     /// Immutable account balance for this evaluation run. Standalone legacy
@@ -520,6 +610,9 @@ pub struct BacktestSettings {
     /// for all of them. The device kernels cannot carry it, so sealing an
     /// evaluation for a device refuses it.
     pub hold_overrides: Option<std::sync::Arc<[Option<usize>]>>,
+    /// Fill an order at the open after its signal, as live trading does. `None`
+    /// fills one bar later, at that bar's close. CPU research only.
+    pub next_open_fills: Option<NextOpenFills>,
     /// Run-level account stopping/observation policy, separate from the
     /// per-entry geometry above. Absent preserves historical CPU arithmetic.
     pub risky_account_experiment: Option<RiskyAccountExperimentV1>,
@@ -685,6 +778,7 @@ impl Default for BacktestSettings {
             adaptive_vol_mult: 0.0,
             adaptive_rr: 2.0,
             hold_overrides: None,
+            next_open_fills: None,
         }
     }
 }
@@ -1326,6 +1420,16 @@ fn evaluate_strategy_with_ledger_core<const RECORD_TRADES: bool>(
 
     let use_timestamps = !timestamps.is_empty() && timestamps.len() == n;
     let session_profile = settings.session_spread_profile.filter(|_| use_timestamps);
+    let next_open = settings
+        .next_open_fills
+        .as_ref()
+        .map(|fills| (fills.at(timestamps, n), fills.bar_ms));
+    // A fill at the open holds its first bar in full: the stop, the target and
+    // the holding time all count from that bar.
+    let (entry_bar_held, entry_bar_ms) = match &next_open {
+        Some((_, bar_ms)) => (1usize, *bar_ms),
+        None => (0, 0),
+    };
 
     for i in 1..n {
         let timestamp = timestamps.get(i).copied().unwrap_or(0);
@@ -1385,8 +1489,116 @@ fn evaluate_strategy_with_ledger_core<const RECORD_TRADES: bool>(
             day_trade_count = 0;
         }
 
-        if in_pos != 0 {
-            let gap_exit = use_timestamps
+        let held = in_pos != 0;
+        if !held {
+            // Before the exits below, so an exit consumes the bar, including a
+            // forced gap exit: only a bar that began flat can open a position.
+            // Causal entry: act on the signal observed at the PRIOR bar's
+            // close, fill at the CURRENT bar's close. Previously the code
+            // read `signals[i]` and immediately filled at `close[i]` — but
+            // the signal itself is computed from bar i's close/high/low, so
+            // the trade was peeking at the very bar it was supposed to
+            // execute on. This 1-bar shift removes that intra-bar look-ahead.
+            let s = signals[i - 1];
+            if s != 0 && !session_block_entry {
+                // max_trades_per_day gate
+                if settings.max_trades_per_day > 0 && day_trade_count >= settings.max_trades_per_day
+                {
+                    continue;
+                }
+                let (entry_sl, entry_tp, size_multiplier) = if let Some(state) = netted.as_ref() {
+                    (
+                        state.tape.sl_pips[i - 1],
+                        state.tape.tp_pips[i - 1],
+                        state.tape.ml_multipliers[i - 1],
+                    )
+                } else {
+                    let Some((sl, tp)) = entry_sl_tp_pips(settings, i - 1) else {
+                        continue;
+                    };
+                    (sl, tp, 1.0)
+                };
+                if size_multiplier == 0.0 {
+                    continue;
+                }
+                assert!(
+                    !continuous_risk_sizing || size_multiplier == 1.0,
+                    "continuous Risky replay may veto a position but cannot rescale its risk signal"
+                );
+                let mut entry_lots = if use_risk_sizing {
+                    let conf = confidences.get(i - 1).copied().unwrap_or(1.0);
+                    risk_based_pos_lots(conf, equity, entry_sl, settings)
+                } else {
+                    1.0
+                };
+                // Shrink risk once, then admit the same quantity through the
+                // shared grid for direct confidence and combined-lane replay.
+                entry_lots *= size_multiplier;
+                if entry_lots <= 0.0 {
+                    continue;
+                }
+                if let Some(policy) = fixed_leverage {
+                    entry_lots = entry_lots.min(netted_bar_research::remaining_fixed_margin_lots(
+                        equity,
+                        f64::from(policy.maximum.get()),
+                        policy.account_notional_per_lot,
+                        0.0,
+                    ));
+                }
+                if let Some(grid) = lot_grid {
+                    match grid.normalize_down(entry_lots) {
+                        Some(lots) => entry_lots = lots,
+                        None => {
+                            if let Some(state) = netted.as_deref_mut() {
+                                state.below_min_entries += 1;
+                            }
+                            continue;
+                        }
+                    }
+                }
+                if let Some(policy) = fixed_leverage {
+                    if entry_lots * policy.account_notional_per_lot
+                        > equity * f64::from(policy.maximum.get())
+                    {
+                        continue;
+                    }
+                }
+                in_pos = s;
+                // Bug #1 fix: half-spread applied at entry (entry_px offset), half at exit
+                let fill = next_open.as_ref().map_or(close[i], |(opens, _)| opens[i]);
+                entry_px = fill + (s as f64) * half_spread_px;
+                entry_idx = i as i64;
+                if let Some(EntryTimestampObservation::Admitted(entries)) = &mut entry_timestamps {
+                    entries.push(timestamps[i]);
+                }
+                trail_px = 0.0;
+                mfe_money = 0.0;
+                mae_money = 0.0;
+                day_trade_count += 1;
+
+                // Risk-based, confidence-scaled position sizing (Phase 1).
+                // Confidence is read at the signal bar (i-1), matching the
+                // causal 1-bar entry shift (signal observed at i-1, filled
+                // at i). `pos_lots` is captured here and stays constant for
+                // the life of this trade; it multiplies every realized PnL,
+                // cost, float-PnL and carry/fee below. When sizing is off
+                // (or no confidence slice) `pos_lots` is forced to 1.0 =
+                // exact legacy fixed-1-lot behaviour.
+                // Adaptive stops: capture the ENTRY SL/TP from the SIGNAL bar
+                // (i-1) — the same causally-available just-closed bar the signal
+                // and confidence come from, matching live's "signal + bracket from
+                // one closed bar". Held for the trade's life. The fixed path
+                // returns the scalar sl_pips/tp_pips (byte-identical).
+                pos_sl_pips = entry_sl;
+                pos_tp_pips = entry_tp;
+                pos_lots = entry_lots;
+            }
+        }
+        // A fill at the close leaves the rest of this bar unprotected by nature;
+        // a fill at the open does not.
+        if held || (in_pos != 0 && next_open.is_some()) {
+            let gap_exit = held
+                && use_timestamps
                 && settings.gap_threshold_ms > 0
                 && timestamps[i] > timestamps[i - 1]
                 && timestamps[i] - timestamps[i - 1] >= settings.gap_threshold_ms;
@@ -1405,7 +1617,7 @@ fn evaluate_strategy_with_ledger_core<const RECORD_TRADES: bool>(
                     high[i],
                     low[i],
                     close[i],
-                    i - entry_idx as usize,
+                    i - entry_idx as usize + entry_bar_held,
                     pip,
                     settings,
                     settings.risky_account_experiment.is_some(),
@@ -1518,7 +1730,8 @@ fn evaluate_strategy_with_ledger_core<const RECORD_TRADES: bool>(
                     pos_lots,
                     half_spread_cost,
                     entry_ts_ms,
-                    exit_ts_ms,
+                    // Both are bar labels; the first bar was held as well.
+                    exit_ts_ms + entry_bar_ms,
                     priced_settings,
                 );
                 if RECORD_TRADES {
@@ -1533,6 +1746,9 @@ fn evaluate_strategy_with_ledger_core<const RECORD_TRADES: bool>(
                         mae_money,
                         exit_reason,
                     );
+                    if let Some(hours) = trades.last_mut().and_then(|t| t.duration_hours.as_mut()) {
+                        *hours += entry_bar_ms as f64 / 3_600_000.0;
+                    }
                 }
                 equity += pnl;
                 current_month_pnl += pnl;
@@ -1578,108 +1794,6 @@ fn evaluate_strategy_with_ledger_core<const RECORD_TRADES: bool>(
                     // exhaustion terminates either policy without a reset.
                     break;
                 }
-            }
-        } else {
-            // Closing above consumes the bar, including a forced gap exit:
-            // this entry branch is reached only when the bar began flat.
-            // Causal entry: act on the signal observed at the PRIOR bar's
-            // close, fill at the CURRENT bar's close. Previously the code
-            // read `signals[i]` and immediately filled at `close[i]` — but
-            // the signal itself is computed from bar i's close/high/low, so
-            // the trade was peeking at the very bar it was supposed to
-            // execute on. This 1-bar shift removes that intra-bar look-ahead.
-            let s = signals[i - 1];
-            if s != 0 && !session_block_entry {
-                // max_trades_per_day gate
-                if settings.max_trades_per_day > 0 && day_trade_count >= settings.max_trades_per_day
-                {
-                    continue;
-                }
-                let (entry_sl, entry_tp, size_multiplier) = if let Some(state) = netted.as_ref() {
-                    (
-                        state.tape.sl_pips[i - 1],
-                        state.tape.tp_pips[i - 1],
-                        state.tape.ml_multipliers[i - 1],
-                    )
-                } else {
-                    let Some((sl, tp)) = entry_sl_tp_pips(settings, i - 1) else {
-                        continue;
-                    };
-                    (sl, tp, 1.0)
-                };
-                if size_multiplier == 0.0 {
-                    continue;
-                }
-                assert!(
-                    !continuous_risk_sizing || size_multiplier == 1.0,
-                    "continuous Risky replay may veto a position but cannot rescale its risk signal"
-                );
-                let mut entry_lots = if use_risk_sizing {
-                    let conf = confidences.get(i - 1).copied().unwrap_or(1.0);
-                    risk_based_pos_lots(conf, equity, entry_sl, settings)
-                } else {
-                    1.0
-                };
-                // Shrink risk once, then admit the same quantity through the
-                // shared grid for direct confidence and combined-lane replay.
-                entry_lots *= size_multiplier;
-                if entry_lots <= 0.0 {
-                    continue;
-                }
-                if let Some(policy) = fixed_leverage {
-                    entry_lots = entry_lots.min(netted_bar_research::remaining_fixed_margin_lots(
-                        equity,
-                        f64::from(policy.maximum.get()),
-                        policy.account_notional_per_lot,
-                        0.0,
-                    ));
-                }
-                if let Some(grid) = lot_grid {
-                    match grid.normalize_down(entry_lots) {
-                        Some(lots) => entry_lots = lots,
-                        None => {
-                            if let Some(state) = netted.as_deref_mut() {
-                                state.below_min_entries += 1;
-                            }
-                            continue;
-                        }
-                    }
-                }
-                if let Some(policy) = fixed_leverage {
-                    if entry_lots * policy.account_notional_per_lot
-                        > equity * f64::from(policy.maximum.get())
-                    {
-                        continue;
-                    }
-                }
-                in_pos = s;
-                // Bug #1 fix: half-spread applied at entry (entry_px offset), half at exit
-                entry_px = close[i] + (s as f64) * half_spread_px;
-                entry_idx = i as i64;
-                if let Some(EntryTimestampObservation::Admitted(entries)) = &mut entry_timestamps {
-                    entries.push(timestamps[i]);
-                }
-                trail_px = 0.0;
-                mfe_money = 0.0;
-                mae_money = 0.0;
-                day_trade_count += 1;
-
-                // Risk-based, confidence-scaled position sizing (Phase 1).
-                // Confidence is read at the signal bar (i-1), matching the
-                // causal 1-bar entry shift (signal observed at i-1, filled
-                // at i). `pos_lots` is captured here and stays constant for
-                // the life of this trade; it multiplies every realized PnL,
-                // cost, float-PnL and carry/fee below. When sizing is off
-                // (or no confidence slice) `pos_lots` is forced to 1.0 =
-                // exact legacy fixed-1-lot behaviour.
-                // Adaptive stops: capture the ENTRY SL/TP from the SIGNAL bar
-                // (i-1) — the same causally-available just-closed bar the signal
-                // and confidence come from, matching live's "signal + bracket from
-                // one closed bar". Held for the trade's life. The fixed path
-                // returns the scalar sl_pips/tp_pips (byte-identical).
-                pos_sl_pips = entry_sl;
-                pos_tp_pips = entry_tp;
-                pos_lots = entry_lots;
             }
         }
     }

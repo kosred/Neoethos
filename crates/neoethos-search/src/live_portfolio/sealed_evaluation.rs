@@ -66,6 +66,10 @@ pub(super) struct SealedEvaluationPolicyV1 {
         skip_serializing_if = "crate::scoring::FitnessTable::is_default"
     )]
     fitness_table: crate::scoring::FitnessTable,
+    /// The run filled at the open after a signal. The snapshot has no opens, so a
+    /// replay needs the bars again; other fills would be another strategy.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    next_open_fills: bool,
 }
 
 #[cfg(test)]
@@ -95,17 +99,49 @@ mod tests {
         });
         let sealed = SealedEvaluationPolicyV1::from_evaluation(&evaluation, false, &stops).unwrap();
         assert_eq!(
-            sealed.to_evaluation().unwrap().risky_account_experiment,
+            sealed.to_evaluation(None).unwrap().risky_account_experiment,
             evaluation.risky_account_experiment
         );
         let mut tampered = serde_json::to_value(&sealed).unwrap();
         tampered["risky_account_experiment"]["target_balance"] = 60_000.0.into();
         let tampered: SealedEvaluationPolicyV1 = serde_json::from_value(tampered).unwrap();
-        assert!(tampered.to_evaluation().is_err());
+        assert!(tampered.to_evaluation(None).is_err());
         let mut bad_quantity = serde_json::to_value(&sealed).unwrap();
         bad_quantity["risky_account_experiment"]["lot_constraints"]["lot_step"] = 0.0.into();
         let bad_quantity: SealedEvaluationPolicyV1 = serde_json::from_value(bad_quantity).unwrap();
-        assert!(bad_quantity.to_evaluation().is_err());
+        assert!(bad_quantity.to_evaluation(None).is_err());
+    }
+
+    #[test]
+    fn next_open_fills_are_recorded_and_needed_for_a_replay() {
+        let (mut evaluation, stops) = evaluation_and_stops();
+        let seal = |evaluation: &EvaluationConfig| {
+            SealedEvaluationPolicyV1::from_evaluation(evaluation, false, &stops).unwrap()
+        };
+        let plain = serde_json::to_string(&seal(&evaluation)).unwrap();
+        assert!(!plain.contains("next_open_fills"));
+        let bars = neoethos_data::Ohlcv {
+            timestamp: Some(vec![1, 2]),
+            open: vec![1.0; 2],
+            high: vec![1.0; 2],
+            low: vec![1.0; 2],
+            close: vec![1.0; 2],
+            volume: None,
+        };
+        evaluation.next_open_fills = Some(crate::eval::NextOpenFills::new(&bars).unwrap());
+        let sealed = seal(&evaluation);
+        assert!(
+            serde_json::to_string(&sealed)
+                .unwrap()
+                .contains(r#""next_open_fills":true"#)
+        );
+        assert!(sealed.to_evaluation(None).is_err());
+        let fills = evaluation.next_open_fills.clone();
+        let fills = fills.as_ref();
+        let replayed = sealed.to_evaluation(fills).unwrap();
+        assert_eq!(replayed.next_open_fills, evaluation.next_open_fills);
+        evaluation.next_open_fills = None;
+        assert!(seal(&evaluation).to_evaluation(fills).is_err());
     }
 
     #[test]
@@ -174,7 +210,7 @@ mod tests {
             format!("{{{expected}}}")
         );
         let decoded: SealedEvaluationPolicyV1 = serde_json::from_value(value.clone()).unwrap();
-        let replay = decoded.to_evaluation().unwrap();
+        let replay = decoded.to_evaluation(None).unwrap();
         assert_eq!(
             SealedEvaluationPolicyV1::from_evaluation(&replay, false, &stops).unwrap(),
             snapshot
@@ -200,7 +236,7 @@ mod tests {
         let decoded: SealedEvaluationPolicyV1 = serde_json::from_slice(&bytes).unwrap();
         decoded.validate().unwrap();
         assert_eq!(
-            decoded.to_evaluation().unwrap().weekly_objective,
+            decoded.to_evaluation(None).unwrap().weekly_objective,
             evaluation.weekly_objective
         );
         assert_ne!(bytes, old_bytes);
@@ -246,7 +282,7 @@ mod tests {
         );
         let reopened: SealedEvaluationPolicyV1 = serde_json::from_slice(&legacy_bytes).unwrap();
         reopened.validate().unwrap();
-        assert_eq!(reopened.to_evaluation().unwrap().growth_goal, None);
+        assert_eq!(reopened.to_evaluation(None).unwrap().growth_goal, None);
         assert_eq!(serde_json::to_vec(&reopened).unwrap(), legacy_bytes);
 
         let goal = crate::scoring::RiskyGrowthGoal {
@@ -261,8 +297,14 @@ mod tests {
         assert_ne!(bytes, legacy_bytes);
         let reopened: SealedEvaluationPolicyV1 = serde_json::from_slice(&bytes).unwrap();
         reopened.validate().unwrap();
-        assert_eq!(reopened.to_evaluation().unwrap().growth_goal, Some(goal));
-        assert_eq!(reopened.to_evaluation().unwrap().initial_equity, 10_000.0);
+        assert_eq!(
+            reopened.to_evaluation(None).unwrap().growth_goal,
+            Some(goal)
+        );
+        assert_eq!(
+            reopened.to_evaluation(None).unwrap().initial_equity,
+            10_000.0
+        );
         assert_eq!(serde_json::to_vec(&reopened).unwrap(), bytes);
         evaluation.growth_goal.as_mut().unwrap().horizon_days = 90.0;
         let changed =
@@ -285,7 +327,7 @@ mod tests {
         let reopened: SealedEvaluationPolicyV1 = serde_json::from_slice(&bytes).unwrap();
         reopened.validate().unwrap();
         assert_eq!(
-            reopened.to_evaluation().unwrap().fitness_table,
+            reopened.to_evaluation(None).unwrap().fitness_table,
             crate::scoring::FitnessTable::MonthlyUpsideV1
         );
         assert_eq!(serde_json::to_vec(&reopened).unwrap(), bytes);
@@ -337,12 +379,12 @@ mod tests {
             snapshot.weekly_scoring_identity,
             Some(crate::run_identity::WeeklyScoringIdentityV1::current())
         );
-        snapshot.to_evaluation().unwrap();
+        snapshot.to_evaluation(None).unwrap();
 
         let mut stale = serde_json::to_value(&snapshot).unwrap();
         stale["weekly_scoring_identity"]["source_sha256"] = "00".repeat(32).into();
         let stale: SealedEvaluationPolicyV1 = serde_json::from_value(stale).unwrap();
-        let error = stale.to_evaluation().unwrap_err().to_string();
+        let error = stale.to_evaluation(None).unwrap_err().to_string();
         assert!(error.contains("stale"), "{error}");
         assert!(stale.validate().is_err());
 
@@ -352,7 +394,7 @@ mod tests {
             .unwrap()
             .remove("weekly_scoring_identity");
         let absent: SealedEvaluationPolicyV1 = serde_json::from_value(absent).unwrap();
-        let error = absent.to_evaluation().unwrap_err().to_string();
+        let error = absent.to_evaluation(None).unwrap_err().to_string();
         assert!(error.contains("unbound"), "{error}");
 
         let (plain_evaluation, plain_stops) = evaluation_and_stops();
@@ -365,7 +407,7 @@ mod tests {
                 .unwrap()
                 .contains("weekly_scoring_identity")
         );
-        plain.to_evaluation().unwrap();
+        plain.to_evaluation(None).unwrap();
     }
 }
 
@@ -385,11 +427,18 @@ impl SealedEvaluationPolicyV1 {
         };
         let weekly_scoring_identity =
             weekly_objective.map(|_| crate::run_identity::WeeklyScoringIdentityV1::current());
-        let mut body = serde_json::to_value(value)?;
+        let mut body = serde_json::to_value(EvaluationConfig {
+            next_open_fills: None,
+            ..value.clone()
+        })?;
         let object = body.as_object_mut().ok_or_else(|| {
             anyhow::anyhow!("weekly evaluation snapshot must serialize as an object")
         })?;
         object.insert("schema_version".to_owned(), serde_json::Value::from(1u64));
+        object.insert(
+            "next_open_fills".to_owned(),
+            serde_json::Value::Bool(value.next_open_fills.is_some()),
+        );
         object.insert(
             "smc_gate_disabled".to_owned(),
             serde_json::Value::Bool(smc_gate_disabled),
@@ -411,8 +460,22 @@ impl SealedEvaluationPolicyV1 {
         Ok(snapshot)
     }
 
-    pub(super) fn to_evaluation(&self) -> anyhow::Result<EvaluationConfig> {
+    /// `fills` are the run's own next-open fills: they must be given exactly
+    /// when the policy was searched with them.
+    pub(super) fn to_evaluation(
+        &self,
+        fills: Option<&crate::eval::NextOpenFills>,
+    ) -> anyhow::Result<EvaluationConfig> {
         self.validate()?;
+        anyhow::ensure!(
+            self.next_open_fills == fills.is_some(),
+            "this policy was searched {} next-open fills and cannot be replayed under the other rule",
+            if self.next_open_fills {
+                "with"
+            } else {
+                "without"
+            }
+        );
         let weekly_objective = match self.weekly_objective {
             Some(objective) => Some(objective.checked_for_evaluation(
                 self.initial_equity,
@@ -429,11 +492,14 @@ impl SealedEvaluationPolicyV1 {
         object.remove("smc_gate_disabled");
         object.remove("adaptive_stops_v1");
         object.remove("weekly_scoring_identity");
+        object.remove("next_open_fills");
         object.insert(
             "weekly_objective".to_owned(),
             serde_json::to_value(weekly_objective)?,
         );
-        Ok(serde_json::from_value(body)?)
+        let mut evaluation: EvaluationConfig = serde_json::from_value(body)?;
+        evaluation.next_open_fills = fills.cloned();
+        Ok(evaluation)
     }
 
     pub(super) fn smc_gate_disabled(&self) -> bool {

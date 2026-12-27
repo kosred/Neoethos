@@ -263,10 +263,18 @@ impl LiveTradingPolicyV1 {
     /// Return the exact archived Search evaluator, never ambient Settings or
     /// runtime defaults. V1 files remain readable but lack this authority.
     pub fn sealed_evaluation_config(&self) -> anyhow::Result<crate::genetic::EvaluationConfig> {
+        self.sealed_evaluation_config_with_fills(None)
+    }
+
+    /// The same for the run that made this policy, which still has its fills.
+    pub(crate) fn sealed_evaluation_config_with_fills(
+        &self,
+        fills: Option<&crate::eval::NextOpenFills>,
+    ) -> anyhow::Result<crate::genetic::EvaluationConfig> {
         self.validate()?;
         self.sealed_evaluation_v1
             .as_ref()
-            .map(SealedEvaluationPolicyV1::to_evaluation)
+            .map(|sealed| sealed.to_evaluation(fills))
             .transpose()?
             .ok_or_else(|| {
                 anyhow::anyhow!("legacy live policy lacks sealed signal/account evaluation")
@@ -1757,6 +1765,7 @@ mod tests {
     fn sample_sealed_evaluation_policy() -> LiveTradingPolicyV1 {
         let mut policy = sample_live_trading_policy("fnv64:0123456789abcdef");
         let evaluation = crate::genetic::EvaluationConfig {
+            next_open_fills: None,
             risky_limits_policy: None,
             risky_account_experiment: None,
             symbol: "EURUSD".to_owned(),
