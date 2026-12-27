@@ -9212,6 +9212,18 @@ fn luck_test_counts_every_scored_gene_and_refuses_without_the_record() {
         label(Some(&census(600)), &thin_screen),
         Some("luck_family_refused")
     );
+    // So does a family whose series are all flat.
+    let flat = [0.0; 48];
+    let mut flat_screen = ga(20);
+    flat_screen.extend(std::iter::repeat_n((true, flat.as_slice()), 10));
+    assert_eq!(
+        label(Some(&census(600)), &flat_screen),
+        Some("luck_family_refused")
+    );
+    assert_eq!(
+        crate::deflated::computable_sharpes(flat_screen.iter().map(|(_, returns)| *returns)),
+        20
+    );
 }
 
 #[test]
@@ -9246,7 +9258,9 @@ fn luck_bar_is_the_highest_of_the_pool_and_each_family() {
         duplicate_handoff_entries: 0,
         weekly_vector_archive: None,
     };
-    let bar = luck_benchmark(Some(&census), 220, &trials).expect("benchmark");
+    let bars = luck_benchmark(Some(&census), 220, &trials).expect("benchmark");
+    let (binding, bar) = bars.strictest();
+    assert_eq!(binding, "screen");
     assert!(alone(&trials) < alone(&trials[..20]));
     assert_eq!(bar.expected_max_sharpe_per_period, alone(&trials[..20]));
     assert_eq!(bar.trials_n, 600);
@@ -9347,6 +9361,28 @@ fn pre_search_fits_read_only_the_searched_stage1_rows() {
             assert_ne!(reference.2, inside.2, "{case}: ATR");
         }
     }
+}
+
+/// The commission of a USDJPY trade is worth more pips at 180 than at 120. A
+/// price after Stage 1 must not reach the labels that choose the columns.
+#[test]
+fn prefilter_costs_use_the_last_stage1_price() {
+    let config = DiscoveryConfig {
+        evaluation_symbol: "USDJPY".to_string(),
+        evaluation_account_currency: "USD".to_string(),
+        evaluation_spread_pips: 1.0,
+        evaluation_commission_per_trade: 7.0,
+        ..DiscoveryConfig::default()
+    };
+    let cost = |inside: f64, after: f64| {
+        let (_, mut ohlcv) = alternating_close_ohlcv(800);
+        ohlcv.close.fill(150.0);
+        ohlcv.close[199] = inside;
+        ohlcv.close[799] = after;
+        stage1_prefilter_geometry(&config, &ohlcv, &(0..200)).round_trip_cost_price
+    };
+    assert_eq!(cost(150.0, 120.0), cost(150.0, 180.0));
+    assert!(cost(120.0, 150.0) < cost(180.0, 150.0));
 }
 
 /// Bars outside Stage 1 cannot change what the single-signal screen measures,

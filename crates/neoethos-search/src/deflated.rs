@@ -501,6 +501,14 @@ fn per_period_sharpe(xs: &[f64]) -> Option<f64> {
     sr.is_finite().then_some(sr)
 }
 
+/// How many of these series have a Sharpe at all.
+pub(crate) fn computable_sharpes<'a>(series: impl IntoIterator<Item = &'a [f64]>) -> usize {
+    series
+        .into_iter()
+        .filter(|returns| per_period_sharpe(returns).is_some())
+        .count()
+}
+
 // ---------------------------------------------------------------------------
 // Deflated Sharpe Ratio
 // ---------------------------------------------------------------------------

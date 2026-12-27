@@ -12147,8 +12147,7 @@ where
         //    objective actually scores, not the 1-bar forward return, and
         //  * the cheap ranking is fitted once inside the already-isolated
         //    selection window. CPCV belongs to the post-GA finalist stage.
-        let financial_geometry =
-            resolve_prefilter_financial_geometry_v1(config, ohlcv.close.last().copied());
+        let financial_geometry = stage1_prefilter_geometry(config, &ohlcv, &stage1);
         let spec = PrefilterSpec {
             top_k: prefilter_top_k,
             insample_frac: prefilter_insample_frac,
@@ -12751,6 +12750,17 @@ pub(crate) fn resolve_prefilter_financial_geometry_v1(
     resolve_prefilter_financial_geometry_from_evaluation_v2(&evaluation)
 }
 
+/// The prefilter's label costs, priced at the last Stage-1 close. For a pair
+/// quoted in another currency the commission in pips follows that price, so a
+/// later close would let bars the search has not seen change its columns.
+fn stage1_prefilter_geometry(
+    config: &DiscoveryConfig,
+    ohlcv: &Ohlcv,
+    stage1: &std::ops::Range<usize>,
+) -> ResolvedPrefilterFinancialGeometryV1 {
+    resolve_prefilter_financial_geometry_v1(config, ohlcv.close[stage1.clone()].last().copied())
+}
+
 /// Resolve the prefilter barriers from an already-sealed evaluation authority.
 /// The canonical native route obtains this value from its explicit financial
 /// contract before CUDA admission, so rebuilding it from ambient settings here
@@ -12967,8 +12977,7 @@ pub fn run_prefilter_ranking_audit_v1(
     ensure_ranking_can_follow_stage1(&rows.stage1)?;
     install_gene_stop_band_scale_for_dataset(&research_config, &rows.stage1_ohlcv());
     let (features, ohlcv) = (&rows.features, &rows.ohlcv);
-    let financial_geometry =
-        resolve_prefilter_financial_geometry_v1(&research_config, ohlcv.close.last().copied());
+    let financial_geometry = stage1_prefilter_geometry(&research_config, ohlcv, &rows.stage1);
     let available = features.names.len();
     let prefilter_top_k = resolve_prefilter_top_k(
         research_config.runtime_overrides.prefilter_top_k,
@@ -14690,29 +14699,50 @@ fn luck_benchmark(
     census: Option<&crate::genetic::GenerationCensusV1>,
     returned_candidates: usize,
     trials: &[(bool, &[f64])],
-) -> std::result::Result<crate::deflated::LuckBenchmark, (&'static str, String)> {
+) -> std::result::Result<LuckBars, (&'static str, String)> {
     let attempts = luck_trial_count(census, returned_candidates)
         .map_err(|refusal| ("luck_census_refused", refusal))?;
-    let mut strictest = crate::deflated::LuckBenchmark::from_trials(
+    let pooled = crate::deflated::LuckBenchmark::from_trials(
         trials.iter().map(|(_, returns)| *returns),
         attempts,
     )
     .map_err(|refusal| ("luck_benchmark_refused", refusal))?;
-    for screen in [true, false] {
-        let family = || trials.iter().filter(move |(family, _)| *family == screen);
-        if family().next().is_none() {
-            continue;
+    let family = |screen: bool| {
+        let rows = || trials.iter().filter(move |(made, _)| *made == screen);
+        if rows().next().is_none() {
+            return Ok(None);
         }
-        let bar = crate::deflated::LuckBenchmark::from_trials(
-            family().map(|(_, returns)| *returns),
-            attempts,
-        )
-        .map_err(|refusal| ("luck_family_refused", refusal))?;
-        if bar.expected_max_sharpe_per_period > strictest.expected_max_sharpe_per_period {
-            strictest = bar;
+        crate::deflated::LuckBenchmark::from_trials(rows().map(|(_, returns)| *returns), attempts)
+            .map(Some)
+            .map_err(|refusal| ("luck_family_refused", refusal))
+    };
+    Ok(LuckBars {
+        pooled,
+        screen: family(true)?,
+        ga: family(false)?,
+    })
+}
+
+/// The bar of the whole pool and of each family that has series.
+struct LuckBars {
+    pooled: crate::deflated::LuckBenchmark,
+    screen: Option<crate::deflated::LuckBenchmark>,
+    ga: Option<crate::deflated::LuckBenchmark>,
+}
+
+impl LuckBars {
+    /// The highest bar and whose it is: what a candidate has to clear.
+    fn strictest(&self) -> (&'static str, crate::deflated::LuckBenchmark) {
+        let mut strictest = ("pool", self.pooled);
+        for (name, family) in [("screen", self.screen), ("ga", self.ga)] {
+            if let Some(bar) = family
+                && bar.expected_max_sharpe_per_period > strictest.1.expected_max_sharpe_per_period
+            {
+                strictest = (name, bar);
+            }
         }
+        strictest
     }
-    Ok(strictest)
 }
 
 /// Indices of the monthly periods that do not overlap the window the genetic
@@ -16842,8 +16872,21 @@ where
                 )
             })
             .collect();
+        // Rows with a computable Sharpe: a flat series is replayed, not valid.
+        let valid = |screen: bool| {
+            crate::deflated::computable_sharpes(
+                by_family
+                    .iter()
+                    .filter(|(family, _)| *family == screen)
+                    .map(|(_, returns)| *returns),
+            )
+        };
         match luck_benchmark(census, ga_returned_candidates, &by_family) {
-            Ok(luck) => {
+            Ok(bars) => {
+                let (binding, luck) = bars.strictest();
+                let height = |bar: Option<crate::deflated::LuckBenchmark>| {
+                    bar.map(|bar| bar.expected_max_sharpe_per_period)
+                };
                 let passed: std::collections::HashSet<usize> = trials
                     .iter()
                     .filter(|(_, returns)| {
@@ -16860,8 +16903,14 @@ where
                     attempts = luck.trials_n,
                     replayed = by_family.len(),
                     replayed_screen = by_family.iter().filter(|(screen, _)| *screen).count(),
+                    valid_ga = valid(false),
+                    valid_screen = valid(true),
                     months = unseen.len(),
                     luck_sharpe_per_month = luck.expected_max_sharpe_per_period,
+                    binding,
+                    bar_pool = bars.pooled.expected_max_sharpe_per_period,
+                    bar_screen = ?height(bars.screen),
+                    bar_ga = ?height(bars.ga),
                     min_deflated_sharpe = config.min_deflated_sharpe,
                     "luck test — candidates that beat the best Sharpe luck alone would produce"
                 );
@@ -16871,7 +16920,10 @@ where
                 luck_reason = label;
                 tracing::warn!(
                     target: "neoethos_search::funnel",
+                    label,
                     reason = %refusal,
+                    valid_ga = valid(false),
+                    valid_screen = valid(true),
                     months = unseen.len(),
                     "luck test not computable — no candidate is admitted. Use a longer history, \
                      or set models.prop_search_min_deflated_sharpe to 0 to run without it."
