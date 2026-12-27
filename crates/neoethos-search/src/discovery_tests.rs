@@ -8296,6 +8296,7 @@ fn prefilter_force_keep_and_seed_templates_preserve_unprefixed_base_and_higher_r
             prefix_base_features: false,
             higher_tfs: vec!["H1".to_string()],
             normalization_training_rows: None,
+            normalization_fit_rows: None,
             drop_columns_without_normalization_training_support: false,
             classic_ta_working_set: None,
             quantitative_semantics: neoethos_data::QuantitativeFeatureSemantics::LegacyV2,
@@ -9230,4 +9231,54 @@ fn pre_search_fits_read_only_the_searched_stage1_rows() {
             assert_ne!(reference.2, inside.2, "{case}: ATR");
         }
     }
+}
+
+/// A normalized recipe fits on the Stage-1 rows of the searched history, and a
+/// run refuses a fit made for other rows (synthetic bars).
+#[test]
+fn normalization_fits_exactly_the_searched_stage1_rows() {
+    const ROWS: usize = 800;
+    let recipe = |fit: Option<std::ops::Range<usize>>| neoethos_data::FeatureBuildOptions {
+        normalization_training_rows: Some(0..ROWS),
+        normalization_fit_rows: fit,
+        ..Default::default()
+    };
+    let base = (0..1_000_i64).map(|row| row * 60_000).collect::<Vec<_>>();
+    let mut config = DiscoveryConfig::default();
+    config.runtime_overrides.funnel_stage1_pct = 0.25;
+    let fit_rows =
+        |config: &DiscoveryConfig| stage1_fit_rows(&recipe(None), config, &base).expect("fit rows");
+    assert_eq!(fit_rows(&config), Some(0..200));
+    config.max_rows = 400;
+    assert_eq!(fit_rows(&config), Some(400..500));
+    let mut full = config.clone();
+    full.max_rows = 0;
+    full.runtime_overrides.funnel_stage1_pct = 1.0;
+    assert_eq!(fit_rows(&full), None);
+
+    let (timestamps, ohlcv) = alternating_close_ohlcv(ROWS);
+    let data =
+        ndarray::Array2::from_shape_fn((ROWS, 2), |(row, column)| (row % (7 + column)) as f64);
+    let names = vec!["a".to_string(), "b".to_string()];
+    let raw = std::sync::Arc::new(
+        neoethos_data::test_fixtures::ctrader_test_feature_frame_from_matrix(
+            timestamps, names, data,
+        )
+        .expect("feature fixture"),
+    );
+    let state = raw
+        .fit_normalization(400..500, false, &Default::default())
+        .expect("fit");
+    let frame = raw.with_fitted_normalization(&state).expect("normalized");
+    let rows = SearchRows::resolve(&frame, &ohlcv, &config, false).expect("search rows");
+    assert!(
+        rows.check_normalization_fit(Some(&recipe(Some(400..500))))
+            .is_ok()
+    );
+    assert!(
+        rows.check_normalization_fit(Some(&recipe(Some(0..200))))
+            .is_err()
+    );
+    // A recipe saved before the Stage-1 fit still runs; it is only reported.
+    assert!(rows.check_normalization_fit(Some(&recipe(None))).is_ok());
 }

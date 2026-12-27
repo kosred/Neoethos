@@ -201,7 +201,7 @@ fn both_cpu_factories_use_explicit_options_before_building_features() {
         "\nstruct PreparedDiscoveryScreeningCosts",
     );
     let options = producer
-        .find("request.feature_build_options(base_rows)")
+        .find("request.feature_build_options(base_timestamps)")
         .unwrap();
     let build = producer
         .find("prepare_multitimeframe_features_with_control(")
@@ -229,7 +229,7 @@ fn both_cpu_factories_use_explicit_options_before_building_features() {
     );
     assert!(
         batched
-            .find("request.feature_build_options(base_rows)")
+            .find("request.feature_build_options(base_timestamps)")
             .unwrap()
             < batched
                 .find("prepare_multitimeframe_features_batch_with_options_and_control(")

@@ -270,6 +270,19 @@ pub(crate) fn prepare_resident_feature_screening_v2(
     // CPU Discovery keeps all columns when this one label-safe fit has fewer
     // than three rows. Charge the identical keep-all native allocation path.
     let prefilter_active = resolved_top_k > 0 && resolved_top_k < parent_columns && fit_rows >= 3;
+    ResidentFeatureScreeningScopeV2::from_screening_plan_v2(
+        parent_row_count,
+        selection_row_start,
+        outer_split_at,
+        outer_split_at,
+        parent_row_count,
+    )
+    .ensure_prefix_ranking_follows_stage1_v2(
+        config.runtime_overrides.resolved_funnel_stage1_pct(),
+        config.runtime_overrides.stage1_window,
+        prefilter_active,
+    )
+    .map_err(anyhow::Error::msg)?;
     // The symmetric-cost label barriers are CPU-only for now: the resident
     // device-side first-passage label still applies the legacy cost tilt, so
     // an opt-in must refuse here rather than silently run a label that

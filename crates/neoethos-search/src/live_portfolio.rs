@@ -1099,6 +1099,7 @@ impl LivePortfolioArtifact {
             }
             None => {
                 options.normalization_training_rows = None;
+                options.normalization_fit_rows = None;
                 options.drop_columns_without_normalization_training_support = false;
                 neoethos_data::prepare_multitimeframe_features_raw_with_options(
                     dataset,

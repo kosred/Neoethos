@@ -3098,6 +3098,45 @@ fn row_cap_for_config(config: &DiscoveryConfig) -> usize {
     }
 }
 
+/// First row the search reads: the row cap, or for Risky survival-only search
+/// the last goal-length episode.
+fn searched_history_start(
+    config: &DiscoveryConfig,
+    timestamps: &[i64],
+    full_research_training: bool,
+) -> Result<usize> {
+    let available_rows = timestamps.len();
+    anyhow::ensure!(available_rows > 0, "cannot search an empty history");
+    let mut start_idx = 0usize;
+    let row_cap = row_cap_for_config(config);
+    if row_cap > 0 && row_cap < available_rows {
+        start_idx = available_rows - row_cap;
+    }
+    if config.mode == DiscoveryMode::Risky
+        && config.runtime_overrides.risky_survival_only
+        && !full_research_training
+    {
+        // Search an actual deadline-length episode rather than require a fast
+        // compounder to survive many additional years after reaching its goal.
+        let horizon_ms = config.risky_horizon_days * 86_400_000.0;
+        anyhow::ensure!(
+            horizon_ms.is_finite() && horizon_ms >= 86_400_000.0 && horizon_ms < i64::MAX as f64,
+            "invalid Risky episode horizon"
+        );
+        let cutoff = timestamps[available_rows - 1]
+            .checked_sub(horizon_ms as i64)
+            .context("Risky episode timestamp overflow")?;
+        start_idx = start_idx.max(timestamps.partition_point(|&ts| ts < cutoff));
+        tracing::info!(target: "neoethos_search::discovery",
+            policy = "survival_only_v2", horizon_days = config.risky_horizon_days,
+            source_rows = available_rows, episode_rows = available_rows - start_idx,
+            first_timestamp_ms = timestamps[start_idx],
+            last_timestamp_ms = timestamps[available_rows - 1],
+            "Risky search uses the last in-sample goal-length episode; final holdout remains reserved");
+    }
+    Ok(start_idx)
+}
+
 fn trim_recent_history(
     features: &FeatureFrame,
     ohlcv: &Ohlcv,
@@ -3137,33 +3176,7 @@ fn trim_recent_history(
         );
     }
 
-    let mut start_idx = 0usize;
-    let row_cap = row_cap_for_config(config);
-    if row_cap > 0 && row_cap < available_rows {
-        start_idx = available_rows - row_cap;
-    }
-    if config.mode == DiscoveryMode::Risky
-        && config.runtime_overrides.risky_survival_only
-        && !full_research_training
-    {
-        // Search an actual deadline-length episode rather than require a fast
-        // compounder to survive many additional years after reaching its goal.
-        let horizon_ms = config.risky_horizon_days * 86_400_000.0;
-        anyhow::ensure!(
-            horizon_ms.is_finite() && horizon_ms >= 86_400_000.0 && horizon_ms < i64::MAX as f64,
-            "invalid Risky episode horizon"
-        );
-        let cutoff = base_timestamps[available_rows - 1]
-            .checked_sub(horizon_ms as i64)
-            .context("Risky episode timestamp overflow")?;
-        start_idx = start_idx.max(base_timestamps.partition_point(|&ts| ts < cutoff));
-        tracing::info!(target: "neoethos_search::discovery",
-            policy = "survival_only_v2", horizon_days = config.risky_horizon_days,
-            source_rows = available_rows, episode_rows = available_rows - start_idx,
-            first_timestamp_ms = base_timestamps[start_idx],
-            last_timestamp_ms = base_timestamps[available_rows - 1],
-            "Risky search uses the last in-sample goal-length episode; final holdout remains reserved");
-    }
+    let start_idx = searched_history_start(config, base_timestamps, full_research_training)?;
 
     let trimmed_rows = available_rows.saturating_sub(start_idx);
     let row_budget_applied = if start_idx > 0 {
@@ -3208,6 +3221,8 @@ fn stage1_row_range(
 struct SearchRows {
     features: FeatureFrame,
     ohlcv: Ohlcv,
+    /// Row of the selection window at which the searched history starts.
+    start: usize,
     stage1: std::ops::Range<usize>,
 }
 
@@ -3218,8 +3233,10 @@ impl SearchRows {
         config: &DiscoveryConfig,
         full_research_training: bool,
     ) -> Result<Self> {
+        let available_rows = features.n_samples();
         let (features, ohlcv, _) =
             trim_recent_history(features, ohlcv, config, full_research_training)?;
+        let start = available_rows - features.n_samples();
         let stage1 = stage1_row_range(
             ohlcv.close.len(),
             config.runtime_overrides.resolved_funnel_stage1_pct(),
@@ -3228,8 +3245,43 @@ impl SearchRows {
         Ok(Self {
             features,
             ohlcv,
+            start,
             stage1,
         })
+    }
+
+    /// A recipe with its own normalization fit rows must have fitted exactly
+    /// the Stage-1 rows. One without them fitted on all training rows, which
+    /// include months the luck test counts as unseen.
+    fn check_normalization_fit(
+        &self,
+        options: Option<&neoethos_data::FeatureBuildOptions>,
+    ) -> Result<()> {
+        if self.features.normalization_fitted_state().is_none() {
+            return Ok(());
+        }
+        let stage1 = self.start + self.stage1.start..self.start + self.stage1.end;
+        match options.and_then(|options| options.normalization_fit_rows.as_ref()) {
+            Some(fit) => anyhow::ensure!(
+                *fit == stage1,
+                "normalization was fitted on rows {fit:?} but this run's Stage 1 reads \
+                 {stage1:?}; build the features with the settings this run uses"
+            ),
+            None => {
+                let fitted =
+                    options.and_then(|options| options.normalization_training_rows.clone());
+                if fitted.as_ref().is_some_and(|fitted| *fitted != stage1) {
+                    tracing::warn!(
+                        target: "neoethos_search::discovery",
+                        ?fitted,
+                        ?stage1,
+                        "normalization was fitted beyond the Stage-1 rows, so later months \
+                         are not unseen to this search"
+                    );
+                }
+            }
+        }
+        Ok(())
     }
 
     fn stage1_features(&self) -> Result<FeatureFrame> {
@@ -3239,6 +3291,54 @@ impl SearchRows {
     fn stage1_ohlcv(&self) -> Ohlcv {
         slice_ohlcv(&self.ohlcv, self.stage1.start, self.stage1.end)
     }
+}
+
+/// Point a normalized recipe's fit at the rows these settings will train on:
+/// the Stage-1 rows of the searched history inside the training rows. The luck
+/// test counts everything else as unseen, so the normalizer must not read it.
+pub fn fit_discovery_normalization_on_stage1_rows(
+    options: &mut neoethos_data::FeatureBuildOptions,
+    settings: &neoethos_core::Settings,
+    base_timeframe: &str,
+    max_rows_override: Option<usize>,
+    base_timestamps: &[i64],
+) -> Result<()> {
+    let mut config = DiscoveryConfig::from_settings_with_cost_diagnostics(settings, false);
+    config.timeframe_label = base_timeframe.to_owned();
+    if let Some(max_rows) = max_rows_override {
+        config.max_rows = max_rows;
+    }
+    options.normalization_fit_rows =
+        stage1_fit_rows(options, &config.apply_mode_overrides(), base_timestamps)?;
+    Ok(())
+}
+
+/// `None` when Stage 1 reads every training row, which keeps the identity of a
+/// recipe that needs no separate fit.
+fn stage1_fit_rows(
+    options: &neoethos_data::FeatureBuildOptions,
+    config: &DiscoveryConfig,
+    base_timestamps: &[i64],
+) -> Result<Option<std::ops::Range<usize>>> {
+    let training = options
+        .normalization_training_rows
+        .clone()
+        .context("a discovery recipe needs its training rows before its fit rows")?;
+    let searched = base_timestamps
+        .get(training.clone())
+        .context("discovery training rows lie outside the base series")?;
+    // The same reading of the recipe as `with_research_holdout`.
+    let full_research_training = options.research_full_forward
+        || training != canonical_discovery_normalization_training_rows(base_timestamps.len())?;
+    let start = searched_history_start(config, searched, full_research_training)?;
+    let stage1 = stage1_row_range(
+        searched.len() - start,
+        config.runtime_overrides.resolved_funnel_stage1_pct(),
+        config.runtime_overrides.stage1_window,
+    );
+    let start = training.start + start;
+    let fit = start + stage1.start..start + stage1.end;
+    Ok((fit != training).then_some(fit))
 }
 
 /// The feature ranking reads a leading prefix of the searched rows. A
@@ -11736,6 +11836,7 @@ where
         );
     }
     let rows = SearchRows::resolve(features, ohlcv, config, inputs.full_research_training)?;
+    rows.check_normalization_fit(search_input_receipt.feature_build_options())?;
 
     // F-277 (2026-05-28): adaptive threshold ladder. The hardcoded
     // ladder in `evolution_math::random_coarse_threshold` is calibrated
@@ -11918,6 +12019,7 @@ where
         mut features,
         ohlcv,
         stage1,
+        ..
     } = rows;
     let n_after_trim = ohlcv.close.len();
     funnel.record_stage("rows_after_trimming", n_input_rows, n_after_trim);
@@ -12857,6 +12959,7 @@ pub fn run_prefilter_ranking_audit_v1(
         &research_config,
         inputs.full_research_training,
     )?;
+    rows.check_normalization_fit(selection.scope().receipt().feature_build_options())?;
     ensure_ranking_can_follow_stage1(&rows.stage1)?;
     install_gene_stop_band_scale_for_dataset(&research_config, &rows.stage1_ohlcv());
     let (features, ohlcv) = (&rows.features, &rows.ohlcv);

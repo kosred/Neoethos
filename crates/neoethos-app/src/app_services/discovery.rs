@@ -266,12 +266,13 @@ impl DiscoveryRequest {
         Ok(config)
     }
 
-    fn feature_build_options(&self, base_row_count: usize) -> Result<FeatureBuildOptions> {
+    fn feature_build_options(&self, base_timestamps: &[i64]) -> Result<FeatureBuildOptions> {
         // Use Search's exact outer split, before any feature work. Fitting
         // normalization on the full frame would consume held-out observations.
-        let training_rows =
-            neoethos_search::canonical_discovery_normalization_training_rows(base_row_count)?;
-        Ok(FeatureBuildOptions {
+        let training_rows = neoethos_search::canonical_discovery_normalization_training_rows(
+            base_timestamps.len(),
+        )?;
+        let mut options = FeatureBuildOptions {
             higher_tfs: self.canonical_higher_timeframes()?,
             prefix_base_features: self
                 .settings_source
@@ -284,7 +285,15 @@ impl DiscoveryRequest {
             // never fit it on holdout rows or abort all other usable features.
             drop_columns_without_normalization_training_support: true,
             ..FeatureBuildOptions::default()
-        })
+        };
+        neoethos_search::fit_discovery_normalization_on_stage1_rows(
+            &mut options,
+            self.settings_source.settings(),
+            self.base_tf(),
+            self.overrides.max_rows,
+            base_timestamps,
+        )?;
+        Ok(options)
     }
 }
 
@@ -626,11 +635,13 @@ fn prepare_cpu_discovery_features_with_control(
 ) -> Result<neoethos_search::data_selection::CanonicalSearchInput> {
     control.checkpoint()?;
     validate_direct_timeframe_artifacts(&dataset, request.dataset_identity(), required_direct)?;
-    let base_rows = dataset
+    let base_timestamps = dataset
         .timeframe(request.base_tf())
         .context("validated Discovery base timeframe is missing")?
-        .len();
-    let options = request.feature_build_options(base_rows)?;
+        .timestamp
+        .as_deref()
+        .context("validated Discovery base has no timestamps")?;
+    let options = request.feature_build_options(base_timestamps)?;
     let features = prepare_multitimeframe_features_with_control(
         &dataset,
         request.base_tf(),
@@ -685,11 +696,13 @@ fn prepare_cpu_discovery_batch_with_control(
 ) -> Result<neoethos_search::data_selection::CanonicalSearchInput> {
     control.checkpoint()?;
     validate_direct_timeframe_artifacts(dataset, request.dataset_identity(), required_direct)?;
-    let base_rows = dataset
+    let base_timestamps = dataset
         .timeframe(request.base_tf())
         .context("validated Discovery base timeframe is missing")?
-        .len();
-    let options = request.feature_build_options(base_rows)?;
+        .timestamp
+        .as_deref()
+        .context("validated Discovery base has no timestamps")?;
+    let options = request.feature_build_options(base_timestamps)?;
     let features = neoethos_data::prepare_multitimeframe_features_batch_with_options_and_control(
         dataset,
         request.base_tf(),

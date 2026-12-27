@@ -2278,7 +2278,7 @@ impl CanonicalSearchInputReceiptV2 {
                 let options = self.feature_build_options.as_ref().ok_or_else(|| {
                     invalid_receipt("normalized feature receipt is missing its producer recipe")
                 })?;
-                if let Some(rows) = &options.normalization_training_rows {
+                if let Some(rows) = options.effective_normalization_fit_rows() {
                     let fitted_rows = state.training_rows().map_err(|error| {
                         invalid_receipt(format!("persisted normalization fit range: {error}"))
                     })?;
