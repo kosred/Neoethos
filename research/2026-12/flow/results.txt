@@ -1,0 +1,57 @@
+eur_usd decisions {15: 60638, 60: 15157, 240: 3499} facts before a changed future are the same
+gbp_usd decisions {15: 60600, 60: 15147, 240: 3495} facts before a changed future are the same
+aud_usd decisions {15: 60560, 60: 15144, 240: 3494} facts before a changed future are the same
+nzd_usd decisions {15: 60481, 60: 15121, 240: 3489} facts before a changed future are the same
+usd_jpy decisions {15: 60556, 60: 15141, 240: 3492} facts before a changed future are the same
+-- planted: 0.3 pip for every usual unit of flow
+eur_usd LINE   15m:   455 trades, net  +0.12 pips a day (t +0.48), halves -0.16 +0.40, better than price alone by +0.15 (t +0.59) | link with the move +0.0074 -> +0.0384 -> FAIL
+eur_usd TREES  15m:  1408 trades, net  -0.91 pips a day (t -2.40), halves -1.03 -0.79, better than price alone by -0.21 (t -0.47) | link with the move -0.0010 -> +0.0284 -> FAIL
+eur_usd LINE   60m:  1454 trades, net  -0.76 pips a day (t -1.03), halves -0.42 -1.10, better than price alone by -0.65 (t -1.02) | link with the move +0.0159 -> +0.0160 -> FAIL
+eur_usd TREES  60m:  3212 trades, net  -4.35 pips a day (t -4.43), halves -4.82 -3.88, better than price alone by -1.32 (t -1.27) | link with the move -0.0020 -> -0.0120 -> FAIL
+eur_usd LINE  240m:  1381 trades, net  -2.39 pips a day (t -1.93), halves -1.62 -3.16, better than price alone by -0.72 (t -0.68) | link with the move -0.0177 -> -0.0091 -> FAIL
+eur_usd TREES 240m:  1932 trades, net  -0.93 pips a day (t -0.71), halves +0.79 -2.65, better than price alone by +1.51 (t +1.06) | link with the move +0.0013 -> -0.0024 -> FAIL
+information before costs, all pairs together, per decision in usual moves:
+  LINE   15m: price +0.0084 (t +1.23), with flow +0.0385 (t +6.72), gain +0.0301 (t +4.59) -> WORTH ASKING
+  LINE   60m: price +0.0166 (t +1.27), with flow +0.0165 (t +1.36), gain -0.0002 (t -0.02) -> no
+  LINE  240m: price -0.0138 (t -0.57), with flow -0.0071 (t -0.34), gain +0.0067 (t +0.38) -> no
+  TREES  15m: price -0.0006 (t -0.10), with flow +0.0283 (t +5.26), gain +0.0289 (t +4.28) -> WORTH ASKING
+  TREES  60m: price -0.0016 (t -0.17), with flow -0.0117 (t -1.08), gain -0.0101 (t -0.93) -> no
+  TREES 240m: price +0.0027 (t +0.13), with flow -0.0017 (t -0.09), gain -0.0043 (t -0.23) -> no
+-- real prices
+eur_usd LINE   15m:     1 trades, net  -0.00 pips a day (t -1.00), halves -0.00 +0.00, better than price alone by -0.00 (t -1.00) | link with the move -0.0011 -> -0.0041 -> FAIL
+eur_usd TREES  15m:   515 trades, net  -0.50 pips a day (t -2.38), halves -0.33 -0.67, better than price alone by +0.11 (t +0.38) | link with the move -0.0046 -> -0.0024 -> FAIL
+eur_usd LINE   60m:  1439 trades, net  -0.93 pips a day (t -1.25), halves -0.95 -0.90, better than price alone by -1.21 (t -2.20) | link with the move +0.0279 -> +0.0161 -> FAIL
+eur_usd TREES  60m:  3199 trades, net  -4.23 pips a day (t -4.43), halves -4.68 -3.78, better than price alone by -1.62 (t -1.64) | link with the move +0.0031 -> -0.0104 -> FAIL
+eur_usd LINE  240m:  1377 trades, net  -2.61 pips a day (t -2.02), halves -1.93 -3.29, better than price alone by -1.50 (t -1.36) | link with the move -0.0154 -> -0.0102 -> FAIL
+eur_usd TREES 240m:  1954 trades, net  -2.89 pips a day (t -2.15), halves -1.08 -4.70, better than price alone by +0.37 (t +0.25) | link with the move +0.0035 -> -0.0080 -> FAIL
+gbp_usd LINE   15m:    23 trades, net  -0.05 pips a day (t -0.61), halves -0.08 -0.01, better than price alone by +0.01 (t +0.21) | link with the move +0.0170 -> +0.0151 -> FAIL
+gbp_usd TREES  15m:   586 trades, net  -0.99 pips a day (t -2.23), halves -1.53 -0.46, better than price alone by -0.23 (t -0.51) | link with the move +0.0109 -> +0.0014 -> FAIL
+gbp_usd LINE   60m:   643 trades, net  -0.52 pips a day (t -0.93), halves -0.31 -0.74, better than price alone by -0.54 (t -1.24) | link with the move +0.0133 -> +0.0111 -> FAIL
+gbp_usd TREES  60m:  2621 trades, net  -5.54 pips a day (t -5.18), halves -6.85 -4.24, better than price alone by -2.29 (t -1.89) | link with the move +0.0017 -> +0.0004 -> FAIL
+gbp_usd LINE  240m:   897 trades, net  -3.28 pips a day (t -2.52), halves -3.96 -2.59, better than price alone by -2.52 (t -2.34) | link with the move -0.0593 -> -0.0303 -> FAIL
+gbp_usd TREES 240m:  1820 trades, net  -3.23 pips a day (t -1.82), halves -2.95 -3.51, better than price alone by -0.57 (t -0.31) | link with the move -0.0051 -> -0.0079 -> FAIL
+aud_usd LINE   15m:     0 trades, net  +0.00 pips a day (t +0.00), halves +0.00 +0.00, better than price alone by +0.00 (t +0.00) | link with the move +0.0006 -> -0.0007 -> FAIL
+aud_usd TREES  15m:     5 trades, net  +0.01 pips a day (t +0.79), halves -0.00 +0.03, better than price alone by +0.00 (t +0.04) | link with the move -0.0069 -> -0.0017 -> FAIL
+aud_usd LINE   60m:    15 trades, net  -0.05 pips a day (t -0.52), halves -0.07 -0.03, better than price alone by -0.03 (t -0.34) | link with the move -0.0111 -> -0.0011 -> FAIL
+aud_usd TREES  60m:   406 trades, net  -0.61 pips a day (t -1.98), halves -1.37 +0.15, better than price alone by +0.27 (t +0.80) | link with the move -0.0039 -> -0.0079 -> FAIL
+aud_usd LINE  240m:   618 trades, net  -1.67 pips a day (t -2.60), halves -1.65 -1.68, better than price alone by -0.72 (t -1.29) | link with the move -0.0299 -> -0.0049 -> FAIL
+aud_usd TREES 240m:  1369 trades, net  -2.56 pips a day (t -2.53), halves -2.11 -3.01, better than price alone by +1.48 (t +1.30) | link with the move -0.0271 -> +0.0048 -> FAIL
+nzd_usd LINE   15m:     0 trades, net  +0.00 pips a day (t +0.00), halves +0.00 +0.00, better than price alone by +0.00 (t +0.00) | link with the move -0.0041 -> +0.0027 -> FAIL
+nzd_usd TREES  15m:     1 trades, net  -0.00 pips a day (t -1.00), halves -0.01 +0.00, better than price alone by +0.03 (t +1.37) | link with the move -0.0047 -> -0.0117 -> FAIL
+nzd_usd LINE   60m:     0 trades, net  +0.00 pips a day (t +0.00), halves +0.00 +0.00, better than price alone by +0.00 (t +0.00) | link with the move -0.0300 -> -0.0050 -> FAIL
+nzd_usd TREES  60m:   411 trades, net  -0.87 pips a day (t -3.90), halves -1.07 -0.66, better than price alone by -0.26 (t -1.04) | link with the move -0.0084 -> +0.0160 -> FAIL
+nzd_usd LINE  240m:   277 trades, net  -0.84 pips a day (t -2.27), halves -1.06 -0.62, better than price alone by -0.56 (t -1.82) | link with the move -0.0389 -> -0.0052 -> FAIL
+nzd_usd TREES 240m:  1223 trades, net  -2.49 pips a day (t -3.34), halves -1.24 -3.75, better than price alone by +0.64 (t +0.67) | link with the move -0.0431 -> +0.0025 -> FAIL
+usd_jpy LINE   15m:    21 trades, net  +0.02 pips a day (t +0.15), halves -0.11 +0.14, better than price alone by +0.04 (t +0.45) | link with the move +0.0062 -> +0.0006 -> FAIL
+usd_jpy TREES  15m:   643 trades, net  -0.60 pips a day (t -1.18), halves -0.05 -1.14, better than price alone by -0.27 (t -0.43) | link with the move +0.0041 -> +0.0029 -> FAIL
+usd_jpy LINE   60m:   811 trades, net  -1.30 pips a day (t -1.28), halves -0.17 -2.42, better than price alone by +0.49 (t +0.90) | link with the move -0.0053 -> -0.0101 -> FAIL
+usd_jpy TREES  60m:  2436 trades, net  -2.07 pips a day (t -1.51), halves -1.57 -2.58, better than price alone by +0.29 (t +0.22) | link with the move +0.0048 -> +0.0100 -> FAIL
+usd_jpy LINE  240m:  1186 trades, net  -3.16 pips a day (t -1.89), halves -2.41 -3.91, better than price alone by -1.19 (t -0.89) | link with the move -0.0308 -> -0.0275 -> FAIL
+usd_jpy TREES 240m:  1851 trades, net  -3.90 pips a day (t -1.85), halves +0.15 -7.95, better than price alone by +0.76 (t +0.34) | link with the move -0.0290 -> -0.0006 -> FAIL
+information before costs, all pairs together, per decision in usual moves:
+  LINE   15m: price +0.0034 (t +0.95), with flow +0.0024 (t +0.76), gain -0.0010 (t -0.52) -> no
+  LINE   60m: price -0.0011 (t -0.16), with flow +0.0021 (t +0.37), gain +0.0032 (t +0.87) -> no
+  LINE  240m: price -0.0309 (t -1.69), with flow -0.0128 (t -1.09), gain +0.0180 (t +1.67) -> no
+  TREES  15m: price -0.0001 (t -0.03), with flow -0.0024 (t -0.89), gain -0.0023 (t -0.74) -> no
+  TREES  60m: price -0.0004 (t -0.08), with flow +0.0016 (t +0.32), gain +0.0020 (t +0.38) -> no
+  TREES 240m: price -0.0190 (t -1.85), with flow -0.0008 (t -0.08), gain +0.0182 (t +1.91) -> no
