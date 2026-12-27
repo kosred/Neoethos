@@ -3674,6 +3674,20 @@ where
     Ok((metrics, cadence))
 }
 
+/// One hash over the ordered columns, every gene and the bits of its metrics.
+fn generation_digest(feature_names: &[String], genes: &[Gene], metrics: &[[f64; 11]]) -> String {
+    use sha2::Digest;
+    let mut hasher = sha2::Sha256::new();
+    hasher.update(format!("{feature_names:?}"));
+    for (gene, row) in genes.iter().zip(metrics) {
+        hasher.update(format!("{gene:?}"));
+        for value in row {
+            hasher.update(value.to_bits().to_le_bytes());
+        }
+    }
+    format!("{:x}", hasher.finalize())
+}
+
 fn attach_run_census(
     result: &mut SearchResult,
     signal_screen_slots: Option<u64>,
@@ -4432,6 +4446,17 @@ where
             .checked_add(u64::try_from(genes.len())?)
             .ok_or_else(|| anyhow!("GA evaluation-slot count overflow"))?;
         evaluated_genomes.extend(genes.iter().map(EvaluatedGeneBehaviorKey::new));
+        // For leakage checks: best fitness and archive size can agree while
+        // lower ranks, and so the parents, differ.
+        if tracing::enabled!(target: "neoethos_search::generation_digest", tracing::Level::TRACE) {
+            tracing::trace!(
+                target: "neoethos_search::generation_digest",
+                generation = generation + 1,
+                genes = genes.len(),
+                sha256 = %generation_digest(feature_names, &genes, &metrics),
+                "every gene and metric of this generation, in order"
+            );
+        }
 
         let mut scored: Vec<(f64, usize, Gene, [f64; 11])> = genes
             .iter()
@@ -6823,6 +6848,31 @@ mod evaluated_generation_handoff_tests {
             .expect("a profitable single signal is handed over");
         assert_eq!((best.indices[0], best.weights[0]), (MARKER, 1.0));
         assert!(metrics[0] > 0.0);
+    }
+
+    #[test]
+    fn generation_digest_sees_columns_order_genes_and_every_metric_bit() {
+        let names = vec!["a".to_string(), "b".to_string()];
+        let genes = super::super::signal_screen::single_signal_genes(1, &[0])[..2].to_vec();
+        let metrics = vec![[0.5; 11], [0.25; 11]];
+        let digest = generation_digest(&names, &genes, &metrics);
+        assert_eq!(digest, generation_digest(&names, &genes, &metrics));
+
+        let mut one_bit = metrics.clone();
+        one_bit[1][10] = f64::from_bits(one_bit[1][10].to_bits() ^ 1);
+        let mut renamed = names.clone();
+        renamed.swap(0, 1);
+        let mut other_gene = genes.clone();
+        other_gene[1].tp_pips += 1.0;
+        let reversed: Vec<Gene> = genes.iter().rev().cloned().collect();
+        for changed in [
+            generation_digest(&names, &genes, &one_bit),
+            generation_digest(&renamed, &genes, &metrics),
+            generation_digest(&names, &other_gene, &metrics),
+            generation_digest(&names, &reversed, &metrics),
+        ] {
+            assert_ne!(changed, digest);
+        }
     }
 
     /// Every holding time stays its own candidate in the archive, the hand-over

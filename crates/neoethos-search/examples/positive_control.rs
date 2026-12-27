@@ -35,8 +35,9 @@
 //! `START_MS` 2019-01-01, `END_MS` 2025-01-01 (later data stays sealed),
 //! `BASE` H1, `HIGHER` H4,D1, `POP` 200, `GENS` 1000, `MAX_HOURS` 1.0,
 //! `CONFIG_FILE` config.yaml, `PINS` the approved sha256 per timeframe
-//! (required for `real`), `MIRROR_AFTER_STAGE1=1` to flip every later bar and
-//! see whether the search notices, `LEDGER=1` to keep the per-trial return matrix,
+//! (required for `real`), `SUFFIX_PROBE` to change every bar the search must not
+//! have seen (`exact` and `aligned` mirror prices, `volume` scales volume; compare
+//! runs with `RUST_LOG=neoethos_search::generation_digest=trace`), `LEDGER=1` to keep the per-trial return matrix,
 //! `RANKING_AUDIT=1` to write the prefilter score table and stop before the GA.
 
 use std::collections::BTreeMap;
@@ -120,6 +121,53 @@ fn mirror_from(bars: &mut Ohlcv, cut_ms: i64, pivot: f64) {
         bars.close[i] = flip(bars.close[i]);
         (bars.high[i], bars.low[i]) = (flip(bars.low[i]), flip(bars.high[i]));
     }
+}
+
+fn scale_volume_from(bars: &mut Ohlcv, cut_ms: i64) {
+    let start = bars
+        .timestamp
+        .as_deref()
+        .unwrap_or_default()
+        .partition_point(|&t| t < cut_ms);
+    for volume in bars.volume.iter_mut().flat_map(|v| &mut v[start..]) {
+        *volume = 3.0 * *volume + 1.0;
+    }
+}
+
+fn duration_ms(tf: &str) -> Result<i64> {
+    Ok(3_600_000
+        * match tf {
+            "H1" => 1,
+            "H4" => 4,
+            "D1" => 24,
+            other => anyhow::bail!("SUFFIX_PROBE knows H1, H4 and D1, not {other}"),
+        })
+}
+
+/// The base rows this run searches on, from the search's own resolver.
+fn stage1_rows(
+    settings: &neoethos_core::Settings,
+    base: &str,
+    base_times: &[i64],
+) -> Result<std::ops::Range<usize>> {
+    let train = neoethos_search::canonical_discovery_normalization_training_rows(base_times.len())?;
+    let mut options = FeatureBuildOptions {
+        normalization_training_rows: Some(train.clone()),
+        ..FeatureBuildOptions::default()
+    };
+    neoethos_search::fit_discovery_normalization_on_stage1_rows(
+        &mut options,
+        settings,
+        base,
+        None,
+        base_times,
+    )?;
+    let fit = options.normalization_fit_rows.unwrap_or(train);
+    ensure!(
+        !fit.is_empty() && fit.end < base_times.len(),
+        "Stage 1 {fit:?} leaves no later bars to change"
+    );
+    Ok(fit)
 }
 
 fn normal(rng: &mut StdRng) -> f64 {
@@ -321,29 +369,53 @@ fn main() -> Result<()> {
         println!("input {tf} sha256={found}");
         loaded.push((*tf, read_csv(&bytes, start_ms)?));
     }
-    if env("MIRROR_AFTER_STAGE1", "0") == "1" {
+    let probe = env("SUFFIX_PROBE", "none");
+    if probe != "none" {
         let base_times = loaded[0].1.timestamp.clone().context("base timestamps")?;
-        let stage1_end =
-            (base_times.len() as f64 * 0.8 * settings.models.discovery_runtime.funnel_stage1_pct)
-                .ceil() as usize;
-        // The first coarsest bar that opens a day or more after Stage 1, so no
-        // bar of any timeframe spans the change.
-        let coarsest = loaded.last().context("timeframes")?;
-        let cut_ms = coarsest
-            .1
-            .timestamp
-            .as_deref()
+        let fit = stage1_rows(&settings, &base, &base_times)?;
+        let last = fit.end - 1;
+        let base_ms = duration_ms(&base)?;
+        let stage1_close = base_times[last] + base_ms;
+        // The first bar of the coarsest timeframe that opens more than one of
+        // its bars later: from there on no bar spans the change.
+        let margin = duration_ms(timeframes.last().context("timeframes")?)?;
+        let aligned = loaded
+            .last()
+            .and_then(|(_, bars)| bars.timestamp.as_deref())
             .context("coarsest timestamps")?
             .iter()
             .copied()
-            .find(|&t| t > base_times[stage1_end + 24])
+            .find(|&t| t > stage1_close + margin)
             .context("no bars after Stage 1")?;
-        let before = base_times.partition_point(|&t| t < cut_ms);
-        let pivot = loaded[0].1.close[before - 1];
-        for (_, bars) in &mut loaded {
-            mirror_from(bars, cut_ms, pivot);
+        let aligned_pivot = loaded[0].1.close[base_times.partition_point(|&t| t < aligned) - 1];
+        let exact_pivot = loaded[0].1.close[last];
+        let mut changed = Vec::new();
+        for (tf, bars) in &mut loaded {
+            // `exact` starts with the first bar that closes after Stage 1. A
+            // coarser bar still open at that moment changes too: the search may
+            // not have read it yet.
+            let first_open = stage1_close - duration_ms(tf)? + 1;
+            match probe.as_str() {
+                "aligned" => mirror_from(bars, aligned, aligned_pivot),
+                "exact" => mirror_from(bars, first_open, exact_pivot),
+                "volume" => scale_volume_from(bars, first_open),
+                other => anyhow::bail!("SUFFIX_PROBE={other}: use aligned, exact or volume"),
+            }
+            let times = bars.timestamp.as_deref().unwrap_or_default();
+            let from = if probe == "aligned" {
+                aligned
+            } else {
+                first_open
+            };
+            changed.push(format!(
+                "{tf}:{}",
+                times.len() - times.partition_point(|&t| t < from)
+            ));
         }
-        println!("mirrored from base row {before}; Stage 1 ends by row {stage1_end}");
+        println!(
+            "SUFFIX_PROBE={probe}: Stage 1 is rows {fit:?}, bars changed {}",
+            changed.join(" ")
+        );
     }
     for (tf, bars) in &loaded {
         let identity = CanonicalDatasetIdentity::external(
@@ -625,6 +697,14 @@ mod tests {
         for bad in ["", "H1", "H1=abc", &format!("H1={sha},H4")] {
             assert!(parse_pins(bad).is_err(), "{bad:?}");
         }
+    }
+
+    #[test]
+    fn stage1_rows_floor_the_length_and_follow_the_search() {
+        let times: Vec<i64> = (0..4_800).map(|row| row * 3_600_000).collect();
+        let mut settings = neoethos_core::Settings::default();
+        settings.models.discovery_runtime.funnel_stage1_pct = 0.25;
+        assert_eq!(stage1_rows(&settings, "H1", &times).expect("rows"), 0..960);
     }
 
     #[test]
