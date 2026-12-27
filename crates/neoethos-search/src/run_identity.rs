@@ -2101,7 +2101,7 @@ mod tests {
             let config = DiscoveryConfig {
                 max_hold_bars,
                 next_open_fills: (rule == "next open")
-                    .then(|| crate::eval::NextOpenFills::new(&bars).unwrap()),
+                    .then(|| crate::eval::NextOpenFills::new(&bars, 1).unwrap()),
                 cpcv_cut_folds: rule == "cut folds",
                 ..config.clone()
             };

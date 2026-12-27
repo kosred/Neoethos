@@ -419,12 +419,13 @@ mod risky_account_tests;
 pub struct NextOpenFills {
     timestamps: std::sync::Arc<[i64]>,
     opens: std::sync::Arc<[f64]>,
-    /// Time from a bar's open to its close.
+    /// Time from a bar's open to its close, as its timeframe says. The distance
+    /// between bars cannot tell it: a gap would change the swap of other bars.
     bar_ms: i64,
 }
 
 impl NextOpenFills {
-    pub fn new(base: &neoethos_data::Ohlcv) -> anyhow::Result<Self> {
+    pub fn new(base: &neoethos_data::Ohlcv, bar_ms: i64) -> anyhow::Result<Self> {
         let timestamps = base.timestamp.clone().unwrap_or_default();
         anyhow::ensure!(
             timestamps.len() > 1 && timestamps.len() == base.open.len(),
@@ -434,12 +435,13 @@ impl NextOpenFills {
             base.open.iter().all(|open| open.is_finite() && *open > 0.0),
             "next-open fills need finite, positive opens"
         );
-        let bar_ms = timestamps
-            .windows(2)
-            .map(|pair| pair[1] - pair[0])
-            .min()
-            .filter(|step| *step > 0)
-            .ok_or_else(|| anyhow::anyhow!("next-open fills need increasing timestamps"))?;
+        anyhow::ensure!(
+            bar_ms > 0
+                && timestamps.windows(2).all(|pair| pair[1]
+                    .checked_sub(pair[0])
+                    .is_some_and(|step| step >= bar_ms)),
+            "next-open fills need bars in order, none closer than the {bar_ms} ms they last"
+        );
         Ok(Self {
             timestamps: timestamps.into(),
             opens: base.open.as_slice().into(),
@@ -449,6 +451,7 @@ impl NextOpenFills {
 
     pub(crate) fn hash_into(&self, mut push: impl FnMut(u64)) {
         push(self.opens.len() as u64);
+        push(self.bar_ms as u64);
         for (time, open) in self.timestamps.iter().zip(self.opens.iter()) {
             push(*time as u64);
             push(open.to_bits());

@@ -128,7 +128,7 @@ mod tests {
             close: vec![1.0; 2],
             volume: None,
         };
-        evaluation.next_open_fills = Some(crate::eval::NextOpenFills::new(&bars).unwrap());
+        evaluation.next_open_fills = Some(crate::eval::NextOpenFills::new(&bars, 1).unwrap());
         let sealed = seal(&evaluation);
         assert!(
             serde_json::to_string(&sealed)

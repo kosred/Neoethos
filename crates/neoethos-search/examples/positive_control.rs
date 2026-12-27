@@ -169,13 +169,16 @@ fn column_digests(features: &FeatureFrame, end: usize) -> Result<String> {
 }
 
 fn duration_ms(tf: &str) -> Result<i64> {
-    Ok(3_600_000
-        * match tf {
-            "H1" => 1,
-            "H4" => 4,
-            "D1" => 24,
-            other => anyhow::bail!("SUFFIX_PROBE knows H1, H4 and D1, not {other}"),
-        })
+    let unit = match tf.get(..1) {
+        Some("M") => 60_000,
+        Some("H") => 3_600_000,
+        Some("D") => 86_400_000,
+        _ => anyhow::bail!("no fixed bar width for {tf}"),
+    };
+    let count: i64 = tf[1..]
+        .parse()
+        .with_context(|| format!("no fixed bar width for {tf}"))?;
+    Ok(count * unit)
 }
 
 /// The base rows this run searches on, from the search's own resolver.
@@ -602,6 +605,7 @@ fn main() -> Result<()> {
         "next_close" => None,
         "next_open" => Some(neoethos_search::eval::NextOpenFills::new(
             base_frame.ohlcv(),
+            duration_ms(&base)?,
         )?),
         other => anyhow::bail!("FILL={other}: use next_close or next_open"),
     };

@@ -64,7 +64,7 @@ fn trades(
     hold: usize,
     open: bool,
 ) -> Vec<Trade> {
-    let fills = open.then(|| NextOpenFills::new(bars).expect("fills"));
+    let fills = open.then(|| NextOpenFills::new(bars, HOUR).expect("fills"));
     let times = &bars.timestamp.as_ref().expect("timestamps")[rows.clone()];
     simulate_trades_core(
         &bars.close[rows.clone()],
@@ -183,7 +183,7 @@ fn a_slice_reads_the_opens_of_its_own_rows() {
     assert!(sliced.len() > 20);
     assert_eq!(format!("{sliced:?}"), format!("{alone:?}"));
 
-    let fills = NextOpenFills::new(&bars).expect("fills");
+    let fills = NextOpenFills::new(&bars, HOUR).expect("fills");
     let gathered = [HOUR, 5 * HOUR, 6 * HOUR, 590 * HOUR];
     assert_eq!(
         fills.at(&gathered, 4).as_ref(),
@@ -197,18 +197,22 @@ fn a_slice_reads_the_opens_of_its_own_rows() {
 #[test]
 #[should_panic(expected = "no bar at")]
 fn an_unknown_bar_is_an_error_not_another_price() {
-    let fills = NextOpenFills::new(&market(3, 10, true)).expect("fills");
+    let fills = NextOpenFills::new(&market(3, 10, true), HOUR).expect("fills");
     let _ = fills.at(&[HOUR, 2 * HOUR + 1], 2);
 }
 
 #[test]
 fn unusable_bars_and_saved_policies_are_refused() {
     let mut bars = market(3, 10, true);
-    let fills = NextOpenFills::new(&bars).expect("fills");
+    let fills = NextOpenFills::new(&bars, HOUR).expect("fills");
     bars.open[4] = f64::NAN;
-    assert!(NextOpenFills::new(&bars).is_err());
+    assert!(NextOpenFills::new(&bars, HOUR).is_err());
+    bars.open[4] = 1.1;
+    for wrong_width in [0, HOUR + 1] {
+        assert!(NextOpenFills::new(&bars, wrong_width).is_err());
+    }
     bars.timestamp = None;
-    assert!(NextOpenFills::new(&bars).is_err());
+    assert!(NextOpenFills::new(&bars, HOUR).is_err());
 
     let mut evaluation = crate::genetic::EvaluationConfig::default();
     assert!(serde_json::to_string(&evaluation).is_ok());
@@ -226,7 +230,10 @@ fn cut_trades(
     let rows: Vec<usize> = parts.iter().cloned().flatten().collect();
     let gather = |series: &[f64]| rows.iter().map(|&row| series[row]).collect::<Vec<_>>();
     let times = bars.timestamp.as_ref().expect("timestamps");
-    let mut settings = policy(6, open.then(|| NextOpenFills::new(bars).expect("fills")));
+    let mut settings = policy(
+        6,
+        open.then(|| NextOpenFills::new(bars, HOUR).expect("fills")),
+    );
     settings.cut_before = Some(
         rows.iter()
             .enumerate()
@@ -312,4 +319,38 @@ fn a_cut_settles_at_the_last_close_before_it_and_drops_the_signal() {
         // At the last bar only a fill at its open still sees a price move.
         assert_eq!(close_trade(18, open).len(), usize::from(open));
     }
+}
+
+/// Found by Ariadne: the width was the shortest distance between any two bars,
+/// so a bar outside the evaluated rows changed what a sparse series paid in swap.
+#[test]
+fn a_later_bar_does_not_change_the_swap_of_earlier_ones() {
+    let regular = market(9, 6, true);
+    let rows = |keep: &[usize]| Ohlcv {
+        timestamp: Some(keep.iter().map(|&row| (row as i64 + 1) * HOUR).collect()),
+        open: keep.iter().map(|&row| regular.open[row]).collect(),
+        high: keep.iter().map(|&row| regular.high[row]).collect(),
+        low: keep.iter().map(|&row| regular.low[row]).collect(),
+        close: keep.iter().map(|&row| regular.close[row]).collect(),
+        volume: None,
+    };
+    let sparse = rows(&[0, 2, 4]);
+    let net = |series: &Ohlcv| {
+        let mut settings = policy(6, Some(NextOpenFills::new(series, HOUR).expect("fills")));
+        settings.cut_before = Some([false; 3].into());
+        let times = sparse.timestamp.as_ref().expect("timestamps");
+        let made = simulate_trades_core(
+            &sparse.close,
+            &sparse.high,
+            &sparse.low,
+            times,
+            &[0, 1, 0],
+            &settings,
+        );
+        assert_eq!(made.len(), 1);
+        made[0].pnl
+    };
+    assert_eq!(net(&sparse), net(&rows(&[0, 2, 4, 5])));
+    let pips = (sparse.close[2] - sparse.open[2]) / PIP - 1.0 - 0.6 / 24.0;
+    assert!((net(&sparse) - (pips * 9.2 - 6.0)).abs() < 1e-6);
 }
