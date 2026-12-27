@@ -1,0 +1,8 @@
+lgbm   h=1    IC=+0.031±0.007 | q00: n=24904 gross= +0.24 net= -1.41p t=-20.8 mSharpe=-2.84 | q50: n=12701 gross= +0.32 net= -1.33p t=-13.6 mSharpe=-1.66 | q90: n= 2823 gross= +0.31 net= -1.34p t=-5.9 mSharpe=-0.88
+   (lgbm h=1: 76s)
+lgbm   h=4    IC=+0.018±0.012 | q00: n= 6228 gross= +0.26 net= -1.39p t=-5.3 mSharpe=-0.74 | q50: n= 3297 gross= +0.42 net= -1.23p t=-3.2 mSharpe=-0.45 | q90: n=  509 gross= -1.74 net= -3.39p t=-3.3 mSharpe=-0.42
+   (lgbm h=4: 75s)
+lgbm   h=24   IC=+0.029±0.017 | q00: n= 1038 gross= +0.24 net= -1.41p t=-0.9 mSharpe=-0.13 | q50: n=  488 gross= +1.33 net= -0.32p t=-0.1 mSharpe=-0.02 | q90: n=   25 gross= -8.00 net= -9.65p t=-0.9 mSharpe=-0.10
+   (lgbm h=24: 83s)
+lgbm   h=120  IC=+0.020±0.045 | q00: n=  210 gross= -4.72 net= -6.37p t=-0.9 mSharpe=-0.12 | q50: n=  108 gross= +0.33 net= -1.32p t=-0.1 mSharpe=-0.02 | q90: n=    8 gross= -6.91 net= -8.56p t=-0.1 mSharpe=-0.02
+   (lgbm h=120: 77s)

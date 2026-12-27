@@ -1,0 +1,11 @@
+pairs: 13 | rule fixed beforehand | returns shown at ~10% yearly volatility
+before costs                   2013-19: per year  +0.7%  Sharpe +0.07  worst drop 33%
+before costs                   2020-24: per year  -3.2%  Sharpe -0.32  worst drop 30%
+after spread+commission        2013-19: per year  +0.4%  Sharpe +0.04  worst drop 34%
+after spread+commission        2020-24: per year  -3.6%  Sharpe -0.36  worst drop 31%
+also after this broker's swap  2013-19: per year  -8.4%  Sharpe -0.83  worst drop 56%
+also after this broker's swap  2020-24: per year -13.9%  Sharpe -1.40  worst drop 57%
+
+by year, after spread+commission (before swap):
+  2013: +7.9%  2014: +11.5%  2015: +1.5%  2016: -7.6%  2017: -5.3%  2018: -0.8%  2019: -6.3%  2020: -6.6%  2021: -4.2%  2022: -0.4%  2023: -2.2%  2024: -7.2%
+yearly swap drag at this size: -9.4%

@@ -1,0 +1,13 @@
+candidates 294531, filled trades 206226; win rate A 0.295 B 0.290; net R A -0.104 B -0.133; reach 1R 0.478/0.465
+model                                            trades  win12-18  win19-24  netR12-18 netR19-24  1R first
+Judas London: Asia sweep + MSS                     3518  0.335     0.321     -0.061    -0.122    0.486
+ICT 2022: sweep + MSS + displacement               3720  0.315     0.312     -0.052    -0.104    0.488
+Silver Bullet: window + sweep                      5265  0.307     0.312     -0.094    -0.104    0.476
+OTE 62-79% with M15 structure                      3533  0.293     0.299     -0.210    -0.203    0.454
+SMT divergence + sweep                             3514  0.343     0.297     -0.036    -0.191    0.481
+Order block + BOS H1 + discount                    2038  0.317     0.337     -0.109    -0.074    0.495
+All aligned: H4+H1+daily, discount, sweep, MSS      414  0.336     0.281     -0.040    -0.236    0.481
+Judas + below midnight open + H1 bias               753  0.359     0.291     +0.014    -0.217    0.507
+AUC 2015-2024, size/time/volatility only (16 features): mean 0.542, range 0.537-0.555
+AUC 2015-2024, direction features only (37 features): mean 0.526, range 0.509-0.537
+time exits share: 0.055

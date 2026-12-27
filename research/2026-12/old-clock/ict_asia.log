@@ -1,0 +1,76 @@
+
+ASIA ENDS 04:00 London time
+rule                                     trades  win12-18 win19-24  netR12-18 netR19-24
+with Asia                                  6484  0.309    0.287    -0.173    -0.250
+against Asia                               6466  0.332    0.322    -0.103    -0.146
+sweep then reverse                         6220  0.332    0.338    -0.089    -0.087
+sweep then reverse, with Asia              3265  0.330    0.304    -0.090    -0.184
+sweep then reverse, against Asia           4905  0.337    0.345    -0.076    -0.067
+break then continue                        5776  0.302    0.291    -0.183    -0.227
+entry past the Asia close                  6550  0.309    0.304    -0.172    -0.199
+entry before the Asia close                6461  0.323    0.301    -0.131    -0.207
+sweep, reverse, past the close             3562  0.354    0.318    -0.004    -0.128
+Asia closed at its strong end, follow      3100  0.286    0.279    -0.242    -0.275
+Asia closed at its far end, fade           3083  0.326    0.322    -0.123    -0.145
+
+ASIA ENDS 05:00 London time
+rule                                     trades  win12-18 win19-24  netR12-18 netR19-24
+with Asia                                  6466  0.324    0.298    -0.125    -0.216
+against Asia                               6453  0.323    0.315    -0.128    -0.166
+sweep then reverse                         6371  0.333    0.319    -0.087    -0.145
+sweep then reverse, with Asia              3733  0.321    0.306    -0.117    -0.178
+sweep then reverse, against Asia           5185  0.342    0.326    -0.059    -0.122
+break then continue                        5666  0.312    0.310    -0.152    -0.170
+entry past the Asia close                  6539  0.312    0.300    -0.160    -0.209
+entry before the Asia close                6453  0.332    0.318    -0.101    -0.154
+sweep, reverse, past the close             3872  0.329    0.316    -0.080    -0.134
+Asia closed at its strong end, follow      2908  0.299    0.300    -0.200    -0.209
+Asia closed at its far end, fade           2898  0.325    0.316    -0.123    -0.160
+
+ASIA ENDS 06:00 London time
+rule                                     trades  win12-18 win19-24  netR12-18 netR19-24
+with Asia                                  6422  0.317    0.287    -0.139    -0.246
+against Asia                               6408  0.333    0.325    -0.090    -0.132
+sweep then reverse                         6189  0.330    0.325    -0.090    -0.124
+sweep then reverse, with Asia              3230  0.340    0.303    -0.057    -0.183
+sweep then reverse, against Asia           4909  0.332    0.335    -0.085    -0.094
+break then continue                        5626  0.319    0.296    -0.124    -0.207
+entry past the Asia close                  6497  0.313    0.304    -0.149    -0.195
+entry before the Asia close                6369  0.335    0.312    -0.086    -0.169
+sweep, reverse, past the close             3474  0.330    0.320    -0.069    -0.116
+Asia closed at its strong end, follow      3045  0.315    0.287    -0.143    -0.245
+Asia closed at its far end, fade           3037  0.329    0.324    -0.103    -0.135
+
+ASIA ENDS 07:00 London time
+rule                                     trades  win12-18 win19-24  netR12-18 netR19-24
+with Asia                                  6312  0.312    0.298    -0.145    -0.205
+against Asia                               6301  0.334    0.316    -0.081    -0.151
+sweep then reverse                         5928  0.339    0.320    -0.058    -0.132
+sweep then reverse, with Asia              2713  0.336    0.313    -0.066    -0.154
+sweep then reverse, against Asia           4608  0.339    0.325    -0.060    -0.119
+break then continue                        5499  0.325    0.296    -0.097    -0.199
+entry past the Asia close                  6415  0.328    0.316    -0.089    -0.145
+entry before the Asia close                6270  0.319    0.317    -0.123    -0.147
+sweep, reverse, past the close             3002  0.331    0.314    -0.054    -0.133
+Asia closed at its strong end, follow      3067  0.319    0.302    -0.122    -0.193
+Asia closed at its far end, fade           3055  0.335    0.326    -0.076    -0.118
+
+ASIA ENDS 08:00 London time
+rule                                     trades  win12-18 win19-24  netR12-18 netR19-24
+with Asia                                  6057  0.313    0.299    -0.136    -0.191
+against Asia                               6089  0.333    0.325    -0.077    -0.115
+sweep then reverse                         5140  0.337    0.307    -0.062    -0.170
+sweep then reverse, with Asia              1857  0.318    0.299    -0.113    -0.197
+sweep then reverse, against Asia           3889  0.343    0.323    -0.046    -0.125
+break then continue                        5059  0.318    0.315    -0.111    -0.133
+entry past the Asia close                  6215  0.322    0.314    -0.104    -0.142
+entry before the Asia close                6001  0.327    0.312    -0.096    -0.154
+sweep, reverse, past the close             2266  0.327    0.304    -0.068    -0.167
+Asia closed at its strong end, follow      3062  0.311    0.300    -0.141    -0.188
+Asia closed at its far end, fade           3070  0.347    0.324    -0.035    -0.120
+
+GRID: 119 cells with 150+ trades in both periods; positive after costs: 2012-18 16, 2019-24 3, both 0
+best 10 cells of 2012-18: win 0.371 -> 0.309, net R +0.056 -> -0.152, positive in 2019-24: 0/10
+Empty DataFrame
+Columns: [asia_end, cell, nA, winA, netA, nB, winB, netB]
+Index: []
