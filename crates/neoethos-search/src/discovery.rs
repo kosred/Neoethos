@@ -2699,22 +2699,6 @@ pub struct DiscoveryFilterProfile {
 }
 
 impl DiscoveryValidationGates {
-    /// PBO as it should be read. A gate that was never measured does not block
-    /// either, so `pbo_passed` alone cannot tell the two apart.
-    pub fn pbo_summary(&self) -> String {
-        let verdict = match self.pbo {
-            Some(pbo) => format!(
-                "{pbo:.2} {}",
-                if self.pbo_passed { "passed" } else { "failed" }
-            ),
-            None => "not measured".to_string(),
-        };
-        format!(
-            "{verdict} (pool {}, {} ranked)",
-            self.pbo_candidates, self.trials_tested
-        )
-    }
-
     pub fn pending() -> Self {
         Self {
             walkforward_passed: false,
@@ -2753,6 +2737,22 @@ impl DiscoveryValidationGates {
         // configured ceiling rejects selection; it does not by itself prove the
         // selection process is indistinguishable from luck.
         self.walkforward_passed && self.cpcv_passed && self.pbo_passed
+    }
+
+    /// PBO as it should be read. A gate that was never measured does not block
+    /// either, so `pbo_passed` alone cannot tell the two apart.
+    pub fn pbo_summary(&self) -> String {
+        let verdict = match self.pbo {
+            Some(pbo) => format!(
+                "{pbo:.2} {}",
+                if self.pbo_passed { "passed" } else { "failed" }
+            ),
+            None => "not measured".to_string(),
+        };
+        format!(
+            "{verdict} (pool {}, {} ranked)",
+            self.pbo_candidates, self.trials_tested
+        )
     }
 }
 
