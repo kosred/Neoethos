@@ -1,0 +1,13 @@
+2010-03-01 to 2024-12-31, first price of the youngest ETF 2007-02-13
+FIXED holds GLD-hold. ROTATE holds 16.1 strategies on average
+              | a year  vol   Sharpe  maxDD | 1,000 become | worst month  months>0 | turnover/yr | against ACWI at equal risk
+ACWI          |  +9.6% 17.3%  +0.55  33.5% |         3910 |      -13.4%       63% |             | t +0.00
+60/40         |  +7.0%  9.9%  +0.61  22.6% |         2717 |       -7.5%       65% |             | t +0.89
+FIXED         |  +4.5% 10.4%  +0.36  32.0% |         1914 |       -7.3%       51% |         1.0 | t -0.61
+STATIC        |  +1.8%  4.1%  +0.16   9.6% |         1308 |       -3.1%       61% |         8.2 | t -2.59
+ROTATE        |  +1.6%  4.9%  +0.10  11.0% |         1269 |       -4.7%       59% |        12.0 | t -2.34
+random rotation, Sharpe 5% / middle / 95%: -0.38 -0.19 -0.03. ROTATE beats 100% of them
+1. rotation adds something: NO
+2. FIXED: FAIL (stress cost, Sharpe +0.34)
+2. STATIC: FAIL (stress cost, Sharpe -0.14)
+2. ROTATE: FAIL (stress cost, Sharpe -0.27)
