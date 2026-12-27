@@ -1,0 +1,106 @@
+== EURUSD: 237 days, 48 facts, share of empty 18%
+-- planted: the pair follows the S&P
+EURUSD LINE 15m        gross +54.87 pips a day (t +10.38), +3.17 per full trade against a cost of 1.00 | net +37.56 (t  +7.96), halves +29.24 +45.78 | cheap +44.48 (t  +9.00) | 17.3 trades a day
+                       correlation of guess and move +0.3971 -> PASS
+EURUSD LINE 60m        gross +19.79 pips a day (t +7.65), +2.45 per full trade against a cost of 1.00 | net +11.70 (t  +4.58), halves  +8.35 +15.00 | cheap +14.93 (t  +5.82) |  8.1 trades a day
+                       correlation of guess and move +0.1780 -> PASS
+EURUSD LINE 240m       gross  +4.59 pips a day (t +2.22), +1.77 per full trade against a cost of 1.00 | net  +1.99 (t  +0.97), halves  -1.17  +5.12 | cheap  +3.03 (t  +1.47) |  2.6 trades a day
+                       correlation of guess and move +0.0652 -> FAIL
+EURUSD TREES 15m       gross +50.53 pips a day (t +9.32), +3.12 per full trade against a cost of 1.00 | net +34.35 (t  +7.09), halves +25.89 +42.71 | cheap +40.82 (t  +8.05) | 16.2 trades a day
+                       correlation of guess and move +0.3821 -> PASS
+EURUSD TREES 60m       gross +19.15 pips a day (t +7.99), +2.56 per full trade against a cost of 1.00 | net +11.68 (t  +4.95), halves  +7.05 +16.25 | cheap +14.67 (t  +6.18) |  7.5 trades a day
+                       correlation of guess and move +0.1518 -> PASS
+EURUSD TREES 240m      gross  +3.74 pips a day (t +2.63), +1.48 per full trade against a cost of 1.00 | net  +1.21 (t  +0.86), halves  -0.61  +3.02 | cheap  +2.23 (t  +1.57) |  2.5 trades a day
+                       correlation of guess and move +0.0394 -> FAIL
+-- real prices
+EURUSD LINE 15m        gross  -0.68 pips a day (t -1.39), -0.51 per full trade against a cost of 1.00 | net  -2.03 (t  -3.72), halves  -3.37  -0.70 | cheap  -1.49 (t  -2.93) |  1.3 trades a day
+                       correlation of guess and move -0.0157 -> FAIL
+EURUSD LINE 60m        gross  +0.99 pips a day (t +0.48), +0.20 per full trade against a cost of 1.00 | net  -3.94 (t  -1.92), halves  -5.02  -2.88 | cheap  -1.97 (t  -0.96) |  4.9 trades a day
+                       correlation of guess and move -0.0022 -> FAIL
+EURUSD LINE 240m       gross  +0.44 pips a day (t +0.22), +0.21 per full trade against a cost of 1.00 | net  -1.67 (t  -0.85), halves  -1.52  -1.82 | cheap  -0.83 (t  -0.42) |  2.1 trades a day
+                       correlation of guess and move -0.0102 -> FAIL
+EURUSD TREES 15m       gross  -1.60 pips a day (t -1.85), -0.68 per full trade against a cost of 1.00 | net  -3.95 (t  -3.73), halves  -7.30  -0.63 | cheap  -3.01 (t  -3.11) |  2.3 trades a day
+                       correlation of guess and move -0.0324 -> FAIL
+EURUSD TREES 60m       gross  -1.63 pips a day (t -0.84), -0.30 per full trade against a cost of 1.00 | net  -7.11 (t  -3.67), halves  -6.25  -7.95 | cheap  -4.92 (t  -2.54) |  5.5 trades a day
+                       correlation of guess and move -0.0024 -> FAIL
+EURUSD TREES 240m      gross  +0.30 pips a day (t +0.18), +0.13 per full trade against a cost of 1.00 | net  -2.05 (t  -1.25), halves  -0.94  -3.15 | cheap  -1.11 (t  -0.68) |  2.4 trades a day
+                       correlation of guess and move +0.0038 -> FAIL
+== GBPUSD: 237 days, 48 facts, share of empty 18%
+GBPUSD LINE 15m        gross  -1.42 pips a day (t -1.15), -0.42 per full trade against a cost of 1.40 | net  -6.10 (t  -4.12), halves  -9.76  -2.48 | cheap  -4.23 (t  -3.15) |  3.3 trades a day
+                       correlation of guess and move -0.0131 -> FAIL
+GBPUSD LINE 60m        gross  +1.15 pips a day (t +0.45), +0.22 per full trade against a cost of 1.40 | net  -6.28 (t  -2.44), halves -12.99  +0.34 | cheap  -3.31 (t  -1.29) |  5.3 trades a day
+                       correlation of guess and move -0.0101 -> FAIL
+GBPUSD LINE 240m       gross  +1.21 pips a day (t +0.43), +0.53 per full trade against a cost of 1.40 | net  -1.99 (t  -0.71), halves  -3.09  -0.90 | cheap  -0.71 (t  -0.25) |  2.3 trades a day
+                       correlation of guess and move +0.0121 -> FAIL
+GBPUSD TREES 15m       gross  -1.72 pips a day (t -1.34), -0.39 per full trade against a cost of 1.40 | net  -7.98 (t  -4.78), halves -12.15  -3.85 | cheap  -5.48 (t  -3.70) |  4.5 trades a day
+                       correlation of guess and move -0.0107 -> FAIL
+GBPUSD TREES 60m       gross  +4.98 pips a day (t +1.62), +0.92 per full trade against a cost of 1.40 | net  -2.58 (t  -0.84), halves  -6.26  +1.05 | cheap  +0.44 (t  +0.14) |  5.4 trades a day
+                       correlation of guess and move +0.0205 -> FAIL
+GBPUSD TREES 240m      gross  +3.45 pips a day (t +1.17), +1.39 per full trade against a cost of 1.40 | net  -0.03 (t  -0.01), halves  +1.24  -1.29 | cheap  +1.36 (t  +0.46) |  2.5 trades a day
+                       correlation of guess and move +0.0131 -> FAIL
+== AUDUSD: 237 days, 48 facts, share of empty 18%
+AUDUSD LINE 15m        gross  +0.02 pips a day (t +0.23), +0.25 per full trade against a cost of 1.20 | net  -0.07 (t  -0.83), halves  -0.13  -0.01 | cheap  -0.04 (t  -0.43) |  0.1 trades a day
+                       correlation of guess and move -0.0095 -> FAIL
+AUDUSD LINE 60m        gross  +0.21 pips a day (t +0.24), +0.10 per full trade against a cost of 1.20 | net  -2.24 (t  -2.56), halves  -3.59  -0.90 | cheap  -1.26 (t  -1.46) |  2.0 trades a day
+                       correlation of guess and move -0.0017 -> FAIL
+AUDUSD LINE 240m       gross  +0.41 pips a day (t +0.34), +0.20 per full trade against a cost of 1.20 | net  -2.05 (t  -1.71), halves  -3.17  -0.94 | cheap  -1.07 (t  -0.90) |  2.0 trades a day
+                       correlation of guess and move -0.0245 -> FAIL
+AUDUSD TREES 15m       gross  -0.02 pips a day (t -0.25), -0.12 per full trade against a cost of 1.20 | net  -0.27 (t  -2.15), halves  -0.55  +0.01 | cheap  -0.17 (t  -1.56) |  0.2 trades a day
+                       correlation of guess and move -0.0132 -> FAIL
+AUDUSD TREES 60m       gross  -1.97 pips a day (t -2.22), -0.68 per full trade against a cost of 1.20 | net  -5.48 (t  -5.40), halves  -7.93  -3.06 | cheap  -4.08 (t  -4.27) |  2.9 trades a day
+                       correlation of guess and move -0.0404 -> FAIL
+AUDUSD TREES 240m      gross  -0.49 pips a day (t -0.42), -0.21 per full trade against a cost of 1.20 | net  -3.32 (t  -2.79), halves  -3.16  -3.49 | cheap  -2.19 (t  -1.84) |  2.4 trades a day
+                       correlation of guess and move -0.0186 -> FAIL
+== NZDUSD: 237 days, 48 facts, share of empty 18%
+NZDUSD LINE 15m        gross  +0.00 pips a day (t +0.00), +0.00 per full trade against a cost of 1.60 | net  +0.00 (t  +0.00), halves  +0.00  +0.00 | cheap  +0.00 (t  +0.00) |  0.0 trades a day
+                       correlation of guess and move -0.0014 -> FAIL
+NZDUSD LINE 60m        gross  -0.03 pips a day (t -0.06), -0.03 per full trade against a cost of 1.60 | net  -1.69 (t  -3.17), halves  -2.39  -0.99 | cheap  -1.02 (t  -2.05) |  1.0 trades a day
+                       correlation of guess and move +0.0043 -> FAIL
+NZDUSD LINE 240m       gross  -0.50 pips a day (t -0.41), -0.25 per full trade against a cost of 1.60 | net  -3.75 (t  -3.06), halves  -5.37  -2.14 | cheap  -2.45 (t  -2.01) |  2.0 trades a day
+                       correlation of guess and move +0.0011 -> FAIL
+NZDUSD TREES 15m       gross  +0.05 pips a day (t +1.45), +4.75 per full trade against a cost of 1.60 | net  +0.04 (t  +1.44), halves  +0.07  +0.00 | cheap  +0.04 (t  +1.45) |  0.0 trades a day
+                       correlation of guess and move +0.0025 -> FAIL
+NZDUSD TREES 60m       gross  -1.14 pips a day (t -1.51), -0.64 per full trade against a cost of 1.60 | net  -4.00 (t  -4.52), halves  -5.34  -2.67 | cheap  -2.85 (t  -3.51) |  1.8 trades a day
+                       correlation of guess and move -0.0393 -> FAIL
+NZDUSD TREES 240m      gross  -0.35 pips a day (t -0.28), -0.15 per full trade against a cost of 1.60 | net  -4.03 (t  -3.18), halves  -4.63  -3.44 | cheap  -2.56 (t  -2.03) |  2.3 trades a day
+                       correlation of guess and move -0.0160 -> FAIL
+== USDJPY: 237 days, 48 facts, share of empty 18%
+USDJPY LINE 15m        gross  +0.81 pips a day (t +0.98), +0.77 per full trade against a cost of 1.10 | net  -0.35 (t  -0.42), halves  -1.74  +1.02 | cheap  +0.11 (t  +0.14) |  1.1 trades a day
+                       correlation of guess and move +0.0251 -> FAIL
+USDJPY LINE 60m        gross  +2.87 pips a day (t +1.45), +0.74 per full trade against a cost of 1.10 | net  -1.40 (t  -0.71), halves  -3.40  +0.57 | cheap  +0.31 (t  +0.15) |  3.9 trades a day
+                       correlation of guess and move +0.0427 -> FAIL
+USDJPY LINE 240m       gross  +1.65 pips a day (t +0.85), +0.74 per full trade against a cost of 1.10 | net  -0.80 (t  -0.41), halves  -0.53  -1.06 | cheap  +0.18 (t  +0.09) |  2.2 trades a day
+                       correlation of guess and move +0.0237 -> FAIL
+USDJPY TREES 15m       gross  +0.92 pips a day (t +1.50), +0.64 per full trade against a cost of 1.10 | net  -0.65 (t  -1.05), halves  -1.12  -0.19 | cheap  -0.03 (t  -0.04) |  1.4 trades a day
+                       correlation of guess and move +0.0153 -> FAIL
+USDJPY TREES 60m       gross  +0.65 pips a day (t +0.35), +0.15 per full trade against a cost of 1.10 | net  -4.28 (t  -2.25), halves  -6.10  -2.47 | cheap  -2.30 (t  -1.22) |  4.5 trades a day
+                       correlation of guess and move +0.0035 -> FAIL
+USDJPY TREES 240m      gross  +2.53 pips a day (t +1.57), +1.09 per full trade against a cost of 1.10 | net  -0.02 (t  -0.01), halves  +0.44  -0.47 | cheap  +1.00 (t  +0.62) |  2.3 trades a day
+                       correlation of guess and move +0.0295 -> FAIL
+== USDCHF: 237 days, 48 facts, share of empty 18%
+USDCHF LINE 15m        gross  -0.10 pips a day (t -0.74), -0.69 per full trade against a cost of 1.35 | net  -0.29 (t  -1.92), halves  -0.36  -0.22 | cheap  -0.21 (t  -1.50) |  0.1 trades a day
+                       correlation of guess and move +0.0013 -> FAIL
+USDCHF LINE 60m        gross  +2.03 pips a day (t +1.27), +0.61 per full trade against a cost of 1.35 | net  -2.42 (t  -1.48), halves  -5.91  +1.02 | cheap  -0.64 (t  -0.40) |  3.3 trades a day
+                       correlation of guess and move +0.0311 -> FAIL
+USDCHF LINE 240m       gross  -0.11 pips a day (t -0.05), -0.05 per full trade against a cost of 1.35 | net  -3.09 (t  -1.32), halves  -4.48  -1.72 | cheap  -1.90 (t  -0.81) |  2.2 trades a day
+                       correlation of guess and move +0.0072 -> FAIL
+USDCHF TREES 15m       gross  +0.16 pips a day (t +0.65), +1.14 per full trade against a cost of 1.35 | net  -0.03 (t  -0.12), halves  +0.27  -0.32 | cheap  +0.05 (t  +0.19) |  0.1 trades a day
+                       correlation of guess and move -0.0216 -> FAIL
+USDCHF TREES 60m       gross  -0.75 pips a day (t -0.42), -0.19 per full trade against a cost of 1.35 | net  -5.97 (t  -3.35), halves  -8.21  -3.76 | cheap  -3.88 (t  -2.18) |  3.9 trades a day
+                       correlation of guess and move +0.0020 -> FAIL
+USDCHF TREES 240m      gross  +0.55 pips a day (t +0.28), +0.23 per full trade against a cost of 1.35 | net  -2.60 (t  -1.35), halves  -4.33  -0.90 | cheap  -1.34 (t  -0.70) |  2.3 trades a day
+                       correlation of guess and move +0.0176 -> FAIL
+== USDCAD: 237 days, 48 facts, share of empty 18%
+USDCAD LINE 15m        gross  -0.84 pips a day (t -1.91), -1.64 per full trade against a cost of 1.45 | net  -1.59 (t  -3.11), halves  -2.83  -0.36 | cheap  -1.29 (t  -2.70) |  0.5 trades a day
+                       correlation of guess and move -0.0259 -> FAIL
+USDCAD LINE 60m        gross  -2.30 pips a day (t -1.14), -0.65 per full trade against a cost of 1.45 | net  -7.42 (t  -3.56), halves  -9.80  -5.06 | cheap  -5.37 (t  -2.61) |  3.5 trades a day
+                       correlation of guess and move -0.0223 -> FAIL
+USDCAD LINE 240m       gross  -1.61 pips a day (t -0.80), -0.72 per full trade against a cost of 1.45 | net  -4.87 (t  -2.39), halves  -4.85  -4.89 | cheap  -3.56 (t  -1.76) |  2.2 trades a day
+                       correlation of guess and move -0.0319 -> FAIL
+USDCAD TREES 15m       gross  +0.05 pips a day (t +0.09), +0.04 per full trade against a cost of 1.45 | net  -1.55 (t  -2.65), halves  -2.28  -0.82 | cheap  -0.91 (t  -1.65) |  1.1 trades a day
+                       correlation of guess and move -0.0056 -> FAIL
+USDCAD TREES 60m       gross  -2.26 pips a day (t -1.09), -0.51 per full trade against a cost of 1.45 | net  -8.73 (t  -4.14), halves  -7.25 -10.19 | cheap  -6.14 (t  -2.94) |  4.5 trades a day
+                       correlation of guess and move -0.0106 -> FAIL
+USDCAD TREES 240m      gross  -1.03 pips a day (t -0.60), -0.40 per full trade against a cost of 1.45 | net  -4.74 (t  -2.79), halves  -4.83  -4.66 | cheap  -3.26 (t  -1.91) |  2.6 trades a day
+                       correlation of guess and move -0.0309 -> FAIL
+

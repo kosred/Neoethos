@@ -1,0 +1,13 @@
+ 15 minutes, 320117 starts: long 10.96%, short 10.81%, either 21.77%
+ 60 minutes, 79653 starts: long 25.97%, short 24.92%, either 50.90%
+240 minutes, 20037 starts: long 36.08%, short 33.50%, either 69.58%
+trees  15m, 2443 of 146016 quarters traded: +8 first 18.2%, -5 first 37.4%, neither in time 44.3%, same minute 0.1%
+    the opposite trade would have won 17.6% (difference by day t +0.51). Stayed out: one side won 30.5%
+trees  60m, 33107 of 146016 quarters traded: +8 first 33.3%, -5 first 54.5%, neither in time 11.9%, same minute 0.2%
+    the opposite trade would have won 31.4% (difference by day t +3.41). Stayed out: one side won 62.2%
+trees 240m, 96103 of 146016 quarters traded: +8 first 36.9%, -5 first 60.2%, neither in time 2.7%, same minute 0.2%
+    the opposite trade would have won 36.6% (difference by day t +0.67). Stayed out: one side won 72.6%
+minutes 4805923 unique sorted True DatetimeIndex(['2011-12-18 22:00:00', '2024-12-31 21:59:00'], dtype='datetime64[ms]', freq=None)
+London 07-20 8/5: 56502 of 174377 = 32.40%
+London 07-20 9/4: 41999 of 174377 = 24.09%
+quarters with all minutes 99.74%
