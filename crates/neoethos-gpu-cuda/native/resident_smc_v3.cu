@@ -471,24 +471,27 @@ __global__ void resident_smc_parent_features_f64_v3(
       values[kSilverBullet] = 1.0;
     }
 
-    if (hour < 8) {
-      asian_high = max_v3(asian_high, row_high);
-      asian_low = min_v3(asian_low, row_low);
-      asian_range_set = true;
-    } else if (hour == 8 && minute == 0) {
-      asian_range_set = true;
-    }
-    const bool asian_set_before_reset = asian_range_set;
-    const double asian_range_before_reset = asian_high - asian_low;
-    if (asian_range_set && asian_high > asian_low) {
-      values[kAsianRange] = (row_close - asian_low) / (asian_high - asian_low);
-    }
-
-    // Opening gaps as in smc.rs: UTC days, weeks starting on Sunday.
+    // Days and weeks as in smc.rs: UTC days, weeks starting on Sunday. A new
+    // day starts the Asian range afresh before its first bar is read.
     const std::int64_t day_key = floor_div_v3(timestamps[row], 86400000);
     const std::int64_t week_key = floor_div_v3(day_key + 4, 7);
     const bool day_changed = day_key != last_day_key;
     const bool week_changed = week_key != last_week_key;
+    if (day_changed) {
+      asian_high = -kPositiveInfinityV3;
+      asian_low = kPositiveInfinityV3;
+      asian_range_set = false;
+    }
+    if (hour < 8) {
+      asian_high = max_v3(asian_high, row_high);
+      asian_low = min_v3(asian_low, row_low);
+      asian_range_set = true;
+    }
+    if (asian_range_set && asian_high > asian_low) {
+      values[kAsianRange] = (row_close - asian_low) / (asian_high - asian_low);
+    }
+
+    // Opening gaps.
     if (day_changed) {
       if (row > 0) {
         values[kNdog] = (row_open - close[row - 1]) / max_v3(running_atr, 1.0e-10);
@@ -942,12 +945,6 @@ __global__ void resident_smc_parent_features_f64_v3(
       }
     }
 
-    if (hour == 0 && minute == 0) {
-      asian_high = -kPositiveInfinityV3;
-      asian_low = kPositiveInfinityV3;
-      asian_range_set = false;
-    }
-
     mark_warmup_v3(validity, kOb, row, 20);
     mark_warmup_v3(validity, kFvg, row, 2);
     mark_warmup_v3(validity, kIfvg, row, 2);
@@ -1021,9 +1018,9 @@ __global__ void resident_smc_parent_features_f64_v3(
                                      : kZeroDenominator;
       validity[kFvgMagnetAge] = validity[kFvgMagnetDist];
     }
-    validity[kAsianRange] = !asian_set_before_reset
+    validity[kAsianRange] = !asian_range_set
                                 ? kWarmup
-                                : (asian_range_before_reset > kEpsilonV3
+                                : (asian_high - asian_low > kEpsilonV3
                                        ? kValid
                                        : kZeroDenominator);
     if (row == 0) {

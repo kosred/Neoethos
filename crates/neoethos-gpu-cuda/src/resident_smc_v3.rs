@@ -1,4 +1,4 @@
-//! Exact semantic-v4 SMC producer for the incremental resident feature store.
+//! Exact semantic-v5 SMC producer for the incremental resident feature store.
 //!
 //! This module borrows the already-admitted run's primary context and stream,
 //! uploads canonical parent OHLCV/clock arrays once, and emits the 46 canonical
@@ -35,7 +35,7 @@ use std::sync::Arc;
 
 const SHA256_BYTES: usize = 32;
 const GENERATED_PARENT_HASH_BYTES_V3: usize = 3 * SHA256_BYTES;
-const SMC_SEMANTIC_VERSION: u32 = 4;
+const SMC_SEMANTIC_VERSION: u32 = 5;
 const MIN_CANONICAL_MARKET_TIMESTAMP_MS_V3: i64 = 946_684_800_000;
 const MAX_CANONICAL_MARKET_TIMESTAMP_MS_V3: i64 = 32_503_680_000_000;
 const SMC_LOGICAL_VALIDITY_SCHEMA_V3: &str =
@@ -203,15 +203,15 @@ pub fn preflight_resident_smc_memory_v4(
 pub fn resident_smc_capability_v3()
 -> Result<ResidentProducerCapabilityV3, ResidentFeatureStoreCudaErrorV3> {
     let mut implementation = Sha256::new();
-    implementation.update(b"neoethos.gpu-cuda.resident-smc-parent-features.f64.semantic-v4");
+    implementation.update(b"neoethos.gpu-cuda.resident-smc-parent-features.f64.semantic-v5");
     implementation.update(include_bytes!("resident_smc_v3.rs"));
     implementation.update(include_bytes!("../native/resident_smc_v3.cu"));
     let implementation_sha256: [u8; SHA256_BYTES] = implementation.finalize().into();
     ResidentProducerCapabilityV3::new(
         ResidentFeatureProducerV3::Smc,
-        "neoethos.gpu-cuda.resident-smc-parent-features.f64.semantic-v4",
+        "neoethos.gpu-cuda.resident-smc-parent-features.f64.semantic-v5",
         implementation_sha256,
-        "smc-semantic-v4;smc_log1p_exact_v1;f64-fixed-order;fmad=false;ftz=false;prec-div=true;prec-sqrt=true",
+        "smc-semantic-v5;smc_log1p_exact_v1;f64-fixed-order;fmad=false;ftz=false;prec-div=true;prec-sqrt=true",
     )
     .map_err(Into::into)
 }

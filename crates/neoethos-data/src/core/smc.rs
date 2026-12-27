@@ -9,9 +9,10 @@ use std::collections::HashMap;
 /// Semantic v3 replaces the platform-dependent FVG-age `ln_1p` call with the
 /// shared fixed-order CPU/CUDA authority. Semantic v4 takes NDOG/NWOG against
 /// the close just before the new day or week, and starts weeks on Sunday.
-/// Artifacts of older versions are migration inputs only and must be refused
-/// until regenerated.
-pub const SMC_SEMANTIC_VERSION: u32 = 4;
+/// Semantic v5 starts the Asian range afresh on each new UTC day, before its
+/// first bar. Artifacts of older versions are migration inputs only and must be
+/// refused until regenerated.
+pub const SMC_SEMANTIC_VERSION: u32 = 5;
 pub const SMC_V2_ARTIFACT_MIGRATION_POLICY: &str =
     "refuse semantic-v2 SMC artifacts; require a new content-addressed v3 generation";
 
@@ -229,7 +230,15 @@ pub fn compute_smc_feature_columns(ohlcv: &Ohlcv) -> Vec<(String, Vec<f64>)> {
                 silver_bullet[i] = 1.0;
             }
 
-            // Asian Range: 00:00-08:00 UTC (track high/low for the session)
+            // Asian Range: 00:00-08:00 UTC (track high/low for the session). A
+            // new day starts it afresh before its first bar is read, so that
+            // bar counts and a missing midnight bar cannot carry yesterday over.
+            let (day_key, week_key) = smc_gap_periods(t_ms);
+            if day_key != last_day {
+                asian_high = f64::NEG_INFINITY;
+                asian_low = f64::INFINITY;
+                asian_range_set = false;
+            }
             if hour < 8 {
                 if high > asian_high {
                     asian_high = high;
@@ -237,9 +246,6 @@ pub fn compute_smc_feature_columns(ohlcv: &Ohlcv) -> Vec<(String, Vec<f64>)> {
                 if low < asian_low {
                     asian_low = low;
                 }
-                asian_range_set = true;
-            } else if hour == 8 && minute == 0 {
-                // Reset at end of Asian session
                 asian_range_set = true;
             }
 
@@ -249,16 +255,8 @@ pub fn compute_smc_feature_columns(ohlcv: &Ohlcv) -> Vec<(String, Vec<f64>)> {
                 asian_range[i] = (close - asian_low) / ar; // 0=at low, 1=at high, <0 or >1 = outside
             }
 
-            // Reset Asian range at midnight UTC
-            if hour == 0 && minute == 0 {
-                asian_high = f64::NEG_INFINITY;
-                asian_low = f64::INFINITY;
-                asian_range_set = false;
-            }
-
             // NWOG/NDOG: the first open of a new day or week against the close
             // of the bar just before it.
-            let (day_key, week_key) = smc_gap_periods(t_ms);
             if day_key != last_day {
                 if i > 0 {
                     ndog[i] = (open - ohlcv.close[i - 1]) / running_atr.max(1e-10);
@@ -1279,13 +1277,15 @@ pub fn compute_smc_feature_columns_f64(ohlcv: &Ohlcv) -> Result<Vec<FeatureColum
                 .timestamp_millis_opt(timestamps[row])
                 .single()
                 .ok_or_else(|| anyhow::anyhow!("SMC timestamp row {row} is not a UTC instant"))?;
-            let hour = date.hour();
-            let minute = date.minute();
-            if hour < 8 {
+            let (day, week) = smc_gap_periods(timestamps[row]);
+            if last_day != Some(day) {
+                asian_high = f64::NEG_INFINITY;
+                asian_low = f64::INFINITY;
+                asian_set = false;
+            }
+            if date.hour() < 8 {
                 asian_high = asian_high.max(ohlcv.high[row]);
                 asian_low = asian_low.min(ohlcv.low[row]);
-                asian_set = true;
-            } else if hour == 8 && minute == 0 {
                 asian_set = true;
             }
             smc_validity_mut(&mut validity_by_name, "smc_asian_range")?[row] = if !asian_set {
@@ -1295,13 +1295,6 @@ pub fn compute_smc_feature_columns_f64(ohlcv: &Ohlcv) -> Result<Vec<FeatureColum
             } else {
                 FeatureCellValidity::ZeroDenominator
             };
-            if hour == 0 && minute == 0 {
-                asian_high = f64::NEG_INFINITY;
-                asian_low = f64::INFINITY;
-                asian_set = false;
-            }
-
-            let (day, week) = smc_gap_periods(timestamps[row]);
             if last_day.is_some_and(|previous| previous != day) && running_atr[row] <= EPS {
                 smc_validity_mut(&mut validity_by_name, "smc_ndog")?[row] =
                     FeatureCellValidity::ZeroDenominator;

@@ -269,7 +269,7 @@ fn resident_smc_semantic_version_is_an_explicit_content_identity_migration() {
     let registry = read("crates/neoethos-data/src/core/feature_registry.rs");
     let native = read("crates/neoethos-gpu-cuda/native/resident_smc_v3.cu");
     for token in [
-        "pub const SMC_SEMANTIC_VERSION: u32 = 4",
+        "pub const SMC_SEMANTIC_VERSION: u32 = 5",
         "SMC_V2_ARTIFACT_MIGRATION_POLICY",
         "refuse semantic-v2 SMC artifacts",
         "smc_log1p_exact_v1((i - born) as u64)",

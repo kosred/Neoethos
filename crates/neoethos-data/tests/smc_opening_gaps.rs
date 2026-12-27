@@ -1,5 +1,6 @@
-//! NDOG/NWOG: the first open of a new day or week against the close just before
-//! it, with weeks starting on Sunday.
+//! SMC values that depend on the UTC calendar. NDOG/NWOG take the first open of
+//! a new day or week against the close just before it, with weeks starting on
+//! Sunday. The Asian range belongs to one day and includes its midnight bar.
 
 use neoethos_data::core::features::{FeatureCellValidity, FeatureColumnF64};
 use neoethos_data::{Ohlcv, compute_smc_feature_columns_f64};
@@ -59,4 +60,29 @@ fn a_utc_week_opens_with_the_sunday_weekend_gap() {
     let columns = compute_smc_feature_columns_f64(&input).unwrap();
     let (nwog, _) = column(&columns, "smc_nwog");
     assert_eq!(nwog[1..], [0.2, 0.0]);
+}
+
+#[test]
+fn the_asian_range_restarts_on_each_day_before_its_first_bar() {
+    // 2021-01-04 07:00, 01-05 00:00 and 01:00, 01-06 01:00 (no midnight bar),
+    // 01-07 08:00 (no bar inside the session) UTC.
+    let input = Ohlcv {
+        timestamp: Some(vec![
+            1_609_743_600_000,
+            1_609_804_800_000,
+            1_609_808_400_000,
+            1_609_894_800_000,
+            1_610_006_400_000,
+        ]),
+        open: vec![100.0, 100.0, 105.0, 104.0, 103.0],
+        high: vec![120.0, 110.0, 108.0, 106.0, 104.0],
+        low: vec![80.0, 90.0, 100.0, 100.0, 101.0],
+        close: vec![100.0, 105.0, 104.0, 103.0, 103.0],
+        volume: None,
+    };
+    let columns = compute_smc_feature_columns_f64(&input).unwrap();
+    let (range, validity) = column(&columns, "smc_asian_range");
+    assert_eq!(range[..4], [0.5, 0.75, 0.7, 0.5]);
+    assert_eq!(validity[..4], [FeatureCellValidity::Valid; 4]);
+    assert_eq!(validity[4], FeatureCellValidity::Warmup);
 }

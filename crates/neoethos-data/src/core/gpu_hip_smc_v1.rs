@@ -1,4 +1,4 @@
-//! SMC semantic-v4 on a genuine shared HIP OHLCV upload.
+//! SMC semantic-v5 on a genuine shared HIP OHLCV upload.
 //!
 //! Calls the existing native SMC kernel; no CPU feature computation, additional
 //! parent upload, or CUDA identity is used. Outputs remain column-major f64 and
@@ -346,7 +346,7 @@ mod tests {
             volume: Some(vec![1.0; 2]),
         };
         let cpu = super::super::smc::compute_smc_feature_columns_f64(&input).unwrap();
-        assert_eq!(super::super::smc::SMC_SEMANTIC_VERSION, 4);
+        assert_eq!(super::super::smc::SMC_SEMANTIC_VERSION, 5);
         assert!(
             cpu.iter()
                 .map(|c| c.name.as_str())

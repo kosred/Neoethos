@@ -248,8 +248,8 @@ fn smc_validity_contract_has_its_own_semantic_version() {
         .expect("SMC manifest row");
     assert_eq!(
         row.semantic_version(),
-        4,
-        "semantic-v4 takes NDOG/NWOG against the close before the period, with Sunday-start weeks; older artifacts must be regenerated"
+        5,
+        "semantic-v5 restarts the Asian range on each new UTC day, on top of v4's opening gaps; older artifacts must be regenerated"
     );
 }
 
