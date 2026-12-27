@@ -673,9 +673,10 @@ fn main() -> Result<()> {
         }
     }
     println!(
-        "portfolio={} candidates={}",
+        "portfolio={} candidates={} pbo={}",
         result.portfolio.len(),
-        result.candidates.len()
+        result.candidates.len(),
+        result.validation_gates.pbo_summary()
     );
     let replaced_index = replaced.as_ref().and_then(|name| {
         result

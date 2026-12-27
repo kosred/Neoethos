@@ -179,7 +179,7 @@ pub(crate) fn canonical_discovery_config_digest_v1(
         encoder.boolean("next_open_fills_v1", true)?;
     }
     if *cpcv_cut_folds {
-        encoder.boolean("cpcv_cut_folds_v1", true)?;
+        encoder.boolean("cpcv_cut_folds_v2", true)?;
     }
     if *min_deflated_sharpe > 0.0 {
         encoder.f64("min_deflated_sharpe", *min_deflated_sharpe)?;

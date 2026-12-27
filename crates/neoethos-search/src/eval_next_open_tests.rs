@@ -265,8 +265,8 @@ fn a_cut_fold_trades_like_its_parts_alone() {
             format!("{:?}", alone.iter().collect::<Vec<_>>())
         );
         assert!(
-            gathered.len() <= whole.len() + 1,
-            "one cut ends one trade at most"
+            gathered.len() <= whole.len() + 2,
+            "the end of a part ends one trade at most"
         );
     }
 }
@@ -300,6 +300,13 @@ fn a_cut_settles_at_the_last_close_before_it_and_drops_the_signal() {
         let hours = if open { 2.0 } else { 1.0 };
         let pips = (bars.close[19] - entry) / PIP - 1.0 - 0.6 * hours / 24.0;
         assert!((held[0].pnl - (pips * 9.2 - 6.0)).abs() < 1e-6);
+        // The last row of the fold is an end like the cut.
+        let last = close_trade(47, open);
+        assert_eq!(last.len(), 1);
+        assert_eq!(last[0].exit_reason, Some(TradeExitReason::DataGap));
+        assert_eq!(last[0].exit_time, Some(50 * HOUR));
+        assert_eq!(close_trade(48, open).len(), usize::from(open));
+        assert!(close_trade(49, open).is_empty());
         // The signal of the last bar before the cut never fills.
         assert!(close_trade(19, open).is_empty());
         // At the last bar only a fill at its open still sees a price move.

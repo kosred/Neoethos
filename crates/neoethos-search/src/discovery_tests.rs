@@ -1445,6 +1445,18 @@ fn validation_v2_refuses_role_config_and_strategy_substitution() {
 }
 
 #[test]
+fn an_unmeasured_pbo_is_not_shown_as_passed() {
+    let mut gates = DiscoveryValidationGates::pending();
+    (gates.pbo_candidates, gates.trials_tested) = (7, 100);
+    assert!(gates.pbo_passed);
+    assert_eq!(gates.pbo_summary(), "not measured (pool 7, 100 ranked)");
+    (gates.pbo, gates.pbo_candidates) = (Some(0.0), 8);
+    assert_eq!(gates.pbo_summary(), "0.00 passed (pool 8, 100 ranked)");
+    (gates.pbo, gates.pbo_passed) = (Some(0.625), false);
+    assert!(gates.pbo_summary().contains("failed"));
+}
+
+#[test]
 fn validation_v2_wire_rejects_unknown_fields_and_legacy_weak_scope() {
     let (_receipt, selection_scope, _holdout_scope) = sample_split_search_scopes();
     let gene = profitable_gene("strict-alpha");

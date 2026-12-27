@@ -615,7 +615,8 @@ pub struct BacktestSettings {
     pub next_open_fills: Option<NextOpenFills>,
     /// For rows gathered from separate parts of a series: whether a row does not
     /// follow the one before it. No position and no signal passes such a cut; an
-    /// open position ends at the last close before it. CPU research only.
+    /// open position ends at the last close before it, and at the last row. CPU
+    /// research only.
     pub cut_before: Option<std::sync::Arc<[bool]>>,
     /// Run-level account stopping/observation policy, separate from the
     /// per-entry geometry above. Absent preserves historical CPU arithmetic.
@@ -1445,7 +1446,8 @@ fn evaluate_strategy_with_ledger_core<const RECORD_TRADES: bool>(
         let timestamp = timestamps.get(i).copied().unwrap_or(0);
         let (session_close, session_block_entry) =
             weekend_session_policy(timestamp, settings.kill_zones_enabled && use_timestamps);
-        let last_before_cut = cuts.get(i + 1) == Some(&true);
+        // Gathered rows end where their last part ends, so that is a cut too.
+        let last_before_cut = cuts.get(i + 1) == Some(&true) || i + 1 == cuts.len();
         // The signal is from the other side of the cut, or a fill at this close
         // would never see another bar.
         let cut_block_entry =

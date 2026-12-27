@@ -2699,6 +2699,22 @@ pub struct DiscoveryFilterProfile {
 }
 
 impl DiscoveryValidationGates {
+    /// PBO as it should be read. A gate that was never measured does not block
+    /// either, so `pbo_passed` alone cannot tell the two apart.
+    pub fn pbo_summary(&self) -> String {
+        let verdict = match self.pbo {
+            Some(pbo) => format!(
+                "{pbo:.2} {}",
+                if self.pbo_passed { "passed" } else { "failed" }
+            ),
+            None => "not measured".to_string(),
+        };
+        format!(
+            "{verdict} (pool {}, {} ranked)",
+            self.pbo_candidates, self.trials_tested
+        )
+    }
+
     pub fn pending() -> Self {
         Self {
             walkforward_passed: false,
@@ -18469,11 +18485,11 @@ pub fn ensure_portfolio_export_ready(result: &DiscoveryResult) -> Result<()> {
     }
     anyhow::bail!(
         "Portfolio selection export requires all configured selection gates \
-         (walkforward_passed={} cpcv_passed={} pbo_passed={}). The criteria are unchanged; \
+         (walkforward_passed={} cpcv_passed={} pbo={}). The criteria are unchanged; \
          inspect the recorded walk-forward, CPCV and PBO evidence.",
         result.validation_gates.walkforward_passed,
         result.validation_gates.cpcv_passed,
-        result.validation_gates.pbo_passed
+        result.validation_gates.pbo_summary()
     );
 }
 
