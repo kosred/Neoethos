@@ -13,6 +13,9 @@
 //! * `random` - pure noise. The chain must export nothing.
 //! * `rule`   - only for the synthetic twin market with a marked candle: the
 //!   sign of a body of at least 12 pips printed 1 to 6 bars ago, else 0.
+//! * `marker` - the same without the lag: the sign of this bar's own body if it
+//!   is at least 12 pips. The backtest fills at the next close, so this is the
+//!   signal that captures the whole drift.
 //!   Causal, so it separates "no feature shows the signal" from "the search
 //!   or the gates lose it". `TARGET` is the name prefix of the column to
 //!   replace (default `rsi`); a force-kept family such as `fp_` reaches the GA
@@ -125,9 +128,14 @@ fn forward_return_z(ohlcv: &Ohlcv, horizon: usize) -> Vec<Option<f64>> {
 fn marked_candle_rule(ohlcv: &Ohlcv, row: usize) -> f64 {
     (1..=6usize)
         .filter_map(|back| row.checked_sub(back))
-        .map(|at| ohlcv.close[at] - ohlcv.open[at])
-        .find(|body| body.abs() >= 0.0012)
-        .map_or(0.0, f64::signum)
+        .find_map(|at| marked_body(ohlcv, at))
+        .unwrap_or(0.0)
+}
+
+/// Sign of the body of bar `row` if it is at least 12 pips.
+fn marked_body(ohlcv: &Ohlcv, row: usize) -> Option<f64> {
+    let body = ohlcv.close[row] - ohlcv.open[row];
+    (body.abs() >= 0.0012).then(|| body.signum())
 }
 
 fn replace_column(
@@ -159,6 +167,7 @@ fn replace_column(
             match mode {
                 "random" => Some(noise),
                 "rule" => Some(marked_candle_rule(ohlcv, row)),
+                "marker" => Some(marked_body(ohlcv, row).unwrap_or(0.0)),
                 "oracle" => item.map(|v| (v - mean) / sd),
                 "noisy" => item.map(|v| rho * (v - mean) / sd + (1.0 - rho * rho).sqrt() * noise),
                 _ => None,
@@ -375,13 +384,24 @@ fn main() -> Result<()> {
     let tag = format!("{mode}-{rho}");
     if std::env::var("RANKING_AUDIT").is_ok() {
         let path = out_dir.join(format!("{tag}-prefilter-ranking.json"));
+        ensure!(
+            !path.exists(),
+            "{} exists; use a fresh OUT_DIR",
+            path.display()
+        );
         // The audit ends with its own typed error to stop before the GA.
-        if let Err(error) = neoethos_search::discovery::run_prefilter_ranking_audit_v1(
+        match neoethos_search::discovery::run_prefilter_ranking_audit_v1(
             &input, &config, &contract, &path,
         ) {
-            println!("ranking audit: {error}");
+            Err(error)
+                if error.is::<neoethos_search::discovery::PrefilterRankingAuditCompleteV1>() =>
+            {
+                println!("ranking audit written to {}", path.display());
+                return Ok(());
+            }
+            Err(error) => return Err(error),
+            Ok(_) => anyhow::bail!("the ranking audit returned without its completion signal"),
         }
-        return Ok(());
     }
     let oos_path = out_dir.join(format!("{tag}-oos.json"));
     let _ = std::fs::remove_file(&oos_path);
