@@ -589,6 +589,25 @@ fn weekend_kill_zone(ts_ms: i64) -> (bool, bool) {
     (friday_kill, friday_kill || monday_kill)
 }
 
+/// The weekend rule for a decision taken after the bar opening at
+/// `signal_bar_open_ms` has closed. It judges the bar trading now, as the
+/// backtest does for the bar it fills on. A Friday close therefore goes out as
+/// that bar opens (the backtest books it at its close); judging the closed bar
+/// instead would send it after the market has shut.
+fn weekend_policy_after_bar(signal_bar_open_ms: i64, bar_ms: i64) -> (bool, bool) {
+    weekend_kill_zone(signal_bar_open_ms.saturating_add(bar_ms))
+}
+
+/// Wait until three seconds after the next time a bar can have closed. Broker
+/// H4/H12 bars follow the New York session (they open at 21:00 or 22:00 UTC by
+/// season, then every period), not multiples of the period since the epoch, so
+/// periods above one hour are checked on every hour.
+fn wait_ms_until_next_bar_check(now_ms: i64, bar_ms: i64) -> u64 {
+    let step_ms = bar_ms.min(3_600_000);
+    let next_check_ms = (now_ms / step_ms + 1) * step_ms;
+    (next_check_ms - now_ms + 3_000).max(5_000) as u64
+}
+
 /// Commit the locally tracked trail only after the broker confirms the exact
 /// protection operation for this position. On every error the previous value
 /// stays untouched, so the intended stop remains eligible for retry.
@@ -1641,13 +1660,12 @@ async fn run(
             break;
         }
 
-        // Sleep until just after the next bar boundary — but INTERRUPTIBLY.
+        // Sleep until just after a bar may have closed — but INTERRUPTIBLY.
         // A single long sleep made Stop appear dead: on H1 the loop wouldn't
         // re-check the stop flag for up to an hour. Poll it every 500ms so Stop
         // (and Stop-all) takes effect within ~½s on any timeframe.
         let now_ms = chrono::Utc::now().timestamp_millis();
-        let next_boundary = (now_ms / bar_ms + 1) * bar_ms;
-        let wait_ms = (next_boundary - now_ms + 3_000).max(5_000) as u64;
+        let wait_ms = wait_ms_until_next_bar_check(now_ms, bar_ms);
         tracing::debug!(
             target: "neoethos_app::live_trading",
             wait_secs = wait_ms / 1000,
@@ -1757,7 +1775,8 @@ async fn run(
             None => continue,
         };
 
-        // Check if there really is a new bar
+        // Check if there really is a new closed bar. The snapshot holds closed
+        // bars only, so `latest_ts` is the open of the signal bar.
         let latest_ts = base_snapshot
             .bars()
             .last()
@@ -2235,7 +2254,7 @@ async fn run(
         // Reconcile account identity and exact remaining volume BEFORE sending
         // a timed/weekend close. A successful response cannot replace the next
         // broker/close-money reconciliation's proof of complete closure.
-        let weekend_close_due = kill_zones_enabled && weekend_kill_zone(latest_ts).0;
+        let weekend_close_due = kill_zones_enabled && weekend_policy_after_bar(latest_ts, bar_ms).0;
         let holding_close_due = if reconciled_open_position {
             match holding_limit::due(
                 maximum_hold_bars,
@@ -2719,7 +2738,7 @@ async fn run(
                 // Weekend kill zone — PARITY entry block (Fri ≥20:00 / Mon <00:30
                 // UTC): the backtest never entered in these windows.
                 if kill_zones_enabled {
-                    let (_, block_entry) = weekend_kill_zone(latest_ts);
+                    let (_, block_entry) = weekend_policy_after_bar(latest_ts, bar_ms);
                     if block_entry {
                         tracing::info!(
                             target: "neoethos_app::live_trading",
@@ -3845,6 +3864,33 @@ async fn run(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn next_check_falls_on_every_broker_bar_close() {
+        let hour = 3_600_000_i64;
+        let day = 19_700 * 24 * hour; // a UTC midnight
+        let wait = super::wait_ms_until_next_bar_check;
+        // Up to one hour, bars close on their own boundary.
+        assert_eq!(wait(day + 10 * hour + hour / 2, hour), 1_803_000);
+        assert_eq!(wait(day + 7 * 60_000, 15 * 60_000), 483_000);
+        // New York aligned H4 bars close at 02:00 UTC in winter and 01:00 in
+        // summer; an epoch grid would first look at 04:00.
+        for close in [day + hour, day + 2 * hour] {
+            let asked = close - hour + 3_000;
+            assert_eq!(asked + wait(asked, 4 * hour) as i64, close + 3_000);
+        }
+    }
+
+    #[test]
+    fn weekend_rule_judges_the_bar_that_trades_after_the_signal_bar() {
+        let hour = 3_600_000_i64;
+        let friday = 19_699 * 24 * hour; // 2023-12-08
+        let decide =
+            |signal_hour: i64| super::weekend_policy_after_bar(friday + signal_hour * hour, hour);
+        assert_eq!(decide(18), (false, false));
+        // The 19:00 bar closes at 20:00: close and block now, while open.
+        assert_eq!(decide(19), (true, true));
+    }
+
     #[test]
     fn gene_confidence_is_not_replaced_by_ml_or_applied_twice_to_mode_risk() {
         for mode_risk in [0.01, 0.035] {
