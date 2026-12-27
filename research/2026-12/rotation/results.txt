@@ -11,3 +11,9 @@ random rotation, Sharpe 5% / middle / 95%: -0.38 -0.19 -0.03. ROTATE beats 100% 
 2. FIXED: FAIL (stress cost, Sharpe +0.34)
 2. STATIC: FAIL (stress cost, Sharpe -0.14)
 2. ROTATE: FAIL (stress cost, Sharpe -0.27)
+
+# control_check.py, written after the result above
+ROTATE   net +0.099 gross +0.345 turnover 12.0
+STATIC   net +0.159 gross +0.357 turnover 8.2
+random, any rule (the frozen control): middle net -0.194 gross +0.193 turnover 15.7 | ROTATE beats 499/500 net, 458/500 gross
+random, only rules with a positive last year: middle net +0.065 gross +0.353 turnover 13.5 | ROTATE beats 373/500 net, 220/500 gross

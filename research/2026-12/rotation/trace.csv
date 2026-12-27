@@ -1,0 +1,180 @@
+decided,filled_at_close,first_return,weight_each,chosen
+2010-02-25,2010-02-26,2010-03-01,0.087301,SLV-turn QQQ-hold VNQ-dip LQD-hold IWM-dip GLD-dip EEM-turn VNQ-quarter GLD-hold EEM-dip EFA-quarter SLV-dip IWM-year EWJ-hold QQQ-dip USO-hold FXY-hold USO-dip VNQ-turn FXE-quarter
+2010-02-26,2010-03-01,2010-03-02,0.085810,SLV-turn VNQ-dip LQD-hold QQQ-hold IWM-dip GLD-dip EEM-turn VNQ-quarter GLD-hold EEM-dip EFA-quarter SLV-dip EWJ-hold QQQ-dip IWM-year USO-hold FXY-hold VNQ-turn USO-dip FXE-quarter
+2010-03-31,2010-04-01,2010-04-05,0.083897,SLV-turn LQD-hold QQQ-hold VNQ-hold VNQ-dip IWM-dip GLD-dip VNQ-year EEM-turn SLV-dip DBC-turn GLD-hold EEM-dip QQQ-dip FXE-turn EWJ-hold EWJ-year USO-hold EEM-year LQD-turn
+2010-04-30,2010-05-03,2010-05-04,0.081375,GLD-turn LQD-hold VNQ-dip QQQ-hold GLD-dip VNQ-quarter IWM-year IWM-dip GLD-hold SLV-dip USO-turn EEM-turn EEM-dip QQQ-dip USO-hold EWJ-hold FXE-turn LQD-turn EEM-year USO-dip
+2010-05-28,2010-06-01,2010-06-02,0.077318,GLD-turn SLV-dip GLD-dip LQD-hold VNQ-hold VNQ-dip GLD-hold IWM-dip IEF-hold IEF-quarter LQD-dip DBC-turn FXY-quarter LQD-turn EEM-year FXY-dip TLT-dip
+2010-06-30,2010-07-01,2010-07-02,0.080795,GLD-turn GLD-dip SLV-dip LQD-hold GLD-hold VNQ-dip VNQ-hold IEF-hold TLT-quarter LQD-dip DBC-turn FXY-hold IWM-dip TLT-dip DBC-dip FXY-dip EEM-year
+2010-07-30,2010-08-02,2010-08-03,0.066458,GLD-turn SLV-dip GLD-dip LQD-hold VNQ-dip IEF-hold GLD-hold VNQ-hold DBC-turn TLT-dip LQD-dip TLT-year FXY-hold EWJ-dip FXY-dip IWM-dip USO-dip EWJ-turn IEF-dip LQD-turn
+2010-08-31,2010-09-01,2010-09-02,0.075494,GLD-turn LQD-hold SLV-dip GLD-dip IEF-hold GLD-hold VNQ-dip TLT-year VNQ-hold DBC-turn FXY-hold LQD-dip TLT-dip EWJ-dip DBC-dip FXY-dip EWJ-turn IWM-dip
+2010-09-30,2010-10-01,2010-10-04,0.063581,GLD-turn GLD-dip LQD-hold SLV-dip GLD-quarter IEF-hold DBC-turn VNQ-year EEM-dip FXE-quarter LQD-dip FXY-dip FXY-hold EWJ-dip TLT-dip DBC-hold EWJ-turn DBC-dip QQQ-dip SPY-quarter
+2010-10-29,2010-11-01,2010-11-02,0.064782,GLD-turn LQD-hold GLD-dip SLV-dip IEF-hold SLV-hold DBC-turn VNQ-year FXY-hold LQD-dip VNQ-dip EWJ-turn FXE-quarter TLT-dip FXY-dip TLT-year VNQ-turn EWJ-dip DBC-hold DBC-dip
+2010-11-30,2010-12-01,2010-12-02,0.066816,SLV-turn EEM-turn SLV-dip SLV-hold GLD-dip LQD-hold IEF-hold VNQ-hold VNQ-dip LQD-dip TLT-dip VNQ-turn EWJ-dip IEF-dip EWJ-hold DBC-dip FXY-dip TLT-year DBC-hold FXE-turn
+2010-12-31,2011-01-03,2011-01-04,0.062685,GLD-dip SLV-hold EEM-turn SLV-turn SLV-dip LQD-quarter IEF-quarter FXY-hold FXY-quarter VNQ-hold FXY-dip TLT-dip VNQ-turn FXE-quarter FXE-turn VNQ-dip EWJ-hold DBC-hold IEF-dip LQD-dip
+2011-01-31,2011-02-01,2011-02-02,0.066639,SLV-dip SLV-hold EEM-turn GLD-dip LQD-quarter IEF-quarter USO-turn VNQ-hold SLV-turn DBC-hold TLT-dip FXY-quarter VNQ-turn FXY-year VNQ-dip DBC-dip FXY-dip FXE-quarter IEF-dip EWJ-hold
+2011-02-28,2011-03-01,2011-03-02,0.068817,SLV-dip SLV-hold EEM-turn GLD-dip SLV-turn IEF-quarter VNQ-hold LQD-quarter DBC-hold VNQ-turn USO-turn FXY-quarter TLT-dip EWJ-hold EEM-dip DBC-dip QQQ-quarter USO-dip FXE-quarter EWJ-dip
+2011-03-31,2011-04-01,2011-04-04,0.065369,SLV-dip SLV-hold EEM-turn DBC-turn GLD-dip IEF-quarter DBC-hold LQD-quarter TLT-dip SLV-turn FXE-quarter FXY-hold EEM-dip USO-dip VNQ-turn IWM-hold DBC-dip FXY-dip IEF-dip EWJ-turn
+2011-04-29,2011-05-02,2011-05-03,0.064309,SLV-hold SLV-dip EEM-turn TLT-dip FXE-quarter GLD-dip IEF-quarter DBC-hold LQD-quarter FXY-hold SLV-turn EEM-dip USO-turn VNQ-hold USO-dip FXE-hold VNQ-turn LQD-dip FXE-turn IEF-dip
+2011-05-31,2011-06-01,2011-06-02,0.062850,EEM-turn DBC-turn SLV-hold FXE-turn LQD-quarter SPY-hold USO-dip DBC-hold FXE-hold VNQ-turn GLD-dip DBC-dip EEM-dip EWJ-turn TLT-dip FXY-hold IWM-dip IEF-hold QQQ-dip FXE-year
+2011-06-30,2011-07-01,2011-07-05,0.063430,EEM-turn DBC-turn SLV-hold FXE-turn SPY-hold DBC-hold FXE-hold USO-dip GLD-dip TLT-dip VNQ-quarter LQD-quarter EWJ-turn EEM-dip IWM-dip GLD-turn DBC-dip SLV-dip FXE-year FXY-hold
+2011-07-29,2011-08-01,2011-08-02,0.064045,EEM-turn SLV-hold DBC-turn FXE-turn GLD-dip QQQ-hold DBC-hold VNQ-turn GLD-turn IEF-quarter VNQ-hold FXY-hold TLT-dip LQD-hold EWJ-turn USO-dip FXE-hold EEM-dip SLV-dip IWM-dip
+2011-08-31,2011-09-01,2011-09-02,0.061260,SLV-hold EEM-turn DBC-turn DBC-hold GLD-dip IEF-quarter IWM-quarter FXE-turn GLD-turn FXE-hold QQQ-hold TLT-dip VNQ-quarter FXY-hold LQD-dip SLV-dip EWJ-turn EFA-quarter LQD-hold DBC-dip
+2011-09-30,2011-10-03,2011-10-04,0.063058,TLT-dip IEF-quarter GLD-hold LQD-dip IWM-quarter GLD-turn EEM-turn VNQ-quarter DBC-turn SLV-quarter FXY-hold LQD-hold QQQ-hold SLV-dip LQD-turn IEF-dip USO-dip DBC-hold GLD-dip USO-quarter
+2011-10-31,2011-11-01,2011-11-02,0.066242,GLD-hold TLT-dip IEF-quarter IWM-quarter LQD-dip LQD-hold GLD-turn VNQ-quarter TLT-turn USO-dip EEM-turn QQQ-hold DBC-turn SLV-quarter DBC-hold SLV-dip FXY-hold GLD-dip USO-quarter IEF-dip
+2011-11-30,2011-12-01,2011-12-02,0.064939,IEF-quarter GLD-hold TLT-dip GLD-turn VNQ-quarter TLT-turn IWM-quarter FXY-hold LQD-hold FXY-dip FXE-quarter EEM-turn USO-dip SLV-hold EFA-quarter LQD-dip VNQ-hold DBC-hold DBC-turn USO-quarter
+2011-12-30,2012-01-03,2012-01-04,0.058573,IEF-quarter LQD-turn TLT-dip LQD-hold LQD-dip GLD-quarter TLT-turn USO-dip FXY-dip GLD-turn VNQ-quarter IWM-quarter FXY-hold FXE-quarter VNQ-hold QQQ-turn DBC-dip IEF-dip EFA-quarter GLD-dip
+2012-01-31,2012-02-01,2012-02-02,0.060908,IEF-quarter LQD-turn LQD-hold GLD-hold GLD-turn TLT-dip LQD-dip FXY-dip TLT-turn IWM-quarter FXY-hold USO-dip VNQ-quarter SLV-hold IEF-dip FXE-quarter VNQ-hold GLD-dip DBC-dip EEM-turn
+2012-02-29,2012-03-01,2012-03-02,0.065861,LQD-turn LQD-hold IEF-quarter TLT-dip GLD-quarter LQD-dip EEM-quarter TLT-turn USO-dip VNQ-quarter FXE-quarter QQQ-hold GLD-turn EEM-turn IEF-dip GLD-dip SLV-hold USO-hold FXY-quarter
+2012-03-30,2012-04-02,2012-04-03,0.074849,LQD-turn LQD-hold IEF-hold LQD-dip GLD-quarter QQQ-quarter TLT-dip TLT-turn VNQ-quarter QQQ-hold GLD-turn FXY-quarter EEM-quarter USO-dip FXE-quarter
+2012-04-30,2012-05-01,2012-05-02,0.083357,LQD-turn IEF-hold LQD-dip LQD-hold TLT-turn TLT-dip GLD-quarter QQQ-quarter VNQ-quarter FXY-quarter QQQ-hold IEF-dip USO-dip
+2012-05-31,2012-06-01,2012-06-04,0.083287,LQD-dip LQD-turn IEF-hold LQD-hold GLD-quarter TLT-dip TLT-turn FXY-quarter QQQ-quarter VNQ-quarter IEF-dip VNQ-hold GLD-turn
+2012-06-29,2012-07-02,2012-07-03,0.083409,LQD-dip LQD-turn IEF-hold LQD-hold GLD-quarter TLT-dip GLD-turn TLT-turn VNQ-quarter SPY-dip IEF-dip QQQ-quarter FXY-quarter
+2012-07-31,2012-08-01,2012-08-02,0.095158,LQD-hold LQD-turn TLT-hold LQD-dip VNQ-quarter GLD-quarter SPY-dip GLD-turn TLT-turn TLT-dip QQQ-quarter FXY-dip
+2012-08-31,2012-09-04,2012-09-05,0.093464,LQD-hold LQD-turn SPY-dip VNQ-dip TLT-hold LQD-dip VNQ-hold QQQ-hold GLD-turn IWM-year VNQ-turn EFA-dip USO-turn
+2012-09-28,2012-10-01,2012-10-02,0.061553,LQD-hold SPY-dip GLD-quarter IWM-year VNQ-hold QQQ-hold LQD-turn IEF-hold VNQ-dip VNQ-turn GLD-hold LQD-dip GLD-dip GLD-turn DBC-year SLV-year DBC-hold DBC-turn EFA-year
+2012-10-31,2012-11-01,2012-11-02,0.061716,LQD-hold SPY-dip VNQ-turn IEF-hold LQD-turn VNQ-dip IWM-year EEM-turn LQD-dip EFA-year VNQ-hold TLT-dip GLD-turn QQQ-hold EFA-dip GLD-dip GLD-hold GLD-quarter
+2012-11-30,2012-12-03,2012-12-04,0.062124,LQD-hold LQD-dip VNQ-turn EEM-turn EEM-dip SPY-dip IEF-hold VNQ-dip IWM-year EFA-year VNQ-hold QQQ-hold EFA-dip LQD-turn SLV-hold TLT-dip GLD-quarter EWJ-hold EEM-year
+2012-12-31,2013-01-02,2013-01-03,0.062799,LQD-hold VNQ-turn LQD-dip EEM-year EFA-year EEM-turn IWM-year SPY-dip VNQ-hold EFA-hold VNQ-dip FXE-year EEM-dip IEF-hold TLT-dip EFA-dip GLD-hold FXE-hold
+2013-01-31,2013-02-01,2013-02-04,0.061075,EFA-year VNQ-turn IWM-year LQD-hold EEM-turn SPY-dip FXE-year LQD-dip VNQ-hold EEM-year EFA-hold VNQ-dip EEM-dip TLT-dip FXE-hold EFA-dip EWJ-year TLT-hold
+2013-02-28,2013-03-01,2013-03-04,0.072070,IWM-year LQD-hold VNQ-turn SPY-dip LQD-dip VNQ-hold VNQ-dip EEM-turn EEM-dip TLT-dip EFA-hold EWJ-year EEM-year EFA-dip TLT-hold
+2013-03-28,2013-04-01,2013-04-02,0.067833,LQD-hold IWM-year VNQ-turn VNQ-dip VNQ-hold IWM-dip LQD-dip IWM-turn EWJ-year FXY-year EEM-dip EFA-hold TLT-dip TLT-hold EFA-dip EEM-year
+2013-04-30,2013-05-01,2013-05-02,0.059761,EWJ-year VNQ-turn LQD-hold VNQ-hold EFA-year SPY-dip EWJ-hold EFA-dip IWM-dip VNQ-dip SPY-turn LQD-dip EWJ-dip TLT-hold FXY-year IEF-dip EEM-dip QQQ-hold
+2013-05-31,2013-06-03,2013-06-04,0.073530,SPY-dip VNQ-turn IWM-year EFA-hold EFA-dip EWJ-year VNQ-hold QQQ-turn LQD-hold IWM-dip EWJ-dip EEM-dip FXE-hold FXY-year EEM-quarter
+2013-06-28,2013-07-01,2013-07-02,0.075213,SPY-dip SPY-hold EWJ-quarter VNQ-turn EFA-dip QQQ-turn EWJ-dip IWM-dip VNQ-quarter FXY-year FXE-hold USO-hold USO-dip EEM-quarter LQD-hold
+2013-07-31,2013-08-01,2013-08-02,0.089773,IWM-year EWJ-quarter QQQ-dip EWJ-dip QQQ-turn FXE-hold VNQ-turn EFA-dip VNQ-hold USO-hold EEM-quarter USO-dip FXE-year
+2013-08-30,2013-09-03,2013-09-04,0.085428,EWJ-quarter QQQ-dip IWM-hold EWJ-dip QQQ-turn EFA-dip VNQ-turn FXE-hold VNQ-hold EEM-quarter USO-hold USO-dip USO-year FXE-dip
+2013-09-30,2013-10-01,2013-10-02,0.077726,EWJ-quarter IWM-hold IWM-dip SPY-dip EFA-dip EWJ-dip QQQ-turn VNQ-hold FXE-hold USO-dip FXE-dip USO-hold USO-year VNQ-turn EEM-quarter
+2013-10-31,2013-11-01,2013-11-04,0.080710,QQQ-dip QQQ-hold EWJ-quarter EFA-dip EWJ-dip VNQ-hold QQQ-turn FXE-hold USO-dip USO-hold EEM-quarter FXE-dip FXY-quarter EEM-hold
+2013-11-29,2013-12-02,2013-12-03,0.093508,SPY-dip SPY-hold IWM-dip EWJ-quarter EFA-dip EWJ-dip QQQ-turn FXE-dip FXE-hold USO-dip VNQ-quarter EEM-quarter
+2013-12-31,2014-01-02,2014-01-03,0.081761,SPY-dip QQQ-hold IWM-dip EWJ-quarter EFA-dip QQQ-turn EWJ-dip SLV-year FXE-dip VNQ-hold FXE-year USO-dip USO-hold USO-year USO-turn
+2014-01-31,2014-02-03,2014-02-04,0.113301,SPY-dip QQQ-hold IWM-dip EWJ-quarter SLV-year EWJ-dip USO-dip VNQ-hold QQQ-turn LQD-hold FXE-dip
+2014-02-28,2014-03-03,2014-03-04,0.088983,QQQ-hold SPY-dip IWM-dip EWJ-hold VNQ-hold FXE-hold EWJ-dip FXE-dip USO-dip DBC-year USO-hold LQD-hold LQD-quarter
+2014-03-31,2014-04-01,2014-04-02,0.088983,SPY-dip QQQ-hold IWM-dip DBC-year FXE-hold FXE-dip EWJ-quarter EWJ-dip USO-dip VNQ-hold LQD-hold USO-hold LQD-quarter
+2014-04-30,2014-05-01,2014-05-02,0.090516,SPY-dip IWM-dip QQQ-hold DBC-year FXE-hold LQD-quarter USO-hold EFA-quarter USO-dip FXE-dip VNQ-hold LQD-hold
+2014-05-30,2014-06-02,2014-06-03,0.067195,SPY-dip LQD-quarter QQQ-hold IWM-dip VNQ-hold LQD-hold USO-hold FXE-hold EFA-quarter DBC-year TLT-quarter USO-dip TLT-dip SLV-turn TLT-year FXE-dip
+2014-06-30,2014-07-01,2014-07-02,0.053662,QQQ-hold SPY-dip LQD-quarter VNQ-hold IWM-dip EFA-quarter LQD-year USO-hold FXE-hold EEM-hold SLV-hold LQD-dip VNQ-dip IEF-hold EWJ-hold FXE-dip DBC-year TLT-dip USO-dip FXY-dip
+2014-07-31,2014-08-01,2014-08-04,0.063389,SPY-dip QQQ-hold LQD-quarter VNQ-hold LQD-dip TLT-dip IWM-dip EEM-hold LQD-year VNQ-dip SLV-hold EWJ-hold TLT-year EWJ-dip EEM-dip FXE-hold FXY-dip
+2014-08-29,2014-09-02,2014-09-03,0.060816,SPY-dip QQQ-hold LQD-quarter VNQ-hold IWM-dip IEF-dip EEM-hold TLT-year VNQ-dip QQQ-dip LQD-dip EWJ-dip EFA-quarter EWJ-hold EEM-dip FXE-quarter FXY-dip
+2014-09-30,2014-10-01,2014-10-02,0.093275,SPY-dip QQQ-hold LQD-quarter VNQ-hold QQQ-dip TLT-dip TLT-year EFA-dip IWM-dip VNQ-dip EEM-hold
+2014-10-31,2014-11-03,2014-11-04,0.125000,VNQ-hold LQD-hold QQQ-hold SPY-dip TLT-year TLT-dip EWJ-hold VNQ-turn
+2014-11-28,2014-12-01,2014-12-02,0.111111,VNQ-hold LQD-hold QQQ-hold TLT-year TLT-dip SPY-dip IEF-dip VNQ-turn LQD-dip
+2014-12-31,2015-01-02,2015-01-05,0.111111,VNQ-hold TLT-hold TLT-dip IEF-dip QQQ-hold SPY-dip VNQ-turn LQD-dip VNQ-dip
+2015-01-30,2015-02-02,2015-02-03,0.084412,VNQ-hold TLT-hold TLT-dip IEF-dip QQQ-hold SPY-dip VNQ-turn LQD-dip VNQ-dip EWJ-hold EEM-hold GLD-hold
+2015-02-27,2015-03-02,2015-03-03,0.083982,TLT-hold VNQ-hold TLT-dip QQQ-hold IEF-dip SPY-dip VNQ-turn EWJ-hold EFA-quarter EEM-hold LQD-dip EWJ-dip
+2015-03-31,2015-04-01,2015-04-02,0.100000,TLT-hold VNQ-hold QQQ-hold SPY-dip IEF-dip TLT-dip EWJ-hold VNQ-dip EWJ-dip LQD-dip
+2015-04-30,2015-05-01,2015-05-04,0.091682,QQQ-hold TLT-hold QQQ-dip VNQ-hold EWJ-hold IEF-dip TLT-dip EWJ-dip VNQ-dip EEM-hold LQD-dip
+2015-05-29,2015-06-01,2015-06-02,0.092984,QQQ-hold QQQ-dip TLT-quarter VNQ-hold EWJ-hold EWJ-dip IEF-dip VNQ-dip EWJ-quarter IWM-dip EFA-dip
+2015-06-30,2015-07-01,2015-07-02,0.101898,QQQ-dip TLT-quarter QQQ-hold IEF-dip VNQ-hold EWJ-hold EWJ-dip LQD-hold IWM-dip VNQ-dip
+2015-07-31,2015-08-03,2015-08-04,0.103758,QQQ-dip TLT-quarter VNQ-hold IEF-dip IWM-hold EWJ-hold IWM-dip EWJ-dip VNQ-dip LQD-hold
+2015-08-31,2015-09-01,2015-09-02,0.144076,QQQ-dip TLT-quarter IEF-dip EWJ-hold EWJ-quarter EWJ-dip VNQ-hold
+2015-09-30,2015-10-01,2015-10-02,0.111656,QQQ-dip TLT-quarter VNQ-hold IEF-dip VNQ-dip EWJ-quarter VNQ-quarter LQD-hold EWJ-hold IWM-hold
+2015-10-30,2015-11-02,2015-11-03,0.119763,QQQ-dip IEF-dip VNQ-dip TLT-quarter VNQ-quarter EWJ-quarter QQQ-hold EFA-dip LQD-hold EFA-year
+2015-11-30,2015-12-01,2015-12-02,0.141223,QQQ-dip EWJ-quarter VNQ-dip SLV-turn IEF-dip VNQ-quarter TLT-quarter EWJ-hold EFA-dip
+2015-12-31,2016-01-04,2016-01-05,0.129026,QQQ-dip EWJ-quarter SLV-turn VNQ-dip VNQ-quarter QQQ-hold IEF-dip IEF-hold EEM-year EFA-dip
+2016-01-29,2016-02-01,2016-02-02,0.163404,QQQ-dip VNQ-dip SLV-turn EWJ-quarter IEF-dip EEM-year IEF-hold EWJ-dip
+2016-02-29,2016-03-01,2016-03-02,0.108180,QQQ-dip VNQ-dip IEF-hold SLV-turn FXY-hold IEF-dip FXY-dip FXY-turn GLD-hold EWJ-dip EEM-year
+2016-03-31,2016-04-01,2016-04-04,0.073035,SLV-turn QQQ-dip VNQ-dip FXY-hold IEF-hold FXE-hold FXY-year FXE-turn EEM-turn TLT-dip LQD-quarter FXY-dip EEM-year GLD-hold VNQ-hold FXY-turn
+2016-04-29,2016-05-02,2016-05-03,0.062790,FXY-year SLV-turn LQD-quarter FXY-hold FXY-dip QQQ-dip VNQ-dip FXY-turn GLD-year IEF-hold TLT-dip SLV-hold SLV-quarter VNQ-hold FXE-turn FXE-year FXE-hold EWJ-dip VNQ-quarter SLV-dip
+2016-05-31,2016-06-01,2016-06-02,0.057621,FXY-dip FXY-hold LQD-quarter TLT-dip VNQ-dip LQD-hold FXY-turn QQQ-dip FXY-year LQD-dip SLV-turn FXE-turn VNQ-hold GLD-turn TLT-quarter EWJ-dip VNQ-quarter GLD-hold FXE-hold VNQ-turn
+2016-06-30,2016-07-01,2016-07-05,0.058287,TLT-dip LQD-quarter IEF-hold FXY-hold LQD-year FXY-dip FXY-turn FXY-year SLV-turn TLT-turn SLV-quarter VNQ-hold LQD-dip VNQ-dip GLD-turn SLV-hold VNQ-quarter FXE-turn VNQ-turn SPY-dip
+2016-07-29,2016-08-01,2016-08-02,0.060485,LQD-quarter TLT-dip FXY-turn FXY-hold SLV-turn TLT-hold TLT-turn SLV-quarter SLV-hold FXY-dip VNQ-quarter VNQ-dip FXE-turn GLD-dip VNQ-turn SLV-dip EWJ-dip LQD-dip FXE-hold QQQ-dip
+2016-08-31,2016-09-01,2016-09-02,0.064811,LQD-hold SLV-turn TLT-dip FXY-turn VNQ-hold FXY-hold SLV-hold FXY-dip TLT-turn VNQ-turn EEM-dip VNQ-dip GLD-dip QQQ-hold GLD-year EWJ-dip SLV-dip FXE-turn EEM-turn EEM-year
+2016-09-30,2016-10-03,2016-10-04,0.061286,SLV-turn TLT-dip FXY-turn LQD-hold FXY-hold FXY-dip SLV-hold FXE-turn SLV-dip TLT-turn EEM-dip VNQ-hold VNQ-dip VNQ-turn QQQ-hold GLD-year GLD-dip LQD-dip EEM-year EEM-turn
+2016-10-31,2016-11-01,2016-11-02,0.060057,TLT-dip FXY-turn LQD-hold FXY-hold FXY-dip GLD-turn FXE-turn EEM-dip SLV-quarter TLT-turn VNQ-dip GLD-hold EWJ-dip EEM-year GLD-dip LQD-dip VNQ-hold EEM-turn QQQ-hold EEM-quarter
+2016-11-30,2016-12-01,2016-12-02,0.059331,FXY-turn GLD-turn SLV-quarter FXE-turn LQD-quarter TLT-dip FXY-quarter IWM-dip EEM-dip SPY-hold GLD-hold EWJ-dip TLT-turn FXY-dip IWM-year VNQ-dip DBC-hold SLV-dip VNQ-hold TLT-hold
+2016-12-30,2017-01-03,2017-01-04,0.061793,LQD-quarter SLV-turn FXY-turn FXE-turn SLV-quarter IWM-hold TLT-quarter FXY-quarter IWM-year IWM-dip DBC-hold DBC-year EEM-dip TLT-dip TLT-turn DBC-quarter GLD-hold VNQ-hold EWJ-dip VNQ-dip
+2017-01-31,2017-02-01,2017-02-02,0.061047,FXE-turn IWM-dip FXY-turn LQD-quarter SLV-turn IWM-hold SLV-quarter DBC-hold EEM-dip EEM-hold TLT-quarter FXY-quarter EWJ-dip QQQ-year EWJ-hold DBC-dip TLT-turn QQQ-dip VNQ-hold EWJ-year
+2017-02-28,2017-03-01,2017-03-02,0.057439,SPY-hold LQD-quarter FXE-turn IWM-dip SLV-turn FXY-turn SLV-quarter DBC-hold IWM-year EWJ-hold EWJ-dip FXY-quarter EEM-dip VNQ-hold DBC-dip TLT-dip EFA-turn EFA-year TLT-turn EEM-year
+2017-03-31,2017-04-03,2017-04-04,0.056169,IWM-dip QQQ-hold FXE-turn IWM-hold FXY-turn EWJ-dip SLV-turn SLV-quarter EWJ-hold EFA-year FXY-quarter TLT-quarter DBC-hold TLT-dip EEM-year DBC-dip EEM-dip EFA-turn LQD-hold VNQ-quarter
+2017-04-28,2017-05-01,2017-05-02,0.053910,QQQ-hold IWM-dip FXE-turn IWM-hold EFA-year SLV-turn TLT-quarter EWJ-hold EEM-year EWJ-dip FXY-quarter TLT-dip EFA-turn QQQ-dip EEM-dip VNQ-quarter LQD-hold DBC-turn EFA-quarter TLT-turn
+2017-05-31,2017-06-01,2017-06-02,0.054719,QQQ-hold IWM-dip EFA-year FXE-turn EEM-hold TLT-quarter EFA-turn EWJ-hold IWM-hold FXY-quarter FXY-turn QQQ-dip SLV-turn LQD-hold IEF-dip FXE-quarter EWJ-dip SLV-quarter EEM-dip VNQ-quarter
+2017-06-30,2017-07-03,2017-07-05,0.053185,QQQ-hold IWM-dip EFA-hold SPY-dip QQQ-dip IWM-hold EEM-hold EWJ-quarter EFA-turn FXE-quarter FXE-turn TLT-quarter EWJ-dip SLV-turn FXY-turn FXE-hold LQD-hold FXE-year EEM-dip IEF-dip
+2017-07-31,2017-08-01,2017-08-02,0.052188,SPY-dip EFA-hold IWM-dip QQQ-dip QQQ-hold FXE-quarter EEM-year EWJ-hold FXE-year IWM-hold EFA-turn FXE-turn EWJ-dip FXE-hold LQD-quarter EEM-dip EFA-dip IEF-dip DBC-hold DBC-turn
+2017-08-31,2017-09-01,2017-09-05,0.052187,QQQ-hold EFA-hold QQQ-dip EFA-turn SPY-dip FXE-quarter FXE-year IWM-dip EEM-quarter FXE-turn IEF-quarter EWJ-quarter EWJ-dip IWM-hold EEM-dip FXE-hold EEM-turn EFA-dip DBC-turn IEF-dip
+2017-09-29,2017-10-02,2017-10-03,0.060864,SPY-hold EFA-year QQQ-dip SPY-dip EFA-turn EEM-hold EWJ-hold FXE-quarter FXE-turn IWM-dip FXE-year LQD-quarter EEM-dip EWJ-dip DBC-turn DBC-quarter EFA-dip
+2017-10-31,2017-11-01,2017-11-02,0.059186,SPY-hold EFA-year EWJ-hold QQQ-dip EEM-hold SPY-dip EFA-turn FXE-quarter LQD-quarter IWM-dip FXE-turn EWJ-dip DBC-quarter EEM-dip VNQ-year DBC-turn EFA-dip USO-hold
+2017-11-30,2017-12-01,2017-12-04,0.051159,SPY-quarter EFA-hold QQQ-dip EWJ-quarter EEM-hold EFA-turn EEM-dip EWJ-dip LQD-dip LQD-hold EFA-dip SPY-dip FXE-hold VNQ-year FXE-year FXE-turn IWM-dip TLT-quarter DBC-quarter GLD-hold
+2017-12-29,2018-01-02,2018-01-03,0.051016,EFA-hold SPY-hold QQQ-dip EWJ-quarter EEM-hold EWJ-dip EFA-dip FXE-hold LQD-dip LQD-hold EFA-turn EEM-dip SPY-dip TLT-dip TLT-turn GLD-hold FXE-year IWM-dip VNQ-year DBC-quarter
+2018-01-31,2018-02-01,2018-02-02,0.052696,SPY-hold EWJ-hold QQQ-dip EEM-hold FXE-hold EWJ-dip EEM-dip SPY-dip EFA-turn LQD-dip LQD-hold FXE-dip EEM-turn DBC-quarter GLD-hold QQQ-turn IWM-dip USO-hold FXY-year TLT-dip
+2018-02-28,2018-03-01,2018-03-02,0.067450,QQQ-dip QQQ-hold FXE-hold EWJ-hold FXY-year FXE-dip LQD-quarter IWM-hold EEM-dip DBC-quarter FXY-hold USO-hold TLT-turn USO-dip IWM-dip LQD-dip
+2018-03-29,2018-04-02,2018-04-03,0.063016,FXE-hold QQQ-dip QQQ-hold USO-quarter EWJ-hold FXY-year EEM-dip FXE-dip IWM-hold DBC-hold LQD-quarter USO-dip TLT-turn GLD-hold FXY-hold LQD-dip FXE-turn
+2018-04-30,2018-05-01,2018-05-02,0.070804,DBC-quarter EWJ-hold QQQ-dip EEM-hold FXE-hold USO-dip EEM-dip FXE-dip IWM-hold LQD-quarter FXY-year DBC-dip GLD-hold TLT-turn FXY-hold
+2018-05-31,2018-06-01,2018-06-04,0.064086,DBC-quarter IWM-hold EEM-quarter EWJ-quarter QQQ-dip USO-dip EEM-dip TLT-dip FXY-year DBC-dip FXE-hold GLD-hold TLT-turn LQD-quarter LQD-dip FXY-hold USO-turn
+2018-06-29,2018-07-02,2018-07-03,0.097138,USO-hold USO-dip QQQ-hold QQQ-dip TLT-dip EEM-dip IWM-quarter DBC-dip LQD-dip FXY-year FXE-year USO-turn
+2018-07-31,2018-08-01,2018-08-02,0.087665,USO-hold QQQ-hold USO-dip QQQ-dip TLT-dip IWM-quarter EEM-dip LQD-dip DBC-dip FXY-year TLT-turn EWJ-dip SLV-year
+2018-08-31,2018-09-04,2018-09-05,0.087665,USO-hold QQQ-hold IWM-quarter QQQ-dip USO-dip TLT-dip EWJ-hold DBC-dip EEM-dip LQD-dip FXY-year IWM-dip SLV-year
+2018-09-28,2018-10-01,2018-10-02,0.094610,USO-quarter QQQ-hold QQQ-dip USO-dip EWJ-hold EFA-dip IWM-quarter DBC-dip FXY-year LQD-dip TLT-dip SLV-year
+2018-10-31,2018-11-01,2018-11-02,0.158980,USO-year QQQ-hold EEM-quarter FXY-year USO-dip TLT-dip SLV-year EEM-dip
+2018-11-30,2018-12-03,2018-12-04,0.210417,USO-quarter QQQ-dip EEM-quarter FXY-year EEM-dip SLV-year
+2018-12-31,2019-01-02,2019-01-03,0.144811,USO-quarter GLD-turn QQQ-dip GLD-quarter FXY-year QQQ-quarter EEM-quarter SLV-year
+2019-01-31,2019-02-01,2019-02-04,0.138871,GLD-quarter IEF-hold SLV-year QQQ-dip VNQ-quarter VNQ-hold USO-quarter TLT-dip VNQ-turn
+2019-02-28,2019-03-01,2019-03-04,0.096438,VNQ-turn TLT-dip VNQ-hold QQQ-turn GLD-quarter IEF-hold IWM-turn VNQ-quarter USO-quarter LQD-hold SLV-quarter EEM-dip
+2019-03-29,2019-04-01,2019-04-02,0.073406,IEF-year QQQ-turn VNQ-turn IEF-hold LQD-hold TLT-dip VNQ-hold VNQ-quarter LQD-year IEF-quarter USO-quarter GLD-quarter QQQ-hold EEM-dip LQD-quarter
+2019-04-30,2019-05-01,2019-05-02,0.055075,LQD-year LQD-hold QQQ-turn VNQ-turn IEF-hold TLT-dip VNQ-hold IWM-turn VNQ-quarter SPY-quarter EEM-dip TLT-year USO-quarter GLD-quarter EEM-quarter LQD-dip LQD-quarter IEF-quarter EEM-turn QQQ-dip
+2019-05-31,2019-06-03,2019-06-04,0.081505,LQD-year IEF-year LQD-hold IEF-hold VNQ-turn QQQ-turn IWM-turn VNQ-quarter EEM-turn GLD-quarter FXE-dip EEM-dip GLD-dip
+2019-06-28,2019-07-01,2019-07-02,0.069643,LQD-year LQD-hold IEF-year IEF-hold VNQ-turn SPY-turn GLD-quarter EEM-dip VNQ-quarter GLD-dip FXE-year FXE-dip EEM-turn SPY-hold GLD-turn
+2019-07-31,2019-08-01,2019-08-02,0.076148,LQD-year IEF-hold VNQ-turn TLT-year GLD-hold SPY-turn GLD-dip VNQ-quarter SLV-quarter GLD-year TLT-dip EEM-dip EEM-turn SPY-hold
+2019-08-30,2019-09-03,2019-09-04,0.065052,LQD-year IEF-hold GLD-hold SLV-year SLV-quarter GLD-year GLD-dip VNQ-turn GLD-turn VNQ-quarter FXY-dip TLT-turn FXY-hold TLT-dip FXE-dip SPY-turn
+2019-09-30,2019-10-01,2019-10-02,0.067991,LQD-year IEF-hold GLD-hold VNQ-turn VNQ-quarter TLT-dip GLD-dip GLD-year SLV-quarter FXY-dip SPY-turn TLT-turn FXY-hold GLD-turn FXE-dip
+2019-10-31,2019-11-01,2019-11-04,0.052805,LQD-hold GLD-hold VNQ-turn EFA-year VNQ-quarter TLT-turn GLD-year GLD-dip TLT-dip FXE-dip SLV-quarter EWJ-year EFA-hold FXY-dip GLD-turn FXY-hold EEM-turn QQQ-turn EWJ-quarter VNQ-dip
+2019-11-29,2019-12-02,2019-12-03,0.052198,LQD-hold GLD-hold TLT-dip TLT-turn USO-year VNQ-quarter GLD-dip VNQ-turn SLV-quarter FXE-dip FXY-dip GLD-year SPY-hold LQD-turn LQD-dip FXY-hold GLD-turn EWJ-quarter EWJ-turn EWJ-year
+2019-12-31,2020-01-02,2020-01-03,0.054153,LQD-hold USO-year SPY-hold VNQ-hold GLD-hold TLT-dip VNQ-dip EFA-year FXE-dip GLD-dip EWJ-turn SLV-year FXY-dip USO-hold VNQ-turn EEM-year EWJ-quarter TLT-turn LQD-dip GLD-turn
+2020-01-31,2020-02-03,2020-02-04,0.060101,LQD-year TLT-dip GLD-hold QQQ-hold VNQ-dip VNQ-year FXE-dip GLD-dip SLV-year GLD-turn FXY-dip TLT-turn IEF-dip LQD-dip VNQ-turn EWJ-turn EFA-year
+2020-02-28,2020-03-02,2020-03-03,0.072599,LQD-year TLT-dip GLD-hold FXY-dip GLD-dip EWJ-turn FXE-dip TLT-turn QQQ-hold VNQ-hold SLV-quarter IEF-dip FXY-hold LQD-dip
+2020-03-31,2020-04-01,2020-04-02,0.063811,IEF-hold GLD-dip GLD-hold IEF-turn TLT-dip QQQ-turn SLV-quarter FXY-dip VNQ-turn LQD-hold VNQ-quarter GLD-turn QQQ-hold FXY-hold EEM-turn FXE-dip
+2020-04-30,2020-05-01,2020-05-04,0.072599,IEF-hold GLD-hold GLD-dip IEF-turn TLT-dip FXY-dip SLV-quarter GLD-turn VNQ-quarter LQD-hold QQQ-turn FXY-hold QQQ-hold EWJ-quarter
+2020-05-29,2020-06-01,2020-06-02,0.067685,GLD-hold IEF-hold GLD-dip IEF-turn TLT-dip EWJ-quarter QQQ-hold GLD-turn VNQ-quarter SLV-quarter FXY-dip LQD-hold QQQ-turn SPY-quarter FXY-hold
+2020-06-30,2020-07-01,2020-07-02,0.065688,IEF-hold GLD-dip GLD-hold TLT-turn EWJ-quarter TLT-dip SLV-quarter FXY-dip QQQ-hold USO-turn VNQ-quarter QQQ-turn GLD-turn SPY-quarter LQD-hold FXY-quarter
+2020-07-31,2020-08-03,2020-08-04,0.056577,GLD-hold TLT-hold FXE-quarter GLD-dip USO-turn SLV-quarter EWJ-quarter QQQ-turn FXE-hold QQQ-hold TLT-dip SPY-quarter FXY-dip EEM-quarter VNQ-quarter LQD-hold IEF-turn SLV-turn FXY-hold
+2020-08-31,2020-09-01,2020-09-02,0.061070,FXE-quarter GLD-dip USO-turn EWJ-quarter QQQ-turn GLD-hold IEF-hold FXE-hold QQQ-hold SPY-quarter FXE-year SLV-quarter EEM-quarter SLV-turn FXY-dip TLT-dip VNQ-quarter LQD-dip
+2020-09-30,2020-10-01,2020-10-02,0.056262,USO-turn GLD-dip IEF-hold GLD-hold EWJ-quarter QQQ-turn FXE-quarter FXE-hold QQQ-hold SLV-quarter SPY-quarter EEM-quarter TLT-dip FXY-dip GLD-turn FXY-hold LQD-dip IEF-turn LQD-turn
+2020-10-30,2020-11-02,2020-11-03,0.064515,GLD-dip USO-turn IEF-hold GLD-hold QQQ-turn FXE-quarter SLV-quarter QQQ-hold EEM-quarter TLT-dip FXE-hold EWJ-quarter FXY-dip FXY-hold SPY-quarter SLV-turn LQD-dip
+2020-11-30,2020-12-01,2020-12-02,0.054100,USO-turn EWJ-quarter EEM-quarter IEF-hold QQQ-turn GLD-hold GLD-dip FXE-hold SLV-quarter LQD-turn QQQ-hold FXE-quarter FXY-hold SLV-turn FXE-year IWM-quarter FXY-dip TLT-dip LQD-hold FXE-dip
+2020-12-31,2021-01-04,2021-01-05,0.054283,USO-turn EWJ-quarter GLD-dip IEF-hold QQQ-turn FXE-hold GLD-hold FXE-year SLV-quarter EEM-quarter SLV-turn LQD-turn FXE-quarter FXY-hold QQQ-hold IWM-quarter TLT-dip FXY-dip LQD-hold VNQ-quarter
+2021-01-29,2021-02-01,2021-02-02,0.058956,EEM-quarter EWJ-quarter USO-turn GLD-dip FXE-hold EEM-turn IEF-quarter SLV-quarter SLV-turn GLD-quarter IWM-quarter FXE-quarter FXE-year DBC-quarter FXY-hold EEM-hold IWM-turn TLT-dip FXE-turn FXY-dip
+2021-02-26,2021-03-01,2021-03-02,0.069118,IWM-quarter USO-turn EWJ-year EEM-quarter DBC-quarter DBC-year EEM-turn FXE-hold GLD-dip QQQ-turn SLV-quarter EWJ-hold SLV-turn VNQ-quarter IEF-quarter GLD-quarter DBC-hold EFA-quarter FXE-quarter FXE-year
+2021-03-31,2021-04-01,2021-04-05,0.075078,IWM-dip IWM-quarter EWJ-dip USO-turn DBC-hold SLV-hold EEM-hold EWJ-quarter DBC-turn DBC-dip SLV-turn SPY-dip GLD-quarter EEM-turn EEM-dip VNQ-quarter SPY-quarter VNQ-hold DBC-year FXE-hold
+2021-04-30,2021-05-03,2021-05-04,0.076369,IWM-dip DBC-hold IWM-hold VNQ-year EFA-dip EEM-hold VNQ-dip VNQ-hold SLV-year EWJ-hold IWM-turn DBC-turn EEM-turn QQQ-hold SLV-turn DBC-dip DBC-year FXE-hold SPY-dip EEM-dip
+2021-05-28,2021-06-01,2021-06-02,0.074472,IWM-dip DBC-hold EWJ-dip IWM-hold EFA-dip VNQ-dip EEM-hold VNQ-hold VNQ-year IWM-turn SLV-hold DBC-turn EWJ-hold EEM-turn DBC-dip DBC-year SLV-turn SPY-dip FXE-hold QQQ-hold
+2021-06-30,2021-07-01,2021-07-02,0.075622,IWM-dip DBC-hold IWM-quarter EWJ-dip VNQ-hold EEM-quarter EFA-dip EFA-hold VNQ-year VNQ-dip DBC-turn DBC-dip USO-year SPY-dip QQQ-hold IWM-turn EEM-turn SLV-hold SLV-turn EEM-dip
+2021-07-30,2021-08-02,2021-08-03,0.069766,IWM-dip DBC-hold EFA-dip VNQ-hold EWJ-dip SPY-hold DBC-dip VNQ-dip SPY-dip EWJ-quarter DBC-turn SLV-turn IWM-turn EEM-quarter USO-year QQQ-dip VNQ-turn EEM-dip EEM-turn QQQ-turn
+2021-08-31,2021-09-01,2021-09-02,0.065883,IWM-dip EFA-dip EWJ-dip VNQ-hold DBC-dip SPY-hold DBC-hold VNQ-dip SPY-dip EWJ-quarter EEM-dip EEM-quarter QQQ-dip VNQ-turn IWM-turn EEM-turn USO-year DBC-turn GLD-turn LQD-hold
+2021-09-30,2021-10-01,2021-10-04,0.064731,IWM-dip DBC-hold DBC-dip IWM-quarter VNQ-hold EFA-dip SPY-hold EWJ-dip VNQ-dip EWJ-quarter EEM-quarter GLD-turn EFA-turn EEM-turn SPY-dip IWM-turn USO-year VNQ-turn DBC-turn QQQ-turn
+2021-10-29,2021-11-01,2021-11-02,0.064765,DBC-hold SPY-hold VNQ-hold IWM-dip DBC-dip EFA-dip IWM-quarter VNQ-dip EWJ-quarter USO-year DBC-turn SPY-dip EEM-quarter SLV-turn SPY-turn EEM-turn EEM-dip TLT-quarter VNQ-turn LQD-hold
+2021-11-30,2021-12-01,2021-12-02,0.066247,SPY-hold VNQ-hold DBC-quarter IWM-dip VNQ-dip DBC-dip SLV-turn IWM-turn EEM-turn EEM-quarter EFA-turn IWM-quarter TLT-quarter EWJ-hold SPY-dip DBC-turn USO-year TLT-dip QQQ-turn EWJ-dip
+2021-12-31,2022-01-03,2022-01-04,0.063209,VNQ-hold SPY-hold DBC-hold VNQ-dip DBC-dip IWM-dip SPY-dip SLV-turn EWJ-dip EFA-turn IWM-turn EFA-dip EEM-turn GLD-turn DBC-turn TLT-dip EEM-quarter TLT-turn EWJ-hold TLT-quarter
+2022-01-31,2022-02-01,2022-02-02,0.103661,DBC-hold VNQ-hold SPY-hold DBC-dip SPY-dip EWJ-turn IWM-dip VNQ-dip EWJ-dip EFA-dip EEM-turn TLT-turn
+2022-02-28,2022-03-01,2022-03-02,0.065378,DBC-hold SPY-quarter VNQ-hold DBC-dip GLD-hold GLD-turn LQD-quarter TLT-dip LQD-year VNQ-dip TLT-turn DBC-turn EWJ-turn GLD-dip GLD-year EFA-dip IWM-dip SPY-dip
+2022-03-31,2022-04-01,2022-04-04,0.071779,DBC-hold DBC-dip VNQ-hold SPY-quarter GLD-hold LQD-quarter LQD-year TLT-dip GLD-turn DBC-turn SPY-dip TLT-turn EWJ-dip FXE-year EWJ-turn GLD-year
+2022-04-29,2022-05-02,2022-05-03,0.115914,DBC-hold DBC-dip SPY-quarter DBC-turn LQD-quarter VNQ-hold GLD-hold GLD-turn SPY-dip TLT-dip
+2022-05-31,2022-06-01,2022-06-02,0.171114,DBC-hold DBC-dip SPY-quarter LQD-quarter DBC-turn VNQ-hold EFA-dip
+2022-06-30,2022-07-01,2022-07-05,0.136348,DBC-hold USO-dip GLD-dip SPY-quarter GLD-quarter DBC-turn GLD-turn VNQ-year LQD-quarter
+2022-07-29,2022-08-01,2022-08-02,0.218181,DBC-hold GLD-dip SPY-quarter GLD-quarter DBC-turn USO-dip
+2022-08-31,2022-09-01,2022-09-02,0.238538,DBC-hold GLD-quarter DBC-turn GLD-dip SPY-quarter
+2022-09-30,2022-10-03,2022-10-04,0.195245,DBC-quarter SPY-quarter GLD-quarter GLD-dip LQD-year VNQ-year
+2022-10-31,2022-11-01,2022-11-02,0.222330,DBC-quarter GLD-quarter GLD-dip DBC-dip QQQ-dip IWM-turn
+2022-11-30,2022-12-01,2022-12-02,0.121749,DBC-quarter USO-dip FXE-dip DBC-turn QQQ-dip EEM-year GLD-dip GLD-quarter EEM-turn GLD-hold SPY-quarter
+2022-12-30,2023-01-03,2023-01-04,0.140771,DBC-quarter FXE-dip FXE-quarter USO-dip DBC-turn GLD-quarter GLD-dip QQQ-dip EEM-year SLV-hold SLV-turn
+2023-01-31,2023-02-01,2023-02-02,0.092699,EFA-quarter EEM-quarter VNQ-quarter IWM-year FXE-dip USO-dip QQQ-dip FXE-quarter GLD-quarter DBC-quarter EWJ-quarter EEM-turn GLD-dip DBC-turn SLV-hold IWM-hold IWM-turn FXY-quarter SLV-turn
+2023-02-28,2023-03-01,2023-03-02,0.243233,USO-dip FXE-dip QQQ-dip DBC-quarter VNQ-quarter EFA-quarter IWM-turn
+2023-03-31,2023-04-03,2023-04-04,0.149519,FXE-dip TLT-year QQQ-dip QQQ-quarter USO-dip EEM-turn IWM-turn EFA-quarter FXE-quarter GLD-quarter EEM-quarter VNQ-quarter
+2023-04-28,2023-05-01,2023-05-02,0.099752,FXE-dip QQQ-dip USO-dip EFA-quarter QQQ-quarter EEM-turn IWM-turn FXE-quarter GLD-quarter EFA-hold LQD-turn SLV-hold VNQ-quarter QQQ-year SLV-turn FXE-hold
+2023-05-31,2023-06-01,2023-06-02,0.116096,QQQ-quarter QQQ-dip FXE-dip QQQ-hold GLD-quarter USO-dip TLT-turn SLV-turn EFA-quarter EWJ-year GLD-hold IWM-turn VNQ-quarter SLV-dip EEM-turn
+2023-06-30,2023-07-03,2023-07-05,0.074971,QQQ-quarter QQQ-hold QQQ-dip QQQ-year FXE-dip EWJ-hold TLT-turn USO-dip EWJ-year SPY-turn EEM-turn EFA-quarter SPY-quarter SLV-turn GLD-quarter SLV-hold FXY-dip EWJ-dip SLV-dip VNQ-quarter
+2023-07-31,2023-08-01,2023-08-02,0.072530,QQQ-quarter USO-dip QQQ-year QQQ-hold SLV-turn IWM-year QQQ-dip SLV-dip SPY-quarter EWJ-year EFA-quarter SLV-hold FXE-dip EWJ-hold EEM-turn SPY-turn FXE-hold GLD-quarter EFA-dip TLT-turn
+2023-08-31,2023-09-01,2023-09-05,0.072393,QQQ-quarter USO-dip SLV-dip QQQ-dip SLV-hold SPY-hold FXE-dip SLV-turn EWJ-hold EFA-dip FXE-hold GLD-quarter EFA-quarter EWJ-year USO-quarter IEF-dip USO-turn USO-hold SPY-year FXE-quarter
+2023-09-29,2023-10-02,2023-10-03,0.075483,USO-dip QQQ-dip QQQ-hold EWJ-hold EFA-dip USO-quarter FXE-dip EWJ-dip USO-hold USO-turn SLV-dip FXE-hold SLV-hold IEF-dip GLD-quarter SLV-turn EEM-turn VNQ-dip EEM-hold IWM-year
+2023-10-31,2023-11-01,2023-11-02,0.074874,QQQ-quarter GLD-hold USO-dip VNQ-dip EWJ-hold EWJ-dip QQQ-dip EFA-dip SLV-dip FXE-dip GLD-quarter IEF-dip FXE-hold EEM-hold FXY-dip USO-hold FXE-quarter
+2023-11-30,2023-12-01,2023-12-04,0.107357,QQQ-hold EWJ-dip VNQ-dip EFA-dip SLV-dip USO-dip QQQ-turn GLD-hold QQQ-dip EWJ-hold VNQ-turn FXE-hold EEM-hold
+2023-12-29,2024-01-02,2024-01-03,0.067581,QQQ-hold EWJ-dip VNQ-dip EWJ-hold QQQ-dip EFA-dip USO-dip SLV-dip GLD-quarter VNQ-turn QQQ-turn LQD-hold IWM-hold EEM-year GLD-dip EEM-hold IWM-dip IEF-dip FXE-hold SLV-hold
+2024-01-31,2024-02-01,2024-02-02,0.122519,QQQ-hold EWJ-dip QQQ-dip VNQ-dip EFA-dip SLV-dip EWJ-hold USO-dip VNQ-turn GLD-dip GLD-hold
+2024-02-29,2024-03-01,2024-03-04,0.074035,QQQ-hold QQQ-dip EWJ-dip EWJ-hold EFA-dip VNQ-dip SLV-dip DBC-year GLD-dip GLD-hold USO-dip EEM-hold LQD-year VNQ-turn IWM-hold USO-hold LQD-hold EEM-dip IWM-dip
+2024-03-28,2024-04-01,2024-04-02,0.065654,QQQ-hold EWJ-dip VNQ-dip EWJ-hold QQQ-dip SLV-dip EFA-dip GLD-dip GLD-year IWM-hold USO-hold EEM-hold LQD-year EFA-quarter USO-dip IWM-dip VNQ-turn SLV-year LQD-dip GLD-quarter
+2024-04-30,2024-05-01,2024-05-02,0.096483,QQQ-hold SLV-dip EWJ-dip GLD-year QQQ-dip EWJ-hold EFA-dip GLD-dip VNQ-dip USO-dip IWM-dip EEM-hold USO-hold IWM-hold
+2024-05-31,2024-06-03,2024-06-04,0.080023,SLV-dip SPY-hold GLD-hold EWJ-dip QQQ-dip EFA-dip EWJ-hold USO-dip GLD-dip EEM-hold IWM-dip VNQ-dip USO-hold EFA-quarter EWJ-turn VNQ-turn
+2024-06-28,2024-07-01,2024-07-02,0.076381,QQQ-hold SLV-dip GLD-hold USO-dip QQQ-dip GLD-dip EWJ-dip EFA-dip EFA-hold USO-hold IWM-dip EWJ-quarter EEM-year DBC-year VNQ-dip EEM-dip VNQ-turn
+2024-07-31,2024-08-01,2024-08-02,0.071268,SLV-dip GLD-hold SPY-hold EWJ-dip USO-dip GLD-dip EWJ-turn EWJ-hold QQQ-turn QQQ-dip IWM-hold IWM-dip EEM-year LQD-hold EEM-dip EFA-dip USO-hold VNQ-dip
+2024-08-30,2024-09-03,2024-09-04,0.064058,SLV-dip GLD-hold SPY-hold GLD-dip USO-dip EWJ-quarter EWJ-dip VNQ-hold IWM-dip QQQ-dip EEM-year LQD-hold EEM-dip VNQ-year TLT-turn LQD-year FXE-quarter EEM-quarter FXY-turn
+2024-09-30,2024-10-01,2024-10-02,0.059598,GLD-hold SLV-dip SPY-hold VNQ-hold GLD-dip LQD-hold IWM-dip EEM-year TLT-turn USO-dip EWJ-dip EWJ-hold EFA-quarter QQQ-dip VNQ-year LQD-year EEM-dip FXE-year FXE-hold FXY-turn
+2024-10-31,2024-11-01,2024-11-04,0.060792,SPY-hold GLD-hold SLV-dip IWM-dip VNQ-hold GLD-dip EEM-hold TLT-turn USO-dip LQD-hold EWJ-dip EEM-dip QQQ-dip EWJ-hold EFA-quarter FXY-turn GLD-turn VNQ-dip IWM-year LQD-dip
+2024-11-29,2024-12-02,2024-12-03,0.060394,SPY-hold USO-dip IWM-dip GLD-hold SLV-dip VNQ-hold EEM-dip TLT-turn SPY-dip EWJ-quarter IWM-year EEM-hold GLD-turn FXY-turn EWJ-dip LQD-dip LQD-hold GLD-dip VNQ-dip TLT-dip
