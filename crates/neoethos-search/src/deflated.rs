@@ -1640,6 +1640,27 @@ mod tests {
         let series = m.rows.iter().map(|row| row.returns.as_slice());
         assert!(LuckBenchmark::from_trials(series, 600).is_err());
         assert!(deflated_sharpe(&m, 600).is_err());
+
+        // This refusal also lets others pass: the huge Sharpe of a constant
+        // series no longer inflates the bar for the rest.
+        let mut rows: Vec<Vec<f64>> = (0..20)
+            .map(|j| {
+                let shift = f64::from(j) / 1000.0;
+                one.iter().map(|&x| (x + shift) / 128.0).collect()
+            })
+            .collect();
+        let bar = |rows: &[Vec<f64>]| {
+            LuckBenchmark::from_trials(rows.iter().map(Vec::as_slice), 600).expect("benchmark")
+        };
+        let clean = bar(&rows);
+        rows.push(vec![0.01; 48]);
+        let mixed = bar(&rows);
+        assert_eq!(
+            mixed.expected_max_sharpe_per_period,
+            clean.expected_max_sharpe_per_period
+        );
+        assert!(mixed.probability(&rows[0]).expect("defined") >= 0.95);
+        assert_eq!(mixed.probability(&rows[20]), None);
     }
 
     #[test]
