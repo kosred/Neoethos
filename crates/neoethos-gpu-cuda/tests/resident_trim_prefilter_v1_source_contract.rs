@@ -629,7 +629,7 @@ fn production_prefilter_is_one_fit_even_when_post_ga_cpcv_is_enabled() {
     require_all(
         prepare,
         &[
-            "config.runtime_overrides.resolved_prefilter_insample_frac()",
+            "config.runtime_overrides.prefilter_fit_frac()",
             "resident_trim_prefilter_prefix_fit_rows_v1(",
             "retained_selection_rows,",
             "insample_fraction,",

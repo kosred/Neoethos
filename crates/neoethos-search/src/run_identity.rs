@@ -1333,7 +1333,7 @@ pub fn stamp_resolved_config(
         session_spread_pips: config.session_spread_pips,
         cost_band_pips: config.cost_band_pips,
         prefilter_top_k: config.runtime_overrides.prefilter_top_k,
-        prefilter_insample_frac: config.runtime_overrides.resolved_prefilter_insample_frac(),
+        prefilter_insample_frac: config.runtime_overrides.prefilter_fit_frac(),
         prefilter_min_per_timeframe: config.runtime_overrides.prefilter_min_per_timeframe,
         enable_cpcv: config.enable_cpcv,
         cpcv_n_splits: config.cpcv_n_splits,

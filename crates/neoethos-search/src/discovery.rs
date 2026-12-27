@@ -301,6 +301,22 @@ impl DiscoveryRuntimeOverrides {
             0.70
         }
     }
+
+    /// Share of the selection window the feature ranking may read.
+    ///
+    /// The luck test counts every month outside the stage-1 training window as
+    /// unseen. A ranking fitted on those months keeps features because they
+    /// worked there, so with the `earliest` window it ends where the search's
+    /// training rows end. `prefilter_insample_frac` stays the upper bound.
+    pub(crate) fn prefilter_fit_frac(&self) -> f64 {
+        let configured = self.resolved_prefilter_insample_frac();
+        match self.stage1_window {
+            Stage1Window::Earliest => configured.min(self.resolved_funnel_stage1_pct()),
+            // The ranking fits a leading prefix and cannot follow a
+            // most-recent training slice.
+            Stage1Window::MostRecent => configured,
+        }
+    }
 }
 
 /// Name the winner of every knob that exists twice in this config, with both
@@ -11940,7 +11956,7 @@ where
         config.population,
         config.max_indicators,
     );
-    let prefilter_insample_frac = config.runtime_overrides.resolved_prefilter_insample_frac();
+    let prefilter_insample_frac = config.runtime_overrides.prefilter_fit_frac();
 
     let prefilter_min_per_tf = config.runtime_overrides.prefilter_min_per_timeframe;
     let n_features_before_prefilter = features.names.len();
@@ -12781,9 +12797,7 @@ pub fn run_prefilter_ranking_audit_v1(
     );
     let spec = PrefilterSpec {
         top_k: prefilter_top_k,
-        insample_frac: research_config
-            .runtime_overrides
-            .resolved_prefilter_insample_frac(),
+        insample_frac: research_config.runtime_overrides.prefilter_fit_frac(),
         min_per_tf: research_config
             .runtime_overrides
             .prefilter_min_per_timeframe,
@@ -19278,7 +19292,7 @@ pub fn build_discovery_profile(
         cpcv_profitable_fold_ratio: result.validation_gates.cpcv_profitable_fold_ratio,
         validation_temporal_contract_hash: result.validation_gates.temporal_contract_hash.clone(),
         prefilter_top_k: *prefilter_top_k,
-        prefilter_insample_frac: runtime_overrides.resolved_prefilter_insample_frac(),
+        prefilter_insample_frac: runtime_overrides.prefilter_fit_frac(),
         prefilter_min_per_timeframe: *prefilter_min_per_timeframe,
         funnel_stage1_pct: runtime_overrides.resolved_funnel_stage1_pct(),
         validation_evidence_hashes: validation_evidence_hashes.clone(),

@@ -205,7 +205,7 @@ pub(crate) fn prepare_resident_feature_screening_v2(
         .map_err(anyhow::Error::new)
         .context("bind resident prefilter schema to Data's immutable parent recipe")?;
 
-    let insample_fraction = config.runtime_overrides.resolved_prefilter_insample_frac();
+    let insample_fraction = config.runtime_overrides.prefilter_fit_frac();
     ensure!(
         insample_fraction.is_finite() && insample_fraction > 0.0 && insample_fraction <= 1.0,
         "resident screening requires a resolved fit fraction in (0, 1]"

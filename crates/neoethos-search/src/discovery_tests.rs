@@ -2137,6 +2137,27 @@ fn discovery_runtime_overrides_defaults_match_legacy_env_defaults() {
 }
 
 #[test]
+fn prefilter_ranking_stops_where_the_search_training_rows_stop() {
+    let fit = |insample: f64, stage1: f64, window: Stage1Window| {
+        DiscoveryRuntimeOverrides {
+            prefilter_insample_frac: insample,
+            funnel_stage1_pct: stage1,
+            stage1_window: window,
+            ..DiscoveryRuntimeOverrides::default()
+        }
+        .prefilter_fit_frac()
+    };
+    // Shipped values: the ranking used to read the whole selection window.
+    assert_eq!(fit(1.0, 0.25, Stage1Window::Earliest), 0.25);
+    // A tighter configured bound still wins.
+    assert_eq!(fit(0.2, 0.25, Stage1Window::Earliest), 0.2);
+    // Full-window research training keeps the full window.
+    assert_eq!(fit(1.0, 1.0, Stage1Window::Earliest), 1.0);
+    // A leading prefix cannot follow a most-recent slice; unchanged there.
+    assert_eq!(fit(1.0, 0.25, Stage1Window::MostRecent), 1.0);
+}
+
+#[test]
 fn discovery_runtime_overrides_clamp_invalid_values() {
     let overrides = DiscoveryRuntimeOverrides {
         risky_survival_only: false,
@@ -2259,7 +2280,9 @@ fn discovery_profile_exports_runtime_override_resolution() {
 
     let profile = build_discovery_profile(&config, &result);
     assert_eq!(profile.prefilter_top_k, 17);
-    assert!((profile.prefilter_insample_frac - 0.6).abs() < 1e-9);
+    // The profile records the share the ranking really used: the configured
+    // 0.6 stops at the stage-1 training window, 0.5.
+    assert!((profile.prefilter_insample_frac - 0.5).abs() < 1e-9);
     assert_eq!(profile.prefilter_min_per_timeframe, 6);
     assert!((profile.funnel_stage1_pct - 0.5).abs() < 1e-9);
 }

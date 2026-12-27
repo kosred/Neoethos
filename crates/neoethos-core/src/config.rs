@@ -1531,8 +1531,10 @@ pub struct DiscoveryRuntimeConfig {
     /// effective pool is still exactly the 240 it has always been. `0` still
     /// disables the prefilter entirely.
     pub prefilter_top_k: usize,
-    /// Fraction of rows treated as in-sample when ranking features; must be
-    /// in `(0, 1]`. (was `NEOETHOS_BOT_PREFILTER_INSAMPLE`)
+    /// Upper bound on the fraction of selection rows used to rank features;
+    /// must be in `(0, 1]`. With `stage1_window: earliest` the ranking also
+    /// stops at `funnel_stage1_pct`, so it never reads rows the luck test
+    /// counts as unseen. (was `NEOETHOS_BOT_PREFILTER_INSAMPLE`)
     pub prefilter_insample_frac: f64,
     /// Minimum number of features to force-keep from EACH present higher
     /// timeframe group during the prefilter, in addition to the global
