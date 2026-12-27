@@ -34,9 +34,12 @@
 //! Variables (defaults): `MODE` (none, it must be set), `RHO` 0.1, `HORIZON` 24 bars,
 //! `START_MS` 2019-01-01, `END_MS` 2025-01-01 (later data stays sealed),
 //! `BASE` H1, `HIGHER` H4,D1, `POP` 200, `GENS` 1000, `MAX_HOURS` 1.0,
-//! `CONFIG_FILE` config.yaml, `LEDGER=1` to keep the per-trial return matrix,
+//! `CONFIG_FILE` config.yaml, `PINS` the approved sha256 per timeframe
+//! (required for `real`), `MIRROR_AFTER_STAGE1=1` to flip every later bar and
+//! see whether the search notices, `LEDGER=1` to keep the per-trial return matrix,
 //! `RANKING_AUDIT=1` to write the prefilter score table and stop before the GA.
 
+use std::collections::BTreeMap;
 use std::io::BufRead;
 use std::path::{Path, PathBuf};
 
@@ -60,9 +63,8 @@ fn env(name: &str, default: &str) -> String {
     std::env::var(name).unwrap_or_else(|_| default.to_string())
 }
 
-fn read_csv(path: &Path, start_ms: i64) -> Result<Ohlcv> {
+fn read_csv(file: &[u8], start_ms: i64) -> Result<Ohlcv> {
     let end_ms: i64 = env("END_MS", "1735689600000").parse()?; // 2025-01-01
-    let file = std::fs::File::open(path).with_context(|| path.display().to_string())?;
     let mut ts = Vec::new();
     let (mut o, mut h, mut l, mut c, mut v) = (vec![], vec![], vec![], vec![], vec![]);
     for line in std::io::BufReader::new(file).lines().skip(1) {
@@ -88,6 +90,36 @@ fn read_csv(path: &Path, start_ms: i64) -> Result<Ohlcv> {
         close: c,
         volume: Some(v),
     })
+}
+
+/// `PINS`, the approved sha256 per timeframe: `H1=<hex>,H4=<hex>,D1=<hex>`.
+fn parse_pins(pins: &str) -> Result<BTreeMap<String, String>> {
+    let parsed: BTreeMap<String, String> = pins
+        .split(',')
+        .filter_map(|pin| pin.split_once('='))
+        .map(|(tf, sha)| (tf.trim().to_string(), sha.trim().to_string()))
+        .collect();
+    ensure!(
+        parsed.len() == pins.split(',').count()
+            && parsed
+                .values()
+                .all(|sha| sha.len() == 64 && sha.bytes().all(|b| b.is_ascii_hexdigit())),
+        "PINS must list one sha256 per timeframe, like H1=<hex>,H4=<hex>"
+    );
+    Ok(parsed)
+}
+
+/// Mirror every bar from `cut_ms` on around `pivot`. What the search did before
+/// that moment must not change.
+fn mirror_from(bars: &mut Ohlcv, cut_ms: i64, pivot: f64) {
+    let timestamps = bars.timestamp.as_deref().unwrap_or_default();
+    let start = timestamps.partition_point(|&t| t < cut_ms);
+    for i in start..timestamps.len() {
+        let flip = |price: f64| 2.0 * pivot - price;
+        bars.open[i] = flip(bars.open[i]);
+        bars.close[i] = flip(bars.close[i]);
+        (bars.high[i], bars.low[i]) = (flip(bars.low[i]), flip(bars.high[i]));
+    }
 }
 
 fn normal(rng: &mut StdRng) -> f64 {
@@ -258,15 +290,62 @@ fn main() -> Result<()> {
     let root = tempfile::tempdir()?;
     let mut timeframes = vec![base.as_str()];
     timeframes.extend(higher.iter().copied());
+    // The manifest lies beside the files, so whoever changes one can change the
+    // other. A run on real bars also needs the digests its protocol approved.
+    let pins = std::env::var("PINS")
+        .ok()
+        .map(|pins| parse_pins(&pins))
+        .transpose()?;
+    ensure!(
+        mode != "real" || pins.is_some(),
+        "MODE=real needs PINS, the sha256 its protocol approved for each timeframe"
+    );
+    let mut loaded = Vec::new();
     for tf in &timeframes {
         let path = csv_dir.join(format!("{tf}.csv"));
-        let found = format!("{:x}", Sha256::digest(std::fs::read(&path)?));
+        // Hash and parse the same bytes: the file may change between two reads.
+        let bytes = std::fs::read(&path).with_context(|| path.display().to_string())?;
+        let found = format!("{:x}", Sha256::digest(&bytes));
         ensure!(
             manifest["files"][*tf]["csv_sha256"].as_str() == Some(found.as_str()),
             "{} is not the file manifest.json lists; export again",
             path.display()
         );
-        let bars = read_csv(&path, start_ms)?;
+        if let Some(pins) = &pins {
+            ensure!(
+                pins.get(*tf) == Some(&found),
+                "{} has sha256 {found}, which PINS does not approve",
+                path.display()
+            );
+        }
+        println!("input {tf} sha256={found}");
+        loaded.push((*tf, read_csv(&bytes, start_ms)?));
+    }
+    if env("MIRROR_AFTER_STAGE1", "0") == "1" {
+        let base_times = loaded[0].1.timestamp.clone().context("base timestamps")?;
+        let stage1_end =
+            (base_times.len() as f64 * 0.8 * settings.models.discovery_runtime.funnel_stage1_pct)
+                .ceil() as usize;
+        // The first coarsest bar that opens a day or more after Stage 1, so no
+        // bar of any timeframe spans the change.
+        let coarsest = loaded.last().context("timeframes")?;
+        let cut_ms = coarsest
+            .1
+            .timestamp
+            .as_deref()
+            .context("coarsest timestamps")?
+            .iter()
+            .copied()
+            .find(|&t| t > base_times[stage1_end + 24])
+            .context("no bars after Stage 1")?;
+        let before = base_times.partition_point(|&t| t < cut_ms);
+        let pivot = loaded[0].1.close[before - 1];
+        for (_, bars) in &mut loaded {
+            mirror_from(bars, cut_ms, pivot);
+        }
+        println!("mirrored from base row {before}; Stage 1 ends by row {stage1_end}");
+    }
+    for (tf, bars) in &loaded {
         let identity = CanonicalDatasetIdentity::external(
             "positive-control",
             "EURUSD",
@@ -285,7 +364,7 @@ fn main() -> Result<()> {
             identity: &identity,
             expected_generation: None,
             provenance: &provenance,
-            ohlcv: &bars,
+            ohlcv: bars,
             volume: CanonicalVolumeRef::Float64(bars.volume.as_deref().context("volume")?),
             rows_per_chunk: 65_536,
         })?;
@@ -532,4 +611,31 @@ fn main() -> Result<()> {
         }))?,
     )?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pins_need_a_digest_for_every_entry() {
+        let sha = "a".repeat(64);
+        let pins = parse_pins(&format!("H1={sha}, H4={sha}")).expect("pins");
+        assert_eq!(pins["H4"], sha);
+        for bad in ["", "H1", "H1=abc", &format!("H1={sha},H4")] {
+            assert!(parse_pins(bad).is_err(), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn mirror_keeps_earlier_bars_and_a_valid_range_later() {
+        let bars = b"t,o,h,l,c,v\n1,1.0,1.2,0.9,1.1,5\n2,1.1,1.5,1.0,1.4,5\n";
+        let original = read_csv(bars, 0).expect("bars");
+        let mut mirrored = original.clone();
+        mirror_from(&mut mirrored, 2, 1.1);
+        assert_eq!(mirrored.close[0], original.close[0]);
+        assert!((mirrored.high[1] - 1.2).abs() < 1e-12);
+        assert!((mirrored.low[1] - 0.7).abs() < 1e-12);
+        assert!((mirrored.close[1] - 0.8).abs() < 1e-12);
+    }
 }
