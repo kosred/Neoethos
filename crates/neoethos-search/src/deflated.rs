@@ -493,7 +493,8 @@ fn per_period_sharpe(xs: &[f64]) -> Option<f64> {
     let nf = xs.len() as f64;
     let mean = xs.iter().sum::<f64>() / nf;
     let var = xs.iter().map(|x| (x - mean) * (x - mean)).sum::<f64>() / (nf - 1.0);
-    if var <= 0.0 || !var.is_finite() {
+    // Equality too: a rounded mean leaves equal values a tiny variance.
+    if var <= 0.0 || !var.is_finite() || xs.iter().all(|&x| x == xs[0]) {
         return None;
     }
     let sr = mean / var.sqrt();
@@ -642,7 +643,7 @@ impl LuckBenchmark {
         let n = sharpes.len() as f64;
         let mean = sharpes.iter().sum::<f64>() / n;
         let variance = sharpes.iter().map(|s| (s - mean).powi(2)).sum::<f64>() / (n - 1.0);
-        if variance <= 0.0 || !variance.is_finite() {
+        if variance <= 0.0 || !variance.is_finite() || sharpes.iter().all(|&s| s == sharpes[0]) {
             return Err("REFUSED: the trial Sharpe estimates have no variance.".to_string());
         }
         let trials_n = trials_offered.max(rows);
@@ -791,7 +792,7 @@ pub fn deflated_sharpe(
     let nf = sharpes.len() as f64;
     let sr_mean = sharpes.iter().sum::<f64>() / nf;
     let sr_var = sharpes.iter().map(|s| (s - sr_mean).powi(2)).sum::<f64>() / (nf - 1.0);
-    if sr_var <= 0.0 || !sr_var.is_finite() {
+    if sr_var <= 0.0 || !sr_var.is_finite() || sharpes.iter().all(|&s| s == sharpes[0]) {
         return Err(format!(
             "REFUSED: the Sharpe estimates across the {} trials have zero (or non-finite) \
              variance, so the expected maximum from the search is undefined. Every trial scoring \
@@ -1624,6 +1625,21 @@ mod tests {
         let few = LuckBenchmark::from_trials(series(), 40).expect("benchmark");
         let many = LuckBenchmark::from_trials(series(), 40_000).expect("benchmark");
         assert!(many.expected_max_sharpe_per_period > few.expected_max_sharpe_per_period);
+    }
+
+    /// Equal values can leave a tiny non-zero variance behind the rounding of
+    /// their mean, which would read as a spread and pass the gate.
+    #[test]
+    fn identical_values_have_no_variance_however_the_sum_rounds() {
+        assert_eq!(per_period_sharpe(&[0.01; 48]), None);
+        let mut m = build(20, 48, |_| 0.0);
+        let one: Vec<f64> = (0..48).map(|i| f64::from((i * 7) % 11) - 4.0).collect();
+        for row in &mut m.rows {
+            row.returns.clone_from(&one);
+        }
+        let series = m.rows.iter().map(|row| row.returns.as_slice());
+        assert!(LuckBenchmark::from_trials(series, 600).is_err());
+        assert!(deflated_sharpe(&m, 600).is_err());
     }
 
     #[test]
