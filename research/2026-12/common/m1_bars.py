@@ -1,12 +1,16 @@
 """M1 bid bars 2012-2024 from the data release, written as the records the C tests read.
-The broker clock is Europe/Athens (EU daylight saving), checked against UTC-stamped files, so
-London is always server time minus 2 h. 2025+ is sealed and never read."""
+The broker clock is Europe/Athens (EU daylight saving), checked against UTC-stamped files and US
+releases, so London is always server time minus 2 h. Before 24/11/2014 it was Berlin; see `athens`. 2025+ is sealed and never read."""
 import collections, os
 import numpy as np, vortex
 
 DATA = os.environ.get("NEO_DATA", "/home/claude/data")
 RECORD = np.dtype([("day", "<i4"), ("year", "<i4"), ("lm", "<i4"), ("pad", "<i4"),
                    ("o", "<f8"), ("h", "<f8"), ("l", "<f8"), ("c", "<f8")])
+
+def athens(ms):
+    """Files that start before 24/11/2014 carry Berlin time until then: always one hour behind Athens."""
+    return ms + 3_600_000 * (ms < 1416787200000)
 
 def root(sym):
     return f"{DATA}/x" if sym == "EURUSD" else f"{DATA}/syms/{sym}/x"
@@ -22,7 +26,7 @@ def load(sym):
         broken = (date == np.datetime64("2014-11-25")) | (date == np.datetime64("2014-11-26")) | (
             (date >= np.datetime64("2014-12-01")) & (date <= np.datetime64("2014-12-31")))
         keep &= ~broken
-    return ms[keep], px[keep]
+    return athens(ms[keep]), px[keep]
 
 def write(sym, ms, px, pad=0):
     """sym.bin: (day, year, London minute, pad, o, h, l, c) per bar, plus a sanity line."""

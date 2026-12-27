@@ -1,7 +1,10 @@
 """Cache M1 bars as UTC arrays (open/high/low/close), 2012-2024 only."""
-import datetime as dt, collections, os, sys
+import datetime as dt, collections, os, pathlib, sys
 from zoneinfo import ZoneInfo
 import numpy as np, pandas as pd, vortex
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "common"))
+from m1_bars import athens
 
 UTC, NY = dt.timezone.utc, ZoneInfo("America/New_York")
 SEAL = 1735689600000
@@ -13,7 +16,7 @@ def to_utc_if_broker(ms):
     opens = collections.Counter(dt.datetime.fromtimestamp(ms[i + 1] / 1000, UTC).strftime("%a %H") for i in gaps)
     if not opens.most_common(1)[0][0].startswith("Mon"):
         return ms, False
-    stamp = pd.to_datetime(ms, unit="ms").tz_localize("Europe/Athens", ambiguous=True, nonexistent="shift_forward")
+    stamp = pd.to_datetime(athens(ms), unit="ms").tz_localize("Europe/Athens", ambiguous=True, nonexistent="shift_forward")
     return stamp.tz_convert("UTC").tz_localize(None).astype("datetime64[ms]").astype("int64").to_numpy(), True
 
 for sym in SYMS:
@@ -21,7 +24,7 @@ for sym in SYMS:
     t = vortex.open(f"{root}/symbol={sym}/timeframe=M1/data.vortex").to_arrow().read_all()
     ms = t["timestamp"].to_numpy().astype(np.int64)
     px = {k: t[k].to_numpy().astype(np.float64) for k in ("open", "high", "low", "close")}
-    keep = (ms < SEAL) & (px["open"] > 0)
+    keep = (ms < SEAL) & np.logical_and.reduce([v > 0 for v in px.values()])  # 2014-2017 files hold zero lows and closes
     ms = ms[keep]
     px = {k: v[keep] for k, v in px.items()}
     ms, broker = to_utc_if_broker(ms)

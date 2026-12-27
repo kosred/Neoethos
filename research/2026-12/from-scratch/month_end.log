@@ -1,0 +1,12 @@
+skipped pair-months: 174
+all         154 months, net  -2.74 bp a month, t -1.21, won 47%
+2012-2018    82 months, net  +0.62 bp a month, t +0.18, won 55%
+2019-2024    72 months, net  -6.56 bp a month, t -2.25, won 38%
+verdict      FAIL
+  EURUSD   154 months, net  -5.76 bp a month, t -1.51, won 47%
+  GBPUSD   154 months, net  -3.87 bp a month, t -0.94, won 40%
+  AUDUSD   154 months, net  -7.90 bp a month, t -1.70, won 50%
+  NZDUSD   114 months, net  -5.19 bp a month, t -0.87, won 43%
+  USDJPY   114 months, net  -3.75 bp a month, t -0.60, won 48%
+  USDCHF   114 months, net  -0.68 bp a month, t -0.15, won 52%
+  USDCAD   114 months, net  +1.62 bp a month, t +0.42, won 52%

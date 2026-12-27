@@ -1,10 +1,13 @@
 """From-zero model: every hour, all 13 pairs pooled, predict the next h hours' move from clock,
 calendar and recent price only. Walk-forward by year (train strictly on earlier years), time exit,
 no stops. Trades that touch the 17:00 New York rollover or a weekend are excluded. 2025+ never used."""
-import datetime as dt, collections, sys
+import datetime as dt, collections, pathlib, sys
 from zoneinfo import ZoneInfo
 import numpy as np, pandas as pd, vortex
 from sklearn.ensemble import HistGradientBoostingRegressor
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "common"))
+from m1_bars import athens
 
 H = int(sys.argv[1])
 THIN = {17, 18, 19, 20}  # New York hours with wide spreads that bid-only bars do not show
@@ -26,12 +29,12 @@ def load(sym):
     op = t["open"].to_numpy().astype(float)
     cl = t["close"].to_numpy().astype(float)
     hi, lo = t["high"].to_numpy().astype(float), t["low"].to_numpy().astype(float)
-    keep = (ms < 1735689600000) & (op > 0)
+    keep = (ms < 1735689600000) & (np.minimum(lo, cl) > 0) & (op > 0)
     ms, op, cl, hi, lo = (v[keep] for v in (ms, op, cl, hi, lo))
     gaps = np.nonzero(np.diff(ms) > 30 * 3600 * 1000)[0]
     opens = collections.Counter(dt.datetime.fromtimestamp(ms[i + 1] / 1000, UTC).strftime("%a") for i in gaps)
     if opens.most_common(1)[0][0] == "Mon":  # broker clock = Europe/Athens (EU daylight saving)
-        stamp = pd.to_datetime(ms, unit="ms")
+        stamp = pd.to_datetime(athens(ms), unit="ms")
         utc = stamp.tz_localize("Europe/Athens", ambiguous=True, nonexistent="shift_forward").tz_convert("UTC")
         ms = utc.tz_localize(None).astype("datetime64[ms]").astype(np.int64)
         ok = ~((ms >= 1416873600000) & (ms < 1420070400000))

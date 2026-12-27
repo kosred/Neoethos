@@ -1,13 +1,5 @@
-candidates 294910, filled trades 206450; win rate A 0.296 B 0.290; net R A -0.103 B -0.133; reach 1R 0.478/0.465
-model                                            trades  win12-18  win19-24  netR12-18 netR19-24  1R first
-Judas London: Asia sweep + MSS                     3541  0.334     0.317     -0.062    -0.133    0.484
-ICT 2022: sweep + MSS + displacement               3733  0.315     0.314     -0.054    -0.099    0.488
-Silver Bullet: window + sweep                      5268  0.311     0.310     -0.085    -0.113    0.475
-OTE 62-79% with M15 structure                      3526  0.299     0.299     -0.194    -0.205    0.455
-SMT divergence + sweep                             3521  0.338     0.297     -0.051    -0.191    0.480
-Order block + BOS H1 + discount                    2053  0.318     0.334     -0.108    -0.082    0.492
-All aligned: H4+H1+daily, discount, sweep, MSS      415  0.329     0.273     -0.063    -0.259    0.484
-Judas + below midnight open + H1 bias               756  0.345     0.279     -0.028    -0.253    0.500
-AUC 2015-2024, size/time/volatility only (16 features): mean 0.543, range 0.536-0.556
-AUC 2015-2024, direction features only (37 features): mean 0.526, range 0.514-0.538
-time exits share: 0.054
+Traceback (most recent call last):
+  File "/home/claude/research-wt/research/2026-12/ict-smc/analyze2.py", line 6, in <module>
+    src = open("analyze.py").read()
+          ~~~~^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'analyze.py'

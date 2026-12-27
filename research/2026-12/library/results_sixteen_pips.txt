@@ -1,0 +1,14 @@
+-- last bar used ends 1 minutes before the entry
+ 15m: 553 trades, 147 goal, 264 stop, 142 time | net +99.0 pips, +0.18 each (t by day +0.47), 2016-19 +358.4, 2020-24 -259.4 | the opposite trades -1358.9
+      by year 2016:+71 2017:+76 2018:+128 2019:+83 2020:-59 2021:-35 2022:-38 2023:-103 2024:-24
+ 60m: 651 trades, 146 goal, 300 stop, 205 time | net -82.8 pips, -0.13 each (t by day -0.34), 2016-19 -260.8, 2020-24 +178.0 | the opposite trades -1158.7
+      by year 2016:-154 2017:-26 2018:-8 2019:-73 2020:+16 2021:+85 2022:+101 2023:-30 2024:+6
+240m: 1714 trades, 535 goal, 1049 stop, 130 time | net -1082.6 pips, -0.63 each (t by day -2.45), 2016-19 -963.8, 2020-24 -118.8 | the opposite trades -2923.8
+      by year 2016:-321 2017:+82 2018:-540 2019:-185 2020:+108 2021:-9 2022:+53 2023:-146 2024:-126
+-- last bar used ends 0 minutes before the entry
+ 15m: 612 trades, 145 goal, 314 stop, 153 time | net -380.2 pips, -0.62 each (t by day -1.66), 2016-19 -28.1, 2020-24 -352.1 | the opposite trades -1247.3
+      by year 2016:-83 2017:+40 2018:+0 2019:+15 2020:-189 2021:+45 2022:-12 2023:-142 2024:-53
+ 60m: 683 trades, 172 goal, 348 stop, 163 time | net -170.5 pips, -0.25 each (t by day -0.68), 2016-19 -217.9, 2020-24 +47.4 | the opposite trades -1225.8
+      by year 2016:-120 2017:-64 2018:+32 2019:-66 2020:-11 2021:+8 2022:+105 2023:-15 2024:-40
+240m: 1751 trades, 566 goal, 1079 stop, 106 time | net -956.8 pips, -0.55 each (t by day -2.05), 2016-19 -468.2, 2020-24 -488.6 | the opposite trades -3201.0
+      by year 2016:-221 2017:+187 2018:-307 2019:-127 2020:-106 2021:-56 2022:-240 2023:-46 2024:-40

@@ -1,53 +1,53 @@
-variants 960, with 100+ trades in 2012-18: 716, positive after costs in both periods: 31
+variants 960, with 100+ trades in 2012-18: 747, positive after costs in both periods: 35
 
 pair
-  EURUSD              win 33.7% -0.070R | 35.2% -0.038R | in 20 min: target  3.0% stop 18.1%
-  GBPUSD              win 32.8% -0.077R | 32.0% -0.103R | in 20 min: target  4.0% stop 23.3%
+  EURUSD              win 33.9% -0.061R | 35.2% -0.038R | in 20 min: target  3.1% stop 18.4%
+  GBPUSD              win 32.4% -0.091R | 32.0% -0.103R | in 20 min: target  4.2% stop 23.8%
 
 entry timeframe
-  M3                  win 33.5% -0.067R | 33.8% -0.062R | in 20 min: target  3.6% stop 21.2%
-  M5                  win 32.9% -0.083R | 33.3% -0.082R | in 20 min: target  3.4% stop 20.2%
+  M3                  win 33.7% -0.060R | 33.8% -0.062R | in 20 min: target  3.8% stop 21.5%
+  M5                  win 32.4% -0.098R | 33.3% -0.082R | in 20 min: target  3.5% stop 20.7%
 
 higher-timeframe filter
-  no filter           win 33.8% -0.060R | 33.7% -0.066R | in 20 min: target  3.4% stop 20.6%
-  H1 structure        win 33.2% -0.072R | 33.5% -0.075R | in 20 min: target  3.7% stop 21.0%
-  H1+M30 structure    win 33.9% -0.051R | 33.9% -0.063R | in 20 min: target  4.1% stop 21.7%
-  M15/30/H1 gap       win 32.3% -0.102R | 32.9% -0.091R | in 20 min: target  3.2% stop 20.6%
-  H1 struct + gap     win 32.2% -0.099R | 34.4% -0.052R | in 20 min: target  3.4% stop 21.0%
+  no filter           win 33.1% -0.079R | 33.7% -0.066R | in 20 min: target  3.5% stop 21.2%
+  H1 structure        win 33.7% -0.061R | 33.5% -0.075R | in 20 min: target  3.8% stop 21.1%
+  H1+M30 structure    win 34.1% -0.050R | 33.9% -0.063R | in 20 min: target  4.3% stop 21.5%
+  M15/30/H1 gap       win 32.6% -0.092R | 32.9% -0.091R | in 20 min: target  3.5% stop 20.9%
+  H1 struct + gap     win 32.5% -0.093R | 34.4% -0.052R | in 20 min: target  3.6% stop 21.0%
 
 confirmation
-  gap only            win 33.5% -0.066R | 33.4% -0.076R | in 20 min: target  3.4% stop 20.9%
-  break + gap         win 32.6% -0.094R | 34.0% -0.060R | in 20 min: target  3.8% stop 20.4%
+  gap only            win 33.4% -0.070R | 33.4% -0.076R | in 20 min: target  3.5% stop 21.3%
+  break + gap         win 32.6% -0.093R | 34.0% -0.060R | in 20 min: target  3.9% stop 20.8%
 
 smallest gap (pips)
-  0.5                 win 32.8% -0.090R | 33.5% -0.077R | in 20 min: target  3.3% stop 20.6%
-  1.0                 win 33.5% -0.069R | 33.6% -0.072R | in 20 min: target  3.3% stop 20.6%
-  1.5                 win 33.7% -0.059R | 33.5% -0.074R | in 20 min: target  3.5% stop 20.7%
-  2.5                 win 33.0% -0.074R | 34.0% -0.055R | in 20 min: target  4.1% stop 21.5%
+  0.5                 win 32.6% -0.094R | 33.5% -0.077R | in 20 min: target  3.5% stop 21.0%
+  1.0                 win 33.5% -0.069R | 33.6% -0.072R | in 20 min: target  3.5% stop 20.9%
+  1.5                 win 33.5% -0.063R | 33.5% -0.074R | in 20 min: target  3.7% stop 21.0%
+  2.5                 win 33.0% -0.076R | 34.0% -0.055R | in 20 min: target  4.3% stop 22.0%
 
 entry
-  market              win 31.9% -0.113R | 33.2% -0.085R | in 20 min: target  3.8% stop 20.5%
-  edge                win 34.1% -0.048R | 34.0% -0.059R | in 20 min: target  3.3% stop 20.3%
-  50%                 win 33.9% -0.055R | 33.7% -0.067R | in 20 min: target  3.3% stop 21.6%
+  market              win 32.4% -0.097R | 33.2% -0.085R | in 20 min: target  3.9% stop 20.6%
+  edge                win 33.7% -0.061R | 34.0% -0.059R | in 20 min: target  3.5% stop 20.7%
+  50%                 win 33.4% -0.070R | 33.7% -0.067R | in 20 min: target  3.5% stop 22.3%
 
 stop
-  behind sweep        win 33.8% -0.062R | 34.3% -0.061R | in 20 min: target  2.5% stop 18.6%
-  fixed 10/20 (12/24) win 33.0% -0.080R | 33.2% -0.077R | in 20 min: target  4.0% stop 22.0%
+  behind sweep        win 33.6% -0.069R | 34.3% -0.061R | in 20 min: target  2.8% stop 19.2%
+  fixed 10/20 (12/24) win 32.9% -0.080R | 33.2% -0.077R | in 20 min: target  4.1% stop 22.2%
 
 best 10 by 2012-18 and their 2019-24
-EURUSD M3 H1+M30 structure break+gap   gap 0.5 50%    fixed | 108 46.3% +0.291R | 106 30.2% -0.177R t -1.3
-EURUSD M3 H1+M30 structure break+gap   gap 1.0 edge   fixed | 111 45.0% +0.279R | 101 34.7% -0.046R t -0.3
-GBPUSD M5 H1+M30 structure gap only    gap 2.5 edge   fixed | 205 42.4% +0.206R | 168 31.5% -0.109R t -1.0
-EURUSD M3 H1+M30 structure gap only    gap 2.5 edge   fixed | 179 42.5% +0.202R | 136 35.3% -0.005R t -0.0
-EURUSD M3 H1+M30 structure break+gap   gap 0.5 edge   fixed | 123 43.1% +0.198R | 117 32.5% -0.112R t -0.9
-EURUSD M3 H1+M30 structure gap only    gap 2.5 50%    fixed | 151 42.4% +0.180R | 114 32.5% -0.096R t -0.7
-GBPUSD M3 H1 structure     break+gap   gap 1.5 50%    swing | 123 41.5% +0.176R | 123 39.8% +0.129R t +1.0
-EURUSD M3 H1 structure     gap only    gap 2.5 50%    swing | 159 41.5% +0.165R | 150 34.0% -0.073R t -0.6
-EURUSD M3 H1 struct + gap  break+gap   gap 1.0 50%    fixed | 113 40.7% +0.164R | 130 35.4% -0.029R t -0.2
-EURUSD M3 H1 struct + gap  break+gap   gap 1.0 edge   fixed | 127 40.9% +0.163R | 147 35.4% -0.017R t -0.1
-top 20 by 2012-18: average in 2019-24 -0.035R, 6 of 20 positive
+EURUSD M3 H1+M30 structure break+gap   gap 1.0 50%    fixed | 113 44.2% +0.263R |  89 32.6% -0.104R t -0.7
+EURUSD M3 H1 structure     gap only    gap 2.5 market swing | 102 42.2% +0.196R | 148 36.5% +0.012R t +0.1
+EURUSD M3 H1+M30 structure gap only    gap 2.5 edge   fixed | 194 41.8% +0.188R | 136 35.3% -0.005R t -0.0
+EURUSD M3 H1+M30 structure break+gap   gap 1.0 edge   fixed | 132 41.7% +0.184R | 101 34.7% -0.046R t -0.3
+GBPUSD M3 H1 structure     break+gap   gap 1.5 50%    swing | 138 41.3% +0.184R | 123 39.8% +0.129R t +1.0
+EURUSD M3 H1+M30 structure break+gap   gap 0.5 50%    fixed | 131 41.2% +0.160R | 106 30.2% -0.177R t -1.3
+GBPUSD M3 H1 structure     break+gap   gap 1.5 edge   swing | 145 40.7% +0.147R | 129 34.9% -0.016R t -0.1
+EURUSD M3 H1 struct + gap  break+gap   gap 1.0 50%    fixed | 136 40.4% +0.144R | 130 35.4% -0.029R t -0.2
+EURUSD M3 no filter        gap only    gap 2.5 market swing | 225 40.0% +0.131R | 309 37.2% +0.020R t +0.3
+EURUSD M3 H1+M30 structure gap only    gap 1.5 50%    swing | 169 40.2% +0.124R | 135 31.9% -0.153R t -1.3
+top 20 by 2012-18: average in 2019-24 -0.039R, 5 of 20 positive
 
-reached +1R before the stop: 48.9% (2012-18), 49.3% (2019-24)
-half at 1R then break-even: -0.083R, -0.072R (plain 2R target: -0.074R, -0.071R)
-highest share reaching 1R: 59.0%, 59.6%
-highest win rate with 100+ trades: 2012-18 46.3%, 2019-24 42.2%
+reached +1R before the stop: 49.2% (2012-18), 49.3% (2019-24)
+half at 1R then break-even: -0.079R, -0.072R (plain 2R target: -0.077R, -0.071R)
+highest share reaching 1R: 57.8%, 59.6%
+highest win rate with 100+ trades: 2012-18 44.2%, 2019-24 42.2%
