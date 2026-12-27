@@ -1,0 +1,15 @@
+NIGHT  2009-01-02 to 2024-12-31: +2.1% a year above bills, Sharpe +0.24 (SPY +0.79), deepest fall -30% | beta +0.42, alpha -3.2% a year (t -1.67), halves -4.9% -1.5% -> FAIL
+       by year 2009:+2% 2010:+2% 2011:-0% 2012:+1% 2013:+9% 2014:+5% 2015:-3% 2016:-8% 2017:+8% 2018:+7% 2019:+7% 2020:+8% 2021:+12% 2022:-19% 2023:-4% 2024:+12%
+       size x1: +0.17% a month, deepest fall -30%
+       size x2: +0.24% a month, deepest fall -53%
+       size x3: +0.19% a month, deepest fall -70%
+       size x5: -0.25% a month, deepest fall -90%
+       size x8: -2.03% a month, deepest fall -100%
+days with a short position 93%, average size 16%, days without a price 0
+VOL    2015-01-02 to 2024-12-31: +1.9% a year above bills, Sharpe +0.23 (SPY +0.68), deepest fall -26% | beta +0.34, alpha -1.7% a year (t -0.56), halves -0.5% -2.8% -> FAIL
+       by year 2015:-0% 2016:+10% 2017:+24% 2018:-24% 2019:+10% 2020:-0% 2021:+13% 2022:-4% 2023:+19% 2024:-17%
+       size x1: +0.16% a month, deepest fall -26%
+       size x2: +0.21% a month, deepest fall -47%
+       size x3: +0.14% a month, deepest fall -63%
+       size x5: -0.35% a month, deepest fall -85%
+       size x8: -2.33% a month, deepest fall -99%
