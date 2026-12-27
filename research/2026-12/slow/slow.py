@@ -22,6 +22,8 @@ COINS = {
     "SEK": ("SE", None, 3.0), "NOK": ("NO", None, 3.0),
 }
 HIDDEN = (("2013-10-01", "2013-10-22"), ("2018-12-24", "2019-03-05"), ("2023-01-31", "2023-03-14"))
+LAUNCH = "2010-07-22"  # the CFTC began this report then and rebuilt the years before
+SINCE = "2012-08"  # two years of real reports later; the frozen first run began in 7/2008
 RISK, YEAR, CROWD, PAST, LEAST = 0.10, 252, 0.90, 156, 104
 FUNDS = [c for c, (_, code, _) in COINS.items() if code]
 
@@ -58,13 +60,19 @@ def load(cache):
 
 def crowded(funds, days):
     """Share of the past three years below today's net position, dated one week after the report.
-    `weights` waits one more day, so a Tuesday report first trades on Wednesday of the next week."""
-    place = pd.DataFrame({
-        c: [np.mean(v[max(0, i - PAST) : i] < v[i]) if i >= LEAST else np.nan for i in range(len(v))] for c, v in zip(funds, funds.to_numpy().T)
-    }, index=funds.index)
+    `weights` waits one more day, so a Tuesday report first trades on Wednesday of the next week.
+    Reports that were rebuilt later or published late never count, not even as history."""
+    known = funds.copy()
+    known[known.index <= LAUNCH] = np.nan
     for a, b in HIDDEN:
-        place[(place.index >= a) & (place.index <= b)] = np.nan
-    place.index = place.index + pd.Timedelta(days=7)
+        known.loc[a:b] = np.nan
+    v = known.to_numpy()
+    place = np.full(v.shape, np.nan)
+    for i in range(LEAST, len(v)):
+        past = v[max(0, i - PAST) : i]
+        enough = np.isfinite(v[i]) & (np.isfinite(past).sum(axis=0) >= LEAST)
+        place[i] = np.where(enough, (past < v[i]).sum(axis=0) / np.maximum(np.isfinite(past).sum(axis=0), 1), np.nan)
+    place = pd.DataFrame(place, known.index + pd.Timedelta(days=7), known.columns)
     return place.reindex(days, method="ffill", tolerance=pd.Timedelta(days=7))
 
 
@@ -109,11 +117,11 @@ def report(spot, rate, funds):
         made = {n: money(x, gain, markup) for n, x in w.items()}
         made["VETO-TREND"] = made.pop("VETO") - made["TREND"]
         for name in ("TREND", "VETO-TREND", "FADE", "CARRY", "VALUE", "YEAR", "ALL"):
-            x = made[name]["2008-07":] if name in ("TREND", "VETO-TREND", "FADE") else made[name]["2005":]
+            x = made[name][SINCE:] if name in ("TREND", "VETO-TREND", "FADE") else made[name]["2005":]
             t, half = tstat(x.to_numpy()), len(x) // 2
             ok = t >= 2.7 and x[:half].mean() > 0 and x[half:].mean() > 0
             print(f"{name:10s} {describe(x)[1]} | t for overlapping days {t:+.2f} -> {'PASS' if ok else 'FAIL'}")
-    used = {n: f"{x['2008-07':].abs().sum(axis=1).mean():.1f}" for n, x in w.items()}
+    used = {n: f"{x[SINCE:].abs().sum(axis=1).mean():.1f}" for n, x in w.items()}
     print("average size of all positions together, times the account:", used)
 
 

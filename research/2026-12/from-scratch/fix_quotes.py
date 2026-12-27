@@ -51,15 +51,17 @@ def fills(sec, bid, ask, when):
     return out
 
 
-def collect(target, also=lambda pair, month, sec, bid, ask: None):
-    """`also` sees every month of quotes too, so other tests need no second download."""
+def collect(target, also=lambda *quotes: None, sizes=False):
+    """`also` sees every month of quotes too, so other tests need no second download.
+    With `sizes` it also gets the amounts offered at bid and ask."""
+    columns = ["bid", "ask"] + ["bid_volume", "ask_volume"] * sizes
     rows = []
     for pair in PAIRS:
         kept = None
         for month in pd.period_range("2020-04", "2024-12", freq="M"):
             with tempfile.NamedTemporaryFile(suffix=".parquet") as f:
                 subprocess.run(["curl", "-sSfL", "--retry", "4", "-m", "300", "-o", f.name, f"{SOURCE}/{pair}/{month.year}_{month.month:02d}.parquet"], check=True)
-                ticks = pd.read_parquet(f.name, columns=["bid", "ask"])
+                ticks = pd.read_parquet(f.name, columns=columns)
             ticks = ticks[(ticks.bid > 0) & (ticks.ask >= ticks.bid)].sort_index(kind="stable")
             assert ticks.index[-1] < pd.Timestamp("2025-01-01")
             # The first evening of a month is in the file before it.
@@ -67,7 +69,7 @@ def collect(target, also=lambda pair, month, sec, bid, ask: None):
             kept = ticks[ticks.index >= ticks.index[-1] - pd.Timedelta(days=4)]
             sec = joined.index.astype("datetime64[us]").astype(np.int64).to_numpy() / 1e6
             bid, ask = joined.bid.to_numpy(), joined.ask.to_numpy()
-            also(pair, month, sec, bid, ask)
+            also(pair, month, sec, bid, ask, *([[joined[c].to_numpy() for c in columns[2:]]] if sizes else []))
             for day in pd.date_range(month.start_time, month.end_time.normalize(), freq="B"):
                 for name, when in moments(day).items():
                     got = fills(sec, bid, ask, when)
