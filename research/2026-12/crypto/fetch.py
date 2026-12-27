@@ -2,7 +2,7 @@
 
 python3 fetch.py <cache-dir>    needs about 200 MB. Nothing from 2025 on is requested.
 """
-import concurrent.futures as cf, csv, hashlib, io, json, re, sys, time, urllib.error, urllib.request, zipfile
+import concurrent.futures as cf, csv, hashlib, io, json, re, sys, time, urllib.error, urllib.parse, urllib.request, zipfile
 from pathlib import Path
 
 LIST = "https://s3-ap-northeast-1.amazonaws.com/data.binance.vision"
@@ -14,7 +14,7 @@ NOT_COINS = {"USDCUSDT", "BUSDUSDT", "DEFIUSDT", "BTCDOMUSDT", "FOOTBALLUSDT", "
 def get(url):
     for attempt in range(6):
         try:
-            return urllib.request.urlopen(url, timeout=60).read()
+            return urllib.request.urlopen(urllib.parse.quote(url, safe=":/?=&"), timeout=60).read()
         except urllib.error.HTTPError as error:
             if error.code == 404:
                 raise
@@ -51,6 +51,7 @@ def symbol(kind, name):
         "perp": f"data/futures/um/monthly/klines/{name}/1d/",
         "spot": f"data/spot/monthly/klines/{name}/1d/",
         "funding": f"data/futures/um/monthly/fundingRate/{name}/",
+        "mark": f"data/futures/um/monthly/markPriceKlines/{name}/1d/",
     }[kind]
     keys = [k for k in listing(prefix, r"<Key>([^<]+\.zip)</Key>") if k[-11:-4] <= LAST_MONTH]
     out = []
@@ -71,6 +72,7 @@ def main():
     ]
     perps = [p for p in perps if p.endswith("USDT") and p not in NOT_COINS]
     jobs = [(kind, name) for name in perps for kind in ("perp", "funding", "spot")]
+    jobs += [("mark", "BTCUSDT"), ("mark", "ETHUSDT")]  # carry_account.py
     failures = []
 
     def work(job):
