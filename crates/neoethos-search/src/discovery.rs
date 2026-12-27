@@ -3058,8 +3058,9 @@ fn remedy_for_stage(stage: &str) -> &'static str {
             "inspect the recorded net expectancy, Sharpe, drawdown and cost-sensitivity failures."
         }
         "passed_luck_test" => {
-            "no candidate beat what luck alone produces over this many tries; a longer history \
-             or a smaller search lowers that bar, lowering the minimum does not create an edge."
+            "inspect the recorded reason, the GA census, the usable months and each candidate's \
+             DSR validity. A refusal is not a statistical verdict, and lowering the minimum does \
+             not create an edge."
         }
         "passed_prop_firm_window" => {
             "inspect per-window losses and the exact configured prop-firm rules."
@@ -14672,6 +14673,20 @@ fn luck_trial_count(
         })
 }
 
+/// The luck benchmark for this run, or why there is none. The label goes into
+/// the stage report: a refusal must not read like a candidate that was scored
+/// and failed.
+fn luck_benchmark<'a>(
+    census: Option<&crate::genetic::GenerationCensusV1>,
+    returned_candidates: usize,
+    series: impl IntoIterator<Item = &'a [f64]>,
+) -> std::result::Result<crate::deflated::LuckBenchmark, (&'static str, String)> {
+    let attempts = luck_trial_count(census, returned_candidates)
+        .map_err(|refusal| ("luck_census_refused", refusal))?;
+    crate::deflated::LuckBenchmark::from_trials(series, attempts)
+        .map_err(|refusal| ("luck_benchmark_refused", refusal))
+}
+
 /// Indices of the monthly periods that do not overlap the window the genetic
 /// search trained on. A month that is only partly inside it counts as seen.
 fn months_outside_training(
@@ -16770,6 +16785,7 @@ where
     // they cannot: on months the search never trained on, is this Sharpe
     // beyond what the best of this many tries reaches from nothing?
     let before_luck_test = filtered.len();
+    let mut luck_reason = "luck_below_threshold_or_undefined";
     if config.min_deflated_sharpe > 0.0 && !filtered.is_empty() {
         let unseen =
             months_outside_training(&luck_period_keys, funnel.stage1_evaluation_window.as_ref());
@@ -16783,12 +16799,11 @@ where
             .ga_handoff_v1
             .as_ref()
             .and_then(|handoff| handoff.generation_census.as_ref());
-        match luck_trial_count(census, ga_returned_candidates).and_then(|attempts| {
-            crate::deflated::LuckBenchmark::from_trials(
-                trials.iter().map(|(_, returns)| returns.as_slice()),
-                attempts,
-            )
-        }) {
+        match luck_benchmark(
+            census,
+            ga_returned_candidates,
+            trials.iter().map(|(_, returns)| returns.as_slice()),
+        ) {
             Ok(luck) => {
                 let passed: std::collections::HashSet<usize> = trials
                     .iter()
@@ -16810,8 +16825,9 @@ where
                     "luck test — candidates that beat the best Sharpe luck alone would produce"
                 );
             }
-            Err(refusal) => {
+            Err((label, refusal)) => {
                 // Not computable is not a pass.
+                luck_reason = label;
                 tracing::warn!(
                     target: "neoethos_search::funnel",
                     reason = %refusal,
@@ -16827,7 +16843,7 @@ where
     if before_luck_test > filtered.len() {
         funnel.add_reject_reason(
             "passed_luck_test",
-            "indistinguishable_from_luck",
+            luck_reason,
             before_luck_test - filtered.len(),
         );
     }

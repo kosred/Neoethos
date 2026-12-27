@@ -9154,6 +9154,22 @@ fn luck_test_counts_every_scored_gene_and_refuses_without_the_record() {
     assert_eq!(luck_trial_count(Some(&census(600)), 200), Ok(600));
     assert!(luck_trial_count(None, 200).is_err());
     assert!(luck_trial_count(Some(&census(199)), 200).is_err());
+
+    let series: Vec<Vec<f64>> = (0..20)
+        .map(|k| {
+            (0..48)
+                .map(|m| f64::from((m * 7 + k * 3) % 11) - 4.0)
+                .collect()
+        })
+        .collect();
+    let label = |census: Option<&crate::genetic::GenerationCensusV1>, rows: usize| {
+        luck_benchmark(census, 200, series.iter().take(rows).map(Vec::as_slice))
+            .err()
+            .map(|(label, _)| label)
+    };
+    assert_eq!(label(None, 20), Some("luck_census_refused"));
+    assert_eq!(label(Some(&census(600)), 5), Some("luck_benchmark_refused"));
+    assert_eq!(label(Some(&census(600)), 20), None);
 }
 
 #[test]
