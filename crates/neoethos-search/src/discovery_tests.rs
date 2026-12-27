@@ -9160,3 +9160,47 @@ fn luck_test_months_exclude_every_month_the_search_trained_on() {
     );
     assert!(months_outside_training(&keys, None).is_empty());
 }
+
+/// The fits the search starts from must not move when bars outside the stage-1
+/// window change, with the same timestamps (synthetic bars).
+#[test]
+fn pre_search_fits_read_only_the_stage1_rows() {
+    const ROWS: usize = 400;
+    let fits = |window: Stage1Window, size_of: &dyn Fn(usize) -> f64| {
+        let (timestamps, mut ohlcv) = alternating_close_ohlcv(ROWS);
+        let mut data = ndarray::Array2::<f64>::zeros((ROWS, 16));
+        for row in 0..ROWS {
+            let size = (1.0 + (row % 7) as f64 / 10.0) * size_of(row);
+            ohlcv.high[row] = ohlcv.close[row] + size;
+            ohlcv.low[row] = ohlcv.close[row] - size;
+            for column in 0..16 {
+                data[[row, column]] = size * (column + 1) as f64 / 20.0;
+            }
+        }
+        let names = (0..16).map(|column| format!("f{column}")).collect();
+        let features = neoethos_data::test_fixtures::ctrader_test_feature_frame_from_matrix(
+            timestamps, names, data,
+        )
+        .expect("feature fixture");
+        let (features, ohlcv) =
+            stage1_fit_window(&features, &ohlcv, 0.25, window).expect("stage-1 window");
+        let ladder = crate::genetic::derive_adaptive_threshold_ladder_from_features(&features)
+            .expect("ladder")
+            .expect("distinct levels");
+        let atr =
+            crate::stop_target::median_atr_pips(&ohlcv.high, &ohlcv.low, &ohlcv.close, 0.0001, 14)
+                .expect("ATR");
+        (ladder, atr)
+    };
+    for (window, stage1) in [
+        (Stage1Window::Earliest, 0..ROWS / 4),
+        (Stage1Window::MostRecent, ROWS - ROWS / 4..ROWS),
+    ] {
+        let reference = fits(window, &|_| 1.0);
+        let outside_changed = fits(window, &|row| if stage1.contains(&row) { 1.0 } else { 3.0 });
+        let inside_changed = fits(window, &|row| if stage1.contains(&row) { 3.0 } else { 1.0 });
+        assert_eq!(reference, outside_changed, "{window:?}");
+        assert_ne!(reference.0, inside_changed.0, "{window:?} ladder");
+        assert_ne!(reference.1, inside_changed.1, "{window:?} ATR");
+    }
+}

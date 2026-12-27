@@ -2,6 +2,8 @@
 """The research CSV clock must not depend on how many later rows there are."""
 
 import csv
+import importlib.util
+import tempfile
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
@@ -43,13 +45,20 @@ class ExportClockTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             export.check_clock(self.window("2019-05-01"), "utc")
 
+    @unittest.skipUnless(importlib.util.find_spec("vortex"), "needs vortex-data")
     def test_bars_that_reach_into_the_sealed_period_are_left_out(self) -> None:
-        last_hour = export.SEALED_FROM_MS - export.HOUR_MS
-        hours = {"timestamp": np.array([last_hour, export.SEALED_FROM_MS], np.int64)}
-        self.assertEqual(export.unsealed(hours, "H1")["timestamp"].tolist(), [last_hour])
-        week = {"timestamp": np.array([export.SEALED_FROM_MS - 2 * export.DAY_MS], np.int64)}
-        self.assertEqual(len(export.unsealed(week, "W1")["timestamp"]), 0)
+        import pyarrow as pa
+        import vortex
 
+        last_hour = export.SEALED_FROM_MS - export.HOUR_MS
+        columns = {name: pa.array([1.0, 2.0]) for name in (*export.PRICES, "volume")}
+        columns["timestamp"] = pa.array([last_hour, export.SEALED_FROM_MS], pa.int64())
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "data.vortex"
+            vortex.io.write(vortex.array(pa.table(columns)), str(source))
+            self.assertEqual(export.load(source, "H1")["timestamp"].tolist(), [last_hour])
+            # As a daily bar the same stamp would run into 2025.
+            self.assertEqual(len(export.load(source, "D1")["timestamp"]), 0)
 
 if __name__ == "__main__":
     unittest.main()

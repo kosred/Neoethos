@@ -39,20 +39,20 @@ def source_file(dataset: Path, symbol: str, timeframe: str) -> Path:
     return dataset / f"symbol={symbol}" / f"timeframe={timeframe}" / "data.vortex"
 
 
-def unsealed(columns: dict, timeframe: str) -> dict:
-    """Bars that end before the sealed period, judged on the stored stamps."""
+def period_ms(timeframe: str) -> int:
     unit = timeframe.rstrip("0123456789")
-    period = UNIT_MS[unit] * int(timeframe[len(unit):])
-    keep = columns["timestamp"] + period <= SEALED_FROM_MS
-    return {name: values[keep] for name, values in columns.items()}
+    return UNIT_MS[unit] * int(timeframe[len(unit):])
 
 
 def load(source: Path, timeframe: str) -> dict:
+    """The bars that end before the sealed period. The reader filters on the
+    stored stamps, so no sealed row reaches this script."""
     import vortex  # imported here so the clock rules can be tested without it
+    import vortex.expr as ve
 
-    table = vortex.open(str(source)).to_arrow().read_all()
-    columns = {name: table[name].to_numpy() for name in ("timestamp", *PRICES, "volume")}
-    return unsealed(columns, timeframe)
+    last = ve.literal(vortex.int_(64), SEALED_FROM_MS - period_ms(timeframe))
+    table = vortex.open(str(source)).to_arrow(expr=ve.column("timestamp") <= last).read_all()
+    return {name: table[name].to_numpy() for name in ("timestamp", *PRICES, "volume")}
 
 
 def check_clock(hourly_ms: np.ndarray, clock: str) -> None:
@@ -87,6 +87,7 @@ def export(dataset: Path, out: Path, symbol: str, timeframe: str, clock: str) ->
     print(f"{target}: {int(keep.sum())} bars, {int((~keep).sum())} dropped")
     return {
         "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+        "csv_sha256": hashlib.sha256(target.read_bytes()).hexdigest(),
         "bars": int(keep.sum()),
         "dropped": int((~keep).sum()),
     }

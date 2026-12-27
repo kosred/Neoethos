@@ -44,6 +44,7 @@ use neoethos_search::{
     DiscoveryConfig, PropFirmRiskRules,
 };
 use rand::{Rng, SeedableRng, rngs::StdRng};
+use sha2::{Digest, Sha256};
 
 fn env(name: &str, default: &str) -> String {
     std::env::var(name).unwrap_or_else(|_| default.to_string())
@@ -201,11 +202,29 @@ fn main() -> Result<()> {
     neoethos_core::system::install_hardware_runtime_overrides_from_settings(&settings);
     neoethos_data::install_data_runtime_overrides(settings.models.data_runtime.normalize_features);
 
+    // Only files this export wrote: a CSV left over from an earlier one (other
+    // clock or symbol) must not slip in.
+    let manifest_path = csv_dir.join("manifest.json");
+    let manifest: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(&manifest_path).with_context(|| manifest_path.display().to_string())?,
+    )?;
+    ensure!(
+        manifest["symbol"] == "EURUSD",
+        "CSV_DIR is not a EURUSD export"
+    );
+
     let root = tempfile::tempdir()?;
     let mut timeframes = vec![base.as_str()];
     timeframes.extend(higher.iter().copied());
     for tf in &timeframes {
-        let bars = read_csv(&csv_dir.join(format!("{tf}.csv")), start_ms)?;
+        let path = csv_dir.join(format!("{tf}.csv"));
+        let found = format!("{:x}", Sha256::digest(std::fs::read(&path)?));
+        ensure!(
+            manifest["files"][*tf]["csv_sha256"].as_str() == Some(found.as_str()),
+            "{} is not the file manifest.json lists; export again",
+            path.display()
+        );
+        let bars = read_csv(&path, start_ms)?;
         let identity = CanonicalDatasetIdentity::external(
             "positive-control",
             "EURUSD",

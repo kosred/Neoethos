@@ -3188,6 +3188,35 @@ fn slice_ohlcv(ohlcv: &Ohlcv, start_idx: usize, end_idx: usize) -> Ohlcv {
     neoethos_data::slice_ohlcv(ohlcv, start_idx, end_idx, None)
 }
 
+/// Rows of the selection window that the stage-1 search trains on.
+fn stage1_row_range(
+    total_rows: usize,
+    stage1_pct: f64,
+    window: Stage1Window,
+) -> std::ops::Range<usize> {
+    let len = ((total_rows as f64 * stage1_pct) as usize).min(total_rows);
+    match window {
+        Stage1Window::MostRecent => total_rows - len..total_rows,
+        Stage1Window::Earliest => 0..len,
+    }
+}
+
+/// The stage-1 rows of the selection window. What is fitted before the search
+/// (threshold ladder, stop band) reads these only, because the luck test counts
+/// every other month of the window as unseen.
+fn stage1_fit_window(
+    features: &FeatureFrame,
+    ohlcv: &Ohlcv,
+    stage1_pct: f64,
+    window: Stage1Window,
+) -> Result<(FeatureFrame, Ohlcv)> {
+    let rows = stage1_row_range(ohlcv.close.len(), stage1_pct, window);
+    Ok((
+        features.row_window(rows.start, rows.end)?,
+        slice_ohlcv(ohlcv, rows.start, rows.end),
+    ))
+}
+
 fn quality_analyzer_for_config(config: &DiscoveryConfig) -> StrategyQualityAnalyzer {
     StrategyQualityAnalyzer {
         min_sharpe: config.filtering.min_sharpe.max(0.0),
@@ -11660,6 +11689,14 @@ where
     };
     funnel.set_mode(mode_label);
 
+    // The threshold ladder and the stop band below are fitted on these rows.
+    let (fit_features, fit_ohlcv) = stage1_fit_window(
+        &features,
+        &ohlcv,
+        config.runtime_overrides.resolved_funnel_stage1_pct(),
+        config.runtime_overrides.stage1_window,
+    )?;
+
     // F-277 (2026-05-28): adaptive threshold ladder. The hardcoded
     // ladder in `evolution_math::random_coarse_threshold` is calibrated
     // for z-score-normalised features with unit-ish variance, but real
@@ -11681,7 +11718,7 @@ where
     // sequential (discovery is single-instance), so a per-run replace is safe.
     if config.adaptive_thresholds {
         if let Some(ladder) =
-            crate::genetic::derive_adaptive_threshold_ladder_from_features(&features)?
+            crate::genetic::derive_adaptive_threshold_ladder_from_features(&fit_features)?
         {
             crate::genetic::install_adaptive_threshold_ladder(ladder);
             tracing::info!(
@@ -11730,7 +11767,7 @@ where
     // One numerical authority for the gene stop/target band. Shared with the
     // prefilter-ranking audit so that diagnostic reproduces the EXACT label
     // geometry the GA cycle would have used.
-    install_gene_stop_band_scale_for_dataset(config, ohlcv);
+    install_gene_stop_band_scale_for_dataset(config, &fit_ohlcv);
 
     // ── CONFIG-IDENTITY GATE (2026-08-09) ─────────────────────────────────
     //
@@ -12166,11 +12203,11 @@ where
     let stage1_window = config.runtime_overrides.stage1_window;
 
     let total_rows = ohlcv.close.len();
-    let stage1_len = ((total_rows as f64 * stage1_pct) as usize).min(total_rows);
-    let (stage1_start, stage1_end) = match stage1_window {
-        Stage1Window::MostRecent => (total_rows.saturating_sub(stage1_len), total_rows),
-        Stage1Window::Earliest => (0, stage1_len),
-    };
+    let std::ops::Range {
+        start: stage1_start,
+        end: stage1_end,
+    } = stage1_row_range(total_rows, stage1_pct, stage1_window);
+    let stage1_len = stage1_end - stage1_start;
     funnel.stage1_evaluation_window = Some(crate::funnel_profile::Stage1EvaluationWindow {
         selection_rows: total_rows,
         start_row: stage1_start,
@@ -12780,7 +12817,17 @@ pub fn run_prefilter_ranking_audit_v1(
     let selection = inputs.selection();
     let features = selection.features();
     let ohlcv = selection.ohlcv();
-    install_gene_stop_band_scale_for_dataset(&research_config, ohlcv);
+    let fit = stage1_row_range(
+        ohlcv.close.len(),
+        research_config
+            .runtime_overrides
+            .resolved_funnel_stage1_pct(),
+        research_config.runtime_overrides.stage1_window,
+    );
+    install_gene_stop_band_scale_for_dataset(
+        &research_config,
+        &slice_ohlcv(ohlcv, fit.start, fit.end),
+    );
     let financial_geometry =
         resolve_prefilter_financial_geometry_v1(&research_config, ohlcv.close.last().copied());
     let available = features.names.len();
