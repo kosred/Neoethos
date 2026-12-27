@@ -52,6 +52,59 @@ class ExportClockTests(unittest.TestCase):
         stored = np.array([day_ms(stamp) for stamp in reports], np.int64)
         self.assertEqual(export.to_utc(stored).tolist(), [day_ms(real) for real in reports.values()])
 
+    def test_berlin_sunday_and_athens_monday(self) -> None:
+        # Synthetic H1 gap endpoints. Four independent UTC anchors.
+        hours = np.array([day_ms(s) for s in (
+            "2014-07-06T23:00", "2014-11-16T23:00",
+            "2014-11-24T00:00", "2015-07-06T00:00",
+        )], dtype=np.int64)
+        utc = np.array([day_ms(s) for s in (
+            "2014-07-06T21:00", "2014-11-16T22:00",
+            "2014-11-23T22:00", "2015-07-05T21:00",
+        )], dtype=np.int64)
+        np.testing.assert_array_equal(export.to_utc(hours), utc)
+        for stamp in hours:
+            gap = np.array([stamp - 49 * export.HOUR_MS, stamp])
+            export.check_clock(gap, "broker")
+            with self.assertRaises(SystemExit):
+                export.check_clock(gap, "utc")
+            real = export.to_utc(gap)
+            export.check_clock(real, "utc")
+            with self.assertRaises(SystemExit):
+                export.check_clock(real, "broker")
+
+    def test_later_weeks_cannot_hide_a_bad_early_era(self) -> None:
+        first = day_ms("2014-11-23T22:00")  # UTC, falsely declared broker
+        later = day_ms("2014-12-01") + np.arange(20) * 7 * export.DAY_MS
+        opens = np.r_[first, later]
+        # Use full weeks so no weekday gap is mislabelled a weekend.
+        gaps = (opens[:, None] + np.arange(120) * export.HOUR_MS).ravel()
+        gaps = np.r_[first - 49 * export.HOUR_MS, gaps]
+        with self.assertRaises(SystemExit):
+            export.check_clock(gaps, "broker")
+
+    def test_synthetic_fx_weeks_across_switch(self) -> None:
+        # Construct local wall stamps from one common session calendar.
+        from datetime import timedelta
+        from zoneinfo import ZoneInfo
+
+        monday = datetime(2012, 1, 2, tzinfo=ZoneInfo("Europe/Athens"))
+        stored, utc = [], []
+        while monday.year <= 2024:
+            zone = "Europe/Berlin" if monday.date().isoformat() < "2014-11-24" else "Europe/Athens"
+            wall = monday.astimezone(ZoneInfo(zone)).replace(tzinfo=timezone.utc)
+            stored.append(int(wall.timestamp() * 1000))
+            utc.append(int(monday.timestamp() * 1000))
+            monday += timedelta(days=7)
+        self.assertEqual(len(stored), 679)
+        np.testing.assert_array_equal(export.to_utc(np.array(stored)), utc)
+        for stamps, label, wrong in ((stored, "broker", "utc"), (utc, "utc", "broker")):
+            weeks = np.array(stamps)[:, None] + np.arange(120) * export.HOUR_MS
+            for part in (weeks[:151], weeks[151:], weeks):
+                export.check_clock(part.ravel(), label)
+                with self.assertRaises(SystemExit):
+                    export.check_clock(part.ravel(), wrong)
+
     def test_a_feed_that_contradicts_its_clock_is_refused(self) -> None:
         with self.assertRaises(SystemExit):
             export.check_clock(self.window("2019-05-01"), "utc")
