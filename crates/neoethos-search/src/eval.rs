@@ -425,6 +425,10 @@ pub struct NextOpenFills {
 }
 
 impl NextOpenFills {
+    pub(crate) fn width_ms(&self) -> i64 {
+        self.bar_ms
+    }
+
     pub fn new(base: &neoethos_data::Ohlcv, bar_ms: i64) -> anyhow::Result<Self> {
         let timestamps = base.timestamp.clone().unwrap_or_default();
         anyhow::ensure!(

@@ -70,6 +70,8 @@ pub(super) struct SealedEvaluationPolicyV1 {
     /// replay needs the bars again; other fills would be another strategy.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     next_open_fills: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    next_open_bar_ms: Option<i64>,
 }
 
 #[cfg(test)]
@@ -121,7 +123,7 @@ mod tests {
         let plain = serde_json::to_string(&seal(&evaluation)).unwrap();
         assert!(!plain.contains("next_open_fills"));
         let bars = neoethos_data::Ohlcv {
-            timestamp: Some(vec![1, 2]),
+            timestamp: Some(vec![1, 3]),
             open: vec![1.0; 2],
             high: vec![1.0; 2],
             low: vec![1.0; 2],
@@ -140,6 +142,11 @@ mod tests {
         let fills = fills.as_ref();
         let replayed = sealed.to_evaluation(fills).unwrap();
         assert_eq!(replayed.next_open_fills, evaluation.next_open_fills);
+        let other = crate::eval::NextOpenFills::new(&bars, 2).unwrap();
+        assert!(sealed.to_evaluation(Some(&other)).is_err());
+        let mut legacy = sealed.clone();
+        legacy.next_open_bar_ms = None;
+        assert!(legacy.to_evaluation(fills).is_err());
         evaluation.next_open_fills = None;
         assert!(seal(&evaluation).to_evaluation(fills).is_err());
     }
@@ -455,6 +462,9 @@ impl SealedEvaluationPolicyV1 {
             "weekly_scoring_identity".to_owned(),
             serde_json::to_value(weekly_scoring_identity)?,
         );
+        if let Some(fills) = &value.next_open_fills {
+            object.insert("next_open_bar_ms".to_owned(), fills.width_ms().into());
+        }
         let snapshot: Self = serde_json::from_value(body)?;
         snapshot.validate()?;
         Ok(snapshot)
@@ -476,6 +486,10 @@ impl SealedEvaluationPolicyV1 {
                 "without"
             }
         );
+        anyhow::ensure!(
+            self.next_open_bar_ms == fills.map(|f| f.width_ms()),
+            "missing or different next-open bar width on replay"
+        );
         let weekly_objective = match self.weekly_objective {
             Some(objective) => Some(objective.checked_for_evaluation(
                 self.initial_equity,
@@ -493,6 +507,7 @@ impl SealedEvaluationPolicyV1 {
         object.remove("adaptive_stops_v1");
         object.remove("weekly_scoring_identity");
         object.remove("next_open_fills");
+        object.remove("next_open_bar_ms");
         object.insert(
             "weekly_objective".to_owned(),
             serde_json::to_value(weekly_objective)?,

@@ -996,6 +996,8 @@ pub struct HoldingSearchV1 {
     /// Fills at the open after the signal. Absent for fills one bar later.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     next_open_fills: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    next_open_bar_ms: Option<i64>,
     /// Cross-validation folds end positions where they skip rows.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     cpcv_cut_folds: bool,
@@ -1013,6 +1015,7 @@ impl HoldingSearchV1 {
         (!plain || knobs.signal_screen).then(|| Self {
             max_hold_bars: config.max_hold_bars,
             next_open_fills,
+            next_open_bar_ms: config.next_open_fills.as_ref().map(|f| f.width_ms()),
             cpcv_cut_folds: config.cpcv_cut_folds,
             signal_screen_hold_bars: knobs
                 .signal_screen
@@ -1138,6 +1141,13 @@ impl PopulationAutoSearchAuthorityV1 {
             "unsupported population-auto search authority schema {}",
             self.schema_version
         );
+        if let Some(rule) = &self.holding_search {
+            anyhow::ensure!(
+                matches!((rule.next_open_fills, rule.next_open_bar_ms), (false, None))
+                    || (rule.next_open_fills && rule.next_open_bar_ms.is_some_and(|ms| ms > 0)),
+                "inconsistent or missing next-open bar width"
+            );
+        }
         self.resolved_config_stamp.validate()?;
         self.population_auto_sizing_receipt
             .validate()
@@ -2090,7 +2100,7 @@ mod tests {
         let authority =
             build_population_auto_search_authority_v1(&config, &receipt, 10.0, false).unwrap();
         let bars = neoethos_data::Ohlcv {
-            timestamp: Some(vec![1, 2]),
+            timestamp: Some(vec![1, 3]),
             open: vec![1.0; 2],
             high: vec![1.0; 2],
             low: vec![1.0; 2],
@@ -2100,8 +2110,9 @@ mod tests {
         let hash = |max_hold_bars: usize, rule: &str, screen: Option<&[usize]>| {
             let config = DiscoveryConfig {
                 max_hold_bars,
-                next_open_fills: (rule == "next open")
-                    .then(|| crate::eval::NextOpenFills::new(&bars, 1).unwrap()),
+                next_open_fills: rule.strip_prefix("next open, bar ").map(|width| {
+                    crate::eval::NextOpenFills::new(&bars, width.parse().unwrap()).unwrap()
+                }),
                 cpcv_cut_folds: rule == "cut folds",
                 ..config.clone()
             };
@@ -2128,13 +2139,14 @@ mod tests {
             hash(8, "", Some(&[0])),
             hash(0, "", Some(&[0, 1, 2, 4, 8, 16, 24])),
             hash(0, "", Some(&[24, 16, 8, 4, 2, 1, 0])),
-            hash(0, "next open", None),
-            hash(8, "next open", None),
+            hash(0, "next open, bar 1", None),
+            hash(0, "next open, bar 2", None),
+            hash(8, "next open, bar 1", None),
             hash(0, "cut folds", None),
         ]
         .into_iter()
         .collect();
-        assert_eq!(distinct.len(), 9);
+        assert_eq!(distinct.len(), 10);
     }
 
     #[test]

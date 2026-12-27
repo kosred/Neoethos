@@ -175,8 +175,9 @@ pub(crate) fn canonical_discovery_config_digest_v1(
     if *holding_horizon_bars != 0 {
         encoder.usize("max_hold_bars", *holding_horizon_bars)?;
     }
-    if next_open_fills.is_some() {
+    if let Some(fills) = next_open_fills {
         encoder.boolean("next_open_fills_v1", true)?;
+        encoder.string("next_open_bar_ms", &fills.width_ms().to_string())?;
     }
     if *cpcv_cut_folds {
         encoder.boolean("cpcv_cut_folds_v2", true)?;
@@ -704,6 +705,26 @@ mod tests {
             legacy,
             canonical_discovery_config_digest_v1(&config).unwrap()
         );
+    }
+
+    #[test]
+    fn next_open_width_changes_canonical_config_digest() {
+        let bars = neoethos_data::Ohlcv {
+            timestamp: Some(vec![1, 3]),
+            open: vec![1.0; 2],
+            high: vec![1.0; 2],
+            low: vec![1.0; 2],
+            close: vec![1.0; 2],
+            volume: None,
+        };
+        let digest = |ms| {
+            let config = DiscoveryConfig {
+                next_open_fills: Some(crate::eval::NextOpenFills::new(&bars, ms).unwrap()),
+                ..DiscoveryConfig::default()
+            };
+            canonical_discovery_config_digest_v1(&config).unwrap()
+        };
+        assert_ne!(digest(1), digest(2));
     }
 
     #[test]
