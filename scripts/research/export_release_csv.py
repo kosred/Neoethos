@@ -60,12 +60,31 @@ def load(source: Path, timeframe: str) -> dict:
 
 
 def check_clock(hourly_ms: np.ndarray, clock: str) -> None:
-    """A broker-stamped week opens on Monday, a UTC week on Sunday evening.
-    Refuses a feed that contradicts its pinned clock; never switches clocks."""
+    """Check each observed era independently, without reclassifying the feed.
+
+    FX working assumption: the usual Athens Monday 00:00 open maps to
+    Berlin Sunday 23:00, or Sunday 21:00/22:00 UTC. Keep the existing
+    Monday tolerance for the later broker era. Review exceptions by feed.
+    """
+    if clock not in ("broker", "utc"):
+        raise SystemExit("unknown clock")
     opens = hourly_ms[1:][np.diff(hourly_ms) > 36 * HOUR_MS]
-    weekday = (opens // DAY_MS + 3) % 7  # Monday == 0
-    if len(opens) == 0 or np.mean(weekday == (0 if clock == "broker" else 6)) < 0.9:
-        raise SystemExit(f"the H1 week openings do not fit a {clock} clock; nothing written")
+    if not len(opens):
+        raise SystemExit("no H1 week openings to validate")
+    early = opens < BROKER_ZONE_FROM_MS
+    for era, rows in (("early", opens[early]), ("late", opens[~early])):
+        if not len(rows):
+            continue
+        weekday = (rows // DAY_MS + 3) % 7
+        hour = rows // HOUR_MS % 24
+        if clock == "utc":
+            fits = (weekday == 6) & np.isin(hour, (21, 22))
+        elif era == "early":
+            fits = (weekday == 6) & (hour == 23)
+        else:
+            fits = weekday == 0
+        if np.mean(fits) < 0.9:
+            raise SystemExit(f"{era} H1 openings do not fit {clock}: {fits.sum()}/{len(rows)}")
 
 
 def to_utc(stamps_ms: np.ndarray) -> np.ndarray:
