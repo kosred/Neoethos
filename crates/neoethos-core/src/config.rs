@@ -1534,7 +1534,9 @@ pub struct DiscoveryRuntimeConfig {
     /// Upper bound on the fraction of selection rows used to rank features;
     /// must be in `(0, 1]`. With `stage1_window: earliest` the ranking also
     /// stops at `funnel_stage1_pct`, so it never reads rows the luck test
-    /// counts as unseen. (was `NEOETHOS_BOT_PREFILTER_INSAMPLE`)
+    /// counts as unseen. A `most_recent` window with an active ranking is
+    /// refused, because a leading prefix cannot follow it.
+    /// (was `NEOETHOS_BOT_PREFILTER_INSAMPLE`)
     pub prefilter_insample_frac: f64,
     /// Minimum number of features to force-keep from EACH present higher
     /// timeframe group during the prefilter, in addition to the global
@@ -1551,7 +1553,7 @@ pub struct DiscoveryRuntimeConfig {
     /// to `[0.01, 1.0]`. (was `NEOETHOS_BOT_FUNNEL_STAGE1_PCT`)
     pub funnel_stage1_pct: f64,
     /// Where to slice the stage-1 fast-eval rows: `"earliest"` (default,
-    /// OOS-safe), `"latest"`, or `"random"`. (was
+    /// OOS-safe) or `"most_recent"`. (was
     /// `NEOETHOS_BOT_FUNNEL_STAGE1_WINDOW`)
     pub stage1_window: String,
     /// Minimum historical-data window (years) discovery requires before it

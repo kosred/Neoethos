@@ -11,7 +11,8 @@ Some feeds in the release (EURUSD among them) are stamped in broker server time,
 Europe/Athens, while the engine and live cTrader bars use UTC; those stamps are
 converted. The clock is pinned per feed in CLOCKS and not guessed from the rows,
 so adding later rows never moves an earlier one. `<out-dir>/manifest.json`
-records the clock and the source files.
+records the clock and a hash of each CSV. The release files hold both periods:
+only the reader opens them, and it filters on the timestamp.
 """
 import argparse
 import hashlib
@@ -86,7 +87,6 @@ def export(dataset: Path, out: Path, symbol: str, timeframe: str, clock: str) ->
             handle.write(f"{int(columns['timestamp'][row])},{prices},{columns['volume'][row]:.2f}\n")
     print(f"{target}: {int(keep.sum())} bars, {int((~keep).sum())} dropped")
     return {
-        "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
         "csv_sha256": hashlib.sha256(target.read_bytes()).hexdigest(),
         "bars": int(keep.sum()),
         "dropped": int((~keep).sum()),

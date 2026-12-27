@@ -2155,6 +2155,13 @@ fn prefilter_ranking_stops_where_the_search_training_rows_stop() {
     assert_eq!(fit(1.0, 1.0, Stage1Window::Earliest), 1.0);
     // A leading prefix cannot follow a most-recent slice; unchanged there.
     assert_eq!(fit(1.0, 0.25, Stage1Window::MostRecent), 1.0);
+    // So a run that would rank refuses that slice unless it is the whole window.
+    let refused = |stage1: f64, window: Stage1Window| {
+        ensure_ranking_can_follow_stage1(&stage1_row_range(1_000, stage1, window)).is_err()
+    };
+    assert!(refused(0.25, Stage1Window::MostRecent));
+    assert!(!refused(1.0, Stage1Window::MostRecent));
+    assert!(!refused(0.25, Stage1Window::Earliest));
 }
 
 #[test]
@@ -9161,12 +9168,13 @@ fn luck_test_months_exclude_every_month_the_search_trained_on() {
     assert!(months_outside_training(&keys, None).is_empty());
 }
 
-/// The fits the search starts from must not move when bars outside the stage-1
-/// window change, with the same timestamps (synthetic bars).
+/// The fits the search starts from read the Stage-1 rows of the history that is
+/// searched (after either row cap), and nothing outside them moves them
+/// (synthetic bars).
 #[test]
-fn pre_search_fits_read_only_the_stage1_rows() {
-    const ROWS: usize = 400;
-    let fits = |window: Stage1Window, size_of: &dyn Fn(usize) -> f64| {
+fn pre_search_fits_read_only_the_searched_stage1_rows() {
+    const ROWS: usize = 800;
+    let fits = |config: &DiscoveryConfig, size_of: &dyn Fn(usize) -> f64| {
         let (timestamps, mut ohlcv) = alternating_close_ohlcv(ROWS);
         let mut data = ndarray::Array2::<f64>::zeros((ROWS, 16));
         for row in 0..ROWS {
@@ -9182,25 +9190,44 @@ fn pre_search_fits_read_only_the_stage1_rows() {
             timestamps, names, data,
         )
         .expect("feature fixture");
-        let (features, ohlcv) =
-            stage1_fit_window(&features, &ohlcv, 0.25, window).expect("stage-1 window");
-        let ladder = crate::genetic::derive_adaptive_threshold_ladder_from_features(&features)
-            .expect("ladder")
-            .expect("distinct levels");
-        let atr =
-            crate::stop_target::median_atr_pips(&ohlcv.high, &ohlcv.low, &ohlcv.close, 0.0001, 14)
-                .expect("ATR");
-        (ladder, atr)
+        let rows = SearchRows::resolve(&features, &ohlcv, config, false).expect("search rows");
+        let fit = rows.stage1_ohlcv();
+        let ladder = crate::genetic::derive_adaptive_threshold_ladder_from_features(
+            &rows.stage1_features().expect("stage-1 features"),
+        )
+        .expect("ladder")
+        .expect("distinct levels");
+        let atr = crate::stop_target::median_atr_pips(&fit.high, &fit.low, &fit.close, 0.0001, 14)
+            .expect("ATR");
+        (fit.timestamp.expect("timestamps"), ladder, atr)
     };
-    for (window, stage1) in [
-        (Stage1Window::Earliest, 0..ROWS / 4),
-        (Stage1Window::MostRecent, ROWS - ROWS / 4..ROWS),
-    ] {
-        let reference = fits(window, &|_| 1.0);
-        let outside_changed = fits(window, &|row| if stage1.contains(&row) { 1.0 } else { 3.0 });
-        let inside_changed = fits(window, &|row| if stage1.contains(&row) { 3.0 } else { 1.0 });
-        assert_eq!(reference, outside_changed, "{window:?}");
-        assert_ne!(reference.0, inside_changed.0, "{window:?} ladder");
-        assert_ne!(reference.1, inside_changed.1, "{window:?} ATR");
+    let timestamps = alternating_close_ohlcv(ROWS).0;
+    for window in [Stage1Window::Earliest, Stage1Window::MostRecent] {
+        // No cap, the global cap, the per-timeframe cap: rows searched.
+        for (global, per_timeframe, kept) in [(0, 0, 800), (400, 0, 400), (0, 200, 200)] {
+            let mut config = DiscoveryConfig::default();
+            config.max_rows = global;
+            config.timeframe_label = "M1".to_string();
+            config.max_rows_by_timeframe =
+                std::collections::HashMap::from([("M1".to_string(), per_timeframe)]);
+            config.runtime_overrides.funnel_stage1_pct = 0.25;
+            config.runtime_overrides.stage1_window = window;
+            let stage1 = match window {
+                Stage1Window::Earliest => ROWS - kept..ROWS - kept + kept / 4,
+                Stage1Window::MostRecent => ROWS - kept / 4..ROWS,
+            };
+            let case = format!("{window:?}, {kept} rows");
+            let reference = fits(&config, &|_| 1.0);
+            assert_eq!(reference.0, timestamps[stage1.clone()], "{case}");
+            let outside = fits(&config, &|row| {
+                if stage1.contains(&row) { 1.0 } else { 3.0 }
+            });
+            assert_eq!(reference, outside, "{case}");
+            let inside = fits(&config, &|row| {
+                if stage1.contains(&row) { 3.0 } else { 1.0 }
+            });
+            assert_ne!(reference.1, inside.1, "{case}: ladder");
+            assert_ne!(reference.2, inside.2, "{case}: ATR");
+        }
     }
 }

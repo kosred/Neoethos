@@ -313,7 +313,7 @@ impl DiscoveryRuntimeOverrides {
         match self.stage1_window {
             Stage1Window::Earliest => configured.min(self.resolved_funnel_stage1_pct()),
             // The ranking fits a leading prefix and cannot follow a
-            // most-recent training slice.
+            // most-recent training slice; a run that would rank refuses it.
             Stage1Window::MostRecent => configured,
         }
     }
@@ -3201,20 +3201,56 @@ fn stage1_row_range(
     }
 }
 
-/// The stage-1 rows of the selection window. What is fitted before the search
-/// (threshold ladder, stop band) reads these only, because the luck test counts
-/// every other month of the window as unseen.
-fn stage1_fit_window(
-    features: &FeatureFrame,
-    ohlcv: &Ohlcv,
-    stage1_pct: f64,
-    window: Stage1Window,
-) -> Result<(FeatureFrame, Ohlcv)> {
-    let rows = stage1_row_range(ohlcv.close.len(), stage1_pct, window);
-    Ok((
-        features.row_window(rows.start, rows.end)?,
-        slice_ohlcv(ohlcv, rows.start, rows.end),
-    ))
+/// The rows one search run reads: the history left after the row cap (or the
+/// Risky episode) and, inside it, the Stage-1 rows. What is fitted before the
+/// search takes those same Stage-1 rows, because the luck test counts every
+/// other month as unseen.
+struct SearchRows {
+    features: FeatureFrame,
+    ohlcv: Ohlcv,
+    stage1: std::ops::Range<usize>,
+}
+
+impl SearchRows {
+    fn resolve(
+        features: &FeatureFrame,
+        ohlcv: &Ohlcv,
+        config: &DiscoveryConfig,
+        full_research_training: bool,
+    ) -> Result<Self> {
+        let (features, ohlcv, _) =
+            trim_recent_history(features, ohlcv, config, full_research_training)?;
+        let stage1 = stage1_row_range(
+            ohlcv.close.len(),
+            config.runtime_overrides.resolved_funnel_stage1_pct(),
+            config.runtime_overrides.stage1_window,
+        );
+        Ok(Self {
+            features,
+            ohlcv,
+            stage1,
+        })
+    }
+
+    fn stage1_features(&self) -> Result<FeatureFrame> {
+        self.features.row_window(self.stage1.start, self.stage1.end)
+    }
+
+    fn stage1_ohlcv(&self) -> Ohlcv {
+        slice_ohlcv(&self.ohlcv, self.stage1.start, self.stage1.end)
+    }
+}
+
+/// The feature ranking reads a leading prefix of the searched rows. A
+/// most-recent Stage-1 slice does not start there, so the ranking would be
+/// fitted on months the luck test counts as unseen.
+fn ensure_ranking_can_follow_stage1(stage1: &std::ops::Range<usize>) -> Result<()> {
+    anyhow::ensure!(
+        stage1.start == 0,
+        "the feature ranking cannot follow a most_recent Stage-1 window: set \
+         models.discovery_runtime.stage1_window to earliest, or prefilter_top_k to 0"
+    );
+    Ok(())
 }
 
 fn quality_analyzer_for_config(config: &DiscoveryConfig) -> StrategyQualityAnalyzer {
@@ -11689,13 +11725,17 @@ where
     };
     funnel.set_mode(mode_label);
 
-    // The threshold ladder and the stop band below are fitted on these rows.
-    let (fit_features, fit_ohlcv) = stage1_fit_window(
-        &features,
-        &ohlcv,
-        config.runtime_overrides.resolved_funnel_stage1_pct(),
-        config.runtime_overrides.stage1_window,
-    )?;
+    // Trim before anything is fitted, so the threshold ladder, the stop band,
+    // the ranking and Stage 1 all count from the same first row.
+    if inputs.full_research_training {
+        anyhow::ensure!(
+            row_cap_for_config(config) == 0
+                && config.runtime_overrides.resolved_funnel_stage1_pct() == 1.0
+                && config.runtime_overrides.resolved_prefilter_insample_frac() == 1.0,
+            "explicit CPU research training requires no row cap and full Stage 1 and prefilter windows"
+        );
+    }
+    let rows = SearchRows::resolve(features, ohlcv, config, inputs.full_research_training)?;
 
     // F-277 (2026-05-28): adaptive threshold ladder. The hardcoded
     // ladder in `evolution_math::random_coarse_threshold` is calibrated
@@ -11717,9 +11757,9 @@ where
     // batch orchestrator runs many symbols in one process). Runs are
     // sequential (discovery is single-instance), so a per-run replace is safe.
     if config.adaptive_thresholds {
-        if let Some(ladder) =
-            crate::genetic::derive_adaptive_threshold_ladder_from_features(&fit_features)?
-        {
+        if let Some(ladder) = crate::genetic::derive_adaptive_threshold_ladder_from_features(
+            &rows.stage1_features()?,
+        )? {
             crate::genetic::install_adaptive_threshold_ladder(ladder);
             tracing::info!(
                 target: "neoethos_search::discovery",
@@ -11767,7 +11807,7 @@ where
     // One numerical authority for the gene stop/target band. Shared with the
     // prefilter-ranking audit so that diagnostic reproduces the EXACT label
     // geometry the GA cycle would have used.
-    install_gene_stop_band_scale_for_dataset(config, &fit_ohlcv);
+    install_gene_stop_band_scale_for_dataset(config, &rows.stage1_ohlcv());
 
     // ── CONFIG-IDENTITY GATE (2026-08-09) ─────────────────────────────────
     //
@@ -11874,16 +11914,11 @@ where
     let n_input_rows = ohlcv.close.len();
     funnel.record_stage("data_loaded", n_input_rows, n_input_rows);
 
-    if inputs.full_research_training {
-        anyhow::ensure!(
-            row_cap_for_config(config) == 0
-                && config.runtime_overrides.resolved_funnel_stage1_pct() == 1.0
-                && config.runtime_overrides.resolved_prefilter_insample_frac() == 1.0,
-            "explicit CPU research training requires no row cap and full Stage 1 and prefilter windows"
-        );
-    }
-    let (mut features, ohlcv, _) =
-        trim_recent_history(features, ohlcv, config, inputs.full_research_training)?;
+    let SearchRows {
+        mut features,
+        ohlcv,
+        stage1,
+    } = rows;
     let n_after_trim = ohlcv.close.len();
     funnel.record_stage("rows_after_trimming", n_input_rows, n_after_trim);
     funnel.record_stage("features_built", 0, features.n_features());
@@ -11998,6 +12033,7 @@ where
     let prefilter_min_per_tf = config.runtime_overrides.prefilter_min_per_timeframe;
     let n_features_before_prefilter = features.names.len();
     if prefilter_top_k > 0 && features.names.len() > prefilter_top_k {
+        ensure_ranking_can_follow_stage1(&stage1)?;
         // The prefilter's inputs, assembled HERE so the function has no ambient
         // state. Two of them are new and both are behaviour changes:
         //
@@ -12206,7 +12242,7 @@ where
     let std::ops::Range {
         start: stage1_start,
         end: stage1_end,
-    } = stage1_row_range(total_rows, stage1_pct, stage1_window);
+    } = stage1;
     let stage1_len = stage1_end - stage1_start;
     funnel.stage1_evaluation_window = Some(crate::funnel_profile::Stage1EvaluationWindow {
         selection_rows: total_rows,
@@ -12815,19 +12851,15 @@ pub fn run_prefilter_ranking_audit_v1(
     // Use the same receipt-bound selection window as the CPU research cycle.
     let inputs = CanonicalDiscoveryRunInputs::with_research_holdout(input)?;
     let selection = inputs.selection();
-    let features = selection.features();
-    let ohlcv = selection.ohlcv();
-    let fit = stage1_row_range(
-        ohlcv.close.len(),
-        research_config
-            .runtime_overrides
-            .resolved_funnel_stage1_pct(),
-        research_config.runtime_overrides.stage1_window,
-    );
-    install_gene_stop_band_scale_for_dataset(
+    let rows = SearchRows::resolve(
+        selection.features(),
+        selection.ohlcv(),
         &research_config,
-        &slice_ohlcv(ohlcv, fit.start, fit.end),
-    );
+        inputs.full_research_training,
+    )?;
+    ensure_ranking_can_follow_stage1(&rows.stage1)?;
+    install_gene_stop_band_scale_for_dataset(&research_config, &rows.stage1_ohlcv());
+    let (features, ohlcv) = (&rows.features, &rows.ohlcv);
     let financial_geometry =
         resolve_prefilter_financial_geometry_v1(&research_config, ohlcv.close.last().copied());
     let available = features.names.len();
