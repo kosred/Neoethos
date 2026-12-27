@@ -75,7 +75,9 @@ def main():
             months.append(y)
             table.append(row)
     table, months = np.array(table), np.array(months)
-    whole = np.nanmean(table, 1)
+    # The broken weeks of late 2014 leave two months without any pair.
+    empty = np.isnan(table).all(1)
+    whole = np.where(empty, np.nan, np.nansum(table, 1) / np.maximum((~np.isnan(table)).sum(1), 1))
     t = lambda x: x.mean() / x.std(ddof=1) * np.sqrt(len(x))
     show = lambda x: f"{len(x):3d} months, net {x.mean():+6.2f} bp a month, t {t(x):+.2f}, won {np.mean(x > 0):.0%}"
     ok = ~np.isnan(whole)
