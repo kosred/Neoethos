@@ -13291,10 +13291,14 @@ fn prefilter_features_with_ranking(
             .filter(|&&row| values.get(row).is_some_and(|v| v.abs() == 1.0))
             .count()
     };
+    let decided_long = decided(&labels);
     let decided_short = short_labels.as_deref().map_or(0, decided);
-    if decided(&labels).max(decided_short) < MIN_DECIDED_FIRST_PASSAGE_LABELS {
+    if decided_long.max(decided_short) < MIN_DECIDED_FIRST_PASSAGE_LABELS {
         tracing::error!(
             target: "neoethos_search::prefilter",
+            // The two counts that decided this; the label_* counts cover all rows.
+            fit_decided_long = decided_long,
+            fit_decided_short = decided_short,
             label_up = census.label_up,
             label_down = census.label_down,
             label_vertical = census.label_vertical,
@@ -13304,7 +13308,7 @@ fn prefilter_features_with_ranking(
             sl_atr_mult = spec.sl_atr_mult,
             rr = spec.rr,
             max_hold_bars = spec.max_hold_bars,
-            "first-passage label is degenerate — almost no bar reached either barrier inside \
+            "first-passage label is degenerate — almost no fit-window bar reached either barrier inside \
              the horizon. Ranking falls back to the 1-bar FORWARD RETURN (the pre-2026-08-09 \
              target). Check the barrier geometry against this timeframe's ATR before reading \
              anything into this run's feature selection."
