@@ -233,6 +233,13 @@ fn main() -> Result<()> {
     // The same process-wide installs as `neoethos-cli` and the desktop app.
     // Without them features stay un-normalized and many knobs keep defaults.
     neoethos_search::install_search_runtime_overrides_from_settings(&settings);
+    // A shared signature file would carry genes from one control into the next.
+    ensure!(
+        neoethos_search::current_seen_signature_memory_runtime_overrides()
+            .file_path
+            .is_none(),
+        "a control needs models.seen_signature_runtime.file_path unset"
+    );
     neoethos_core::system::install_hardware_runtime_overrides_from_settings(&settings);
     neoethos_data::install_data_runtime_overrides(settings.models.data_runtime.normalize_features);
 
