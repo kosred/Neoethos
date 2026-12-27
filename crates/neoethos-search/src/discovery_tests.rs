@@ -2452,6 +2452,88 @@ fn prefilter_per_timeframe_quota_rescues_multitimeframe_features() {
     );
 }
 
+/// Five columns that copy the alternating label sign, `probe` exactly and the
+/// others less well. `probe` has no value on the last `late_gap` bars.
+fn late_gap_frame(timestamps: Vec<i64>, late_gap: usize) -> FeatureFrame {
+    let n = timestamps.len();
+    let names = ["probe", "base_b", "base_c", "base_d", "base_e"]
+        .map(String::from)
+        .to_vec();
+    let data = ndarray::Array2::from_shape_fn((n, names.len()), |(i, j)| {
+        let sign = if i % 2 == 0 { 1.0f64 } else { -1.0 };
+        match j {
+            0 if i + late_gap >= n => f64::NAN,
+            0 => sign,
+            // Column j flips every (8 - j)th sign.
+            _ if i % (8 - j) == 0 => -sign,
+            _ => sign,
+        }
+    });
+    neoethos_data::test_fixtures::ctrader_test_feature_frame_from_matrix(timestamps, names, data)
+        .expect("valid f64 late-gap fixture")
+}
+
+#[test]
+fn prefilter_coverage_gate_ignores_rows_after_the_fit_window() {
+    use neoethos_data::core::features::{FeatureCellValidity, FeatureColumnF64};
+    // 2,400 bars, fit window = the first 600. 48 late bars without a value
+    // leave 98.0% coverage over the whole column, 49 leave 97.96%.
+    let passes = |late_gap: usize| {
+        let mut validity = vec![FeatureCellValidity::Valid; 2_400];
+        validity[2_400 - late_gap..].fill(FeatureCellValidity::NonFinite);
+        let values = validity
+            .iter()
+            .map(|v| if v.is_valid() { 1.0 } else { f64::NAN })
+            .collect();
+        let column = FeatureColumnF64::new("probe".to_string(), values, validity)
+            .expect("valid f64 late-gap column");
+        post_warmup_coverage(&column, 600) >= PREFILTER_MIN_POST_WARMUP_COVERAGE
+    };
+    assert_eq!(passes(48), passes(49));
+}
+
+#[test]
+fn prefilter_selection_ignores_rows_after_the_fit_window() {
+    let (timestamps, ohlcv) = alternating_close_ohlcv(2_400);
+    let spec = PrefilterSpec {
+        insample_frac: 0.25,
+        ..plain_prefilter_spec(3, 0)
+    };
+    let selected = |late_gap: usize| {
+        let frame = late_gap_frame(timestamps.clone(), late_gap);
+        let (kept, _) = prefilter_features(&frame, &ohlcv, &spec).expect("prefilter succeeds");
+        kept.names
+    };
+    assert_eq!(selected(48), selected(49));
+    assert!(selected(49).iter().any(|name| name == "probe"));
+}
+
+#[test]
+fn prefilter_label_fallback_ignores_rows_after_the_fit_window() {
+    let (timestamps, quiet) = alternating_close_ohlcv(2_400);
+    // Same first 600 bars; afterwards `trending` rises 1% per bar, so only
+    // its later bars reach a barrier.
+    let mut trending = quiet.clone();
+    for i in 600..2_400 {
+        let close = trending.close[i - 1] * 1.01;
+        trending.open[i] = close;
+        trending.high[i] = close;
+        trending.low[i] = close;
+        trending.close[i] = close;
+    }
+    let spec = PrefilterSpec {
+        insample_frac: 0.25,
+        sl_atr_mult: 3.0,
+        ..plain_prefilter_spec(3, 0)
+    };
+    let frame = late_gap_frame(timestamps, 0);
+    let run = |ohlcv: &Ohlcv| {
+        let (kept, census) = prefilter_features(&frame, ohlcv, &spec).expect("prefilter succeeds");
+        (census.label_fell_back_to_forward_return, kept.names)
+    };
+    assert_eq!(run(&quiet), run(&trending));
+}
+
 /// Synthetic block fixture for the volatility-decoupling tests: bars
 /// alternate between NARROW-range blocks (decided labels, drift sign known)
 /// and WIDE-range blocks (vertical labels), so a range/volatility proxy

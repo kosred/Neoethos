@@ -13193,8 +13193,8 @@ fn prefilter_features(
     Ok((frame, census))
 }
 
-/// Smallest share of bars, counted from a column's first valid bar, on which
-/// it must have a value to enter the search vocabulary.
+/// Smallest share of fit-window bars, counted from a column's first valid bar,
+/// on which it must have a value to enter the search vocabulary.
 ///
 /// Signal evaluation treats a bar as tradeable only if EVERY column of the gene
 /// is valid there. Outputs that exist only on some bars (one-sided trailing
@@ -13202,11 +13202,15 @@ fn prefilter_features(
 /// EURUSD H1 the median candidate could trade on about a tenth of the bars.
 const PREFILTER_MIN_POST_WARMUP_COVERAGE: f64 = 0.98;
 
-fn post_warmup_coverage(column: &neoethos_data::FeatureColumnF64) -> f64 {
-    let Some(first) = column.validity.iter().position(|v| v.is_valid()) else {
+/// Share of valid bars from the column's first valid one. Only the first
+/// `fit_rows` bars count, so bars after the fit window cannot decide which
+/// columns the search sees.
+fn post_warmup_coverage(column: &neoethos_data::FeatureColumnF64, fit_rows: usize) -> f64 {
+    let window = &column.validity[..fit_rows.min(column.validity.len())];
+    let Some(first) = window.iter().position(|v| v.is_valid()) else {
         return 0.0;
     };
-    let tail = &column.validity[first..];
+    let tail = &window[first..];
     tail.iter().filter(|v| v.is_valid()).count() as f64 / tail.len() as f64
 }
 
@@ -13278,9 +13282,17 @@ fn prefilter_features_with_ranking(
     // way is NOT evidence about the objective's label.
     // Both directions must be degenerate before falling back — one side can be
     // starved by an asymmetric barrier pair while the other decides plenty.
-    let decided_long = census.label_up + census.label_down;
-    let decided_short = census.label_short_win + census.label_short_loss;
-    if decided_long.max(decided_short) < MIN_DECIDED_FIRST_PASSAGE_LABELS {
+    // Only fit-window rows count: later bars must not switch the target.
+    let (windows, folds_available) = prefilter_fit_windows(n_rows, spec);
+    let decided = |values: &[f64]| {
+        windows
+            .iter()
+            .flatten()
+            .filter(|&&row| values.get(row).is_some_and(|v| v.abs() == 1.0))
+            .count()
+    };
+    let decided_short = short_labels.as_deref().map_or(0, decided);
+    if decided(&labels).max(decided_short) < MIN_DECIDED_FIRST_PASSAGE_LABELS {
         tracing::error!(
             target: "neoethos_search::prefilter",
             label_up = census.label_up,
@@ -13319,7 +13331,6 @@ fn prefilter_features_with_ranking(
     // to multiply this full column scan by up to eight while still failing the
     // requirement for a truly nested feature-selection estimate. CPCV/PBO stays
     // in the post-GA validation path, where it evaluates actual finalists.
-    let (windows, folds_available) = prefilter_fit_windows(n_rows, spec);
     census.refit_folds_used = windows.len();
     census.refit_folds_available = folds_available;
     let usable_selection_rows = windows.first().map_or(0, Vec::len);
@@ -13397,7 +13408,7 @@ fn prefilter_features_with_ranking(
                 low_coverage: false,
             };
         }
-        if post_warmup_coverage(col) < PREFILTER_MIN_POST_WARMUP_COVERAGE {
+        if post_warmup_coverage(col, usable_selection_rows) < PREFILTER_MIN_POST_WARMUP_COVERAGE {
             // A gene cannot signal on a bar where any of its columns has no
             // value, so one sparse column silences the whole gene there.
             return ColumnScore {
