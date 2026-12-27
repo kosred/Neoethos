@@ -1,0 +1,56 @@
+6658 days, 969 fund reports from 2006-06-13, empty 3
+weights up to the change are the same: True | later ones differ: True
+== invented prices without any pattern
+-- broker margin on swaps 0% a year
+TREND      +0.42 bp a day (t +1.14, Sharpe +0.28),  +1.1% a year without leverage, halves +0.59 +0.24, deepest fall -11.1% | t for overlapping days +1.13 -> FAIL
+VETO-TREND +0.13 bp a day (t +1.10, Sharpe +0.27),  +0.3% a year without leverage, halves +0.20 +0.06, deepest fall -5.3% | t for overlapping days +1.06 -> FAIL
+FADE       +0.18 bp a day (t +1.00, Sharpe +0.24),  +0.4% a year without leverage, halves +0.22 +0.14, deepest fall -6.2% | t for overlapping days +0.97 -> FAIL
+CARRY      +0.00 bp a day (t +nan, Sharpe +nan),  +0.0% a year without leverage, halves +0.00 +0.00, deepest fall 0.0% | t for overlapping days +0.00 -> FAIL
+VALUE      -0.38 bp a day (t -1.04, Sharpe -0.23),  -1.0% a year without leverage, halves -0.25 -0.51, deepest fall -34.4% | t for overlapping days -1.00 -> FAIL
+YEAR       +0.33 bp a day (t +0.90, Sharpe +0.20),  +0.8% a year without leverage, halves +0.27 +0.39, deepest fall -13.3% | t for overlapping days +0.89 -> FAIL
+ALL        -0.01 bp a day (t -0.11, Sharpe -0.02),  -0.0% a year without leverage, halves +0.01 -0.04, deepest fall -6.6% | t for overlapping days -0.10 -> FAIL
+-- broker margin on swaps 1% a year
+TREND      +0.00 bp a day (t +0.01, Sharpe +0.00),  +0.0% a year without leverage, halves +0.17 -0.16, deepest fall -13.7% | t for overlapping days +0.01 -> FAIL
+VETO-TREND +0.18 bp a day (t +1.45, Sharpe +0.35),  +0.4% a year without leverage, halves +0.25 +0.10, deepest fall -5.0% | t for overlapping days +1.40 -> FAIL
+FADE       +0.09 bp a day (t +0.48, Sharpe +0.12),  +0.2% a year without leverage, halves +0.11 +0.06, deepest fall -7.0% | t for overlapping days +0.47 -> FAIL
+CARRY      +0.00 bp a day (t +nan, Sharpe +nan),  +0.0% a year without leverage, halves +0.00 +0.00, deepest fall 0.0% | t for overlapping days +0.00 -> FAIL
+VALUE      -0.80 bp a day (t -2.19, Sharpe -0.49),  -2.0% a year without leverage, halves -0.67 -0.93, deepest fall -48.1% | t for overlapping days -2.10 -> FAIL
+YEAR       -0.09 bp a day (t -0.25, Sharpe -0.06),  -0.2% a year without leverage, halves -0.16 -0.02, deepest fall -17.3% | t for overlapping days -0.25 -> FAIL
+ALL        -0.14 bp a day (t -1.07, Sharpe -0.24),  -0.4% a year without leverage, halves -0.12 -0.17, deepest fall -10.1% | t for overlapping days -1.01 -> FAIL
+average size of all positions together, times the account: {'TREND': '1.0', 'VETO': '0.9', 'FADE': '0.2', 'CARRY': '0.0', 'VALUE': '1.0', 'YEAR': '1.0', 'ALL': '0.3'}
+== the same with planted year-long trends
+-- broker margin on swaps 0% a year
+TREND      +3.06 bp a day (t +8.34, Sharpe +2.04),  +7.7% a year without leverage, halves +3.24 +2.87, deepest fall -5.8% | t for overlapping days +8.16 -> PASS
+VETO-TREND -0.22 bp a day (t -1.80, Sharpe -0.44),  -0.6% a year without leverage, halves -0.20 -0.24, deepest fall -10.9% | t for overlapping days -1.75 -> FAIL
+FADE       +0.17 bp a day (t +0.93, Sharpe +0.23),  +0.4% a year without leverage, halves +0.49 -0.16, deepest fall -8.1% | t for overlapping days +0.89 -> FAIL
+CARRY      +0.00 bp a day (t +nan, Sharpe +nan),  +0.0% a year without leverage, halves +0.00 +0.00, deepest fall 0.0% | t for overlapping days +0.00 -> FAIL
+VALUE      -1.49 bp a day (t -4.10, Sharpe -0.91),  -3.8% a year without leverage, halves -0.92 -2.06, deepest fall -82.7% | t for overlapping days -3.93 -> FAIL
+YEAR       +2.76 bp a day (t +7.59, Sharpe +1.68),  +7.0% a year without leverage, halves +2.70 +2.83, deepest fall -11.4% | t for overlapping days +7.28 -> PASS
+ALL        +0.43 bp a day (t +3.33, Sharpe +0.74),  +1.1% a year without leverage, halves +0.59 +0.26, deepest fall -3.5% | t for overlapping days +3.21 -> PASS
+-- broker margin on swaps 1% a year
+TREND      +2.64 bp a day (t +7.21, Sharpe +1.76),  +6.7% a year without leverage, halves +2.82 +2.46, deepest fall -6.2% | t for overlapping days +7.05 -> PASS
+VETO-TREND -0.18 bp a day (t -1.45, Sharpe -0.35),  -0.4% a year without leverage, halves -0.16 -0.20, deepest fall -9.2% | t for overlapping days -1.42 -> FAIL
+FADE       +0.07 bp a day (t +0.41, Sharpe +0.10),  +0.2% a year without leverage, halves +0.38 -0.24, deepest fall -8.8% | t for overlapping days +0.39 -> FAIL
+CARRY      +0.00 bp a day (t +nan, Sharpe +nan),  +0.0% a year without leverage, halves +0.00 +0.00, deepest fall 0.0% | t for overlapping days +0.00 -> FAIL
+VALUE      -1.91 bp a day (t -5.25, Sharpe -1.16),  -4.8% a year without leverage, halves -1.35 -2.47, deepest fall -102.7% | t for overlapping days -5.03 -> FAIL
+YEAR       +2.35 bp a day (t +6.44, Sharpe +1.43),  +5.9% a year without leverage, halves +2.28 +2.41, deepest fall -12.9% | t for overlapping days +6.18 -> PASS
+ALL        +0.30 bp a day (t +2.37, Sharpe +0.53),  +0.8% a year without leverage, halves +0.46 +0.14, deepest fall -4.1% | t for overlapping days +2.28 -> FAIL
+average size of all positions together, times the account: {'TREND': '1.0', 'VETO': '0.9', 'FADE': '0.2', 'CARRY': '0.0', 'VALUE': '1.1', 'YEAR': '1.0', 'ALL': '0.3'}
+== real prices
+-- broker margin on swaps 0% a year
+TREND      +0.31 bp a day (t +0.51, Sharpe +0.13),  +0.8% a year without leverage, halves +0.98 -0.35, deepest fall -26.3% | t for overlapping days +0.53 -> FAIL
+VETO-TREND -0.14 bp a day (t -0.65, Sharpe -0.16),  -0.4% a year without leverage, halves -0.47 +0.18, deepest fall -13.2% | t for overlapping days -0.64 -> FAIL
+FADE       -0.11 bp a day (t -0.46, Sharpe -0.11),  -0.3% a year without leverage, halves -0.51 +0.29, deepest fall -14.1% | t for overlapping days -0.45 -> FAIL
+CARRY      +0.37 bp a day (t +1.08, Sharpe +0.24),  +0.9% a year without leverage, halves +0.61 +0.14, deepest fall -15.6% | t for overlapping days +1.07 -> FAIL
+VALUE      +0.13 bp a day (t +0.40, Sharpe +0.09),  +0.3% a year without leverage, halves +0.25 +0.01, deepest fall -14.9% | t for overlapping days +0.41 -> FAIL
+YEAR       -0.14 bp a day (t -0.42, Sharpe -0.09),  -0.4% a year without leverage, halves +0.10 -0.39, deepest fall -16.0% | t for overlapping days -0.42 -> FAIL
+ALL        +0.13 bp a day (t +0.72, Sharpe +0.16),  +0.3% a year without leverage, halves +0.33 -0.07, deepest fall -8.7% | t for overlapping days +0.73 -> FAIL
+-- broker margin on swaps 1% a year
+TREND      -0.15 bp a day (t -0.25, Sharpe -0.06),  -0.4% a year without leverage, halves +0.56 -0.86, deepest fall -38.4% | t for overlapping days -0.26 -> FAIL
+VETO-TREND -0.06 bp a day (t -0.28, Sharpe -0.07),  -0.2% a year without leverage, halves -0.38 +0.25, deepest fall -12.5% | t for overlapping days -0.28 -> FAIL
+FADE       -0.21 bp a day (t -0.89, Sharpe -0.22),  -0.5% a year without leverage, halves -0.61 +0.18, deepest fall -16.5% | t for overlapping days -0.87 -> FAIL
+CARRY      -0.06 bp a day (t -0.19, Sharpe -0.04),  -0.2% a year without leverage, halves +0.20 -0.33, deepest fall -19.6% | t for overlapping days -0.19 -> FAIL
+VALUE      -0.32 bp a day (t -0.99, Sharpe -0.22),  -0.8% a year without leverage, halves -0.17 -0.46, deepest fall -23.3% | t for overlapping days -1.00 -> FAIL
+YEAR       -0.59 bp a day (t -1.72, Sharpe -0.38),  -1.5% a year without leverage, halves -0.32 -0.85, deepest fall -37.0% | t for overlapping days -1.76 -> FAIL
+ALL        -0.11 bp a day (t -0.63, Sharpe -0.14),  -0.3% a year without leverage, halves +0.11 -0.33, deepest fall -12.8% | t for overlapping days -0.63 -> FAIL
+average size of all positions together, times the account: {'TREND': '1.2', 'VETO': '1.0', 'FADE': '0.3', 'CARRY': '1.1', 'VALUE': '1.1', 'YEAR': '1.1', 'ALL': '0.6'}
