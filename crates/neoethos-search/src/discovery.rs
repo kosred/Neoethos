@@ -16762,9 +16762,13 @@ where
             .iter()
             .map(|(candidate_idx, returns)| (*candidate_idx, unseen_returns(returns)))
             .collect();
+        // N is every candidate the search handed over, not only those whose
+        // returns reached the replay: the ones an earlier filter threw out were
+        // tries too. Genes the GA scored but did not hand over are still
+        // uncounted.
         match crate::deflated::LuckBenchmark::from_trials(
             trials.iter().map(|(_, returns)| returns.as_slice()),
-            trials.len(),
+            ga_returned_candidates,
         ) {
             Ok(luck) => {
                 let passed: std::collections::HashSet<usize> = trials
