@@ -11,6 +11,12 @@
 //! * `noisy`  - the oracle mixed with noise, correlation `RHO`. Measures how
 //!   strong an edge has to be before the chain keeps it.
 //! * `random` - pure noise. The chain must export nothing.
+//! * `rule`   - only for the synthetic twin market with a marked candle: the
+//!   sign of a body of at least 12 pips printed 1 to 6 bars ago, else 0.
+//!   Causal, so it separates "no feature shows the signal" from "the search
+//!   or the gates lose it". `TARGET` is the name prefix of the column to
+//!   replace (default `rsi`); a force-kept family such as `fp_` reaches the GA
+//!   whatever the prefilter thinks of it.
 //! * `real`   - no replacement (the ordinary run).
 //!
 //! Never trade its output: three of the four modes contain look-ahead or noise
@@ -25,7 +31,8 @@
 //! Variables (defaults): `MODE` oracle, `RHO` 0.1, `HORIZON` 24 bars,
 //! `START_MS` 2019-01-01, `END_MS` 2025-01-01 (later data stays sealed),
 //! `BASE` H1, `HIGHER` H4,D1, `POP` 200, `GENS` 1000, `MAX_HOURS` 1.0,
-//! `CONFIG_FILE` config.yaml, `LEDGER=1` to keep the per-trial return matrix.
+//! `CONFIG_FILE` config.yaml, `LEDGER=1` to keep the per-trial return matrix,
+//! `RANKING_AUDIT=1` to write the prefilter score table and stop before the GA.
 
 use std::io::BufRead;
 use std::path::{Path, PathBuf};
@@ -113,6 +120,16 @@ fn forward_return_z(ohlcv: &Ohlcv, horizon: usize) -> Vec<Option<f64>> {
         .collect()
 }
 
+/// Sign of the latest candle body of at least 12 pips printed 1 to 6 bars
+/// before `row`, else 0.
+fn marked_candle_rule(ohlcv: &Ohlcv, row: usize) -> f64 {
+    (1..=6usize)
+        .filter_map(|back| row.checked_sub(back))
+        .map(|at| ohlcv.close[at] - ohlcv.open[at])
+        .find(|body| body.abs() >= 0.0012)
+        .map_or(0.0, f64::signum)
+}
+
 fn replace_column(
     features: &mut FeatureFrame,
     ohlcv: &Ohlcv,
@@ -123,11 +140,12 @@ fn replace_column(
     if mode == "real" {
         return Ok(None);
     }
+    let prefix = env("TARGET", "rsi");
     let target = features
         .names
         .iter()
-        .position(|name| name.to_ascii_lowercase().starts_with("rsi"))
-        .context("no base RSI column to replace")?;
+        .position(|name| name.to_ascii_lowercase().starts_with(&prefix))
+        .with_context(|| format!("no base column starting with {prefix} to replace"))?;
     let z = forward_return_z(ohlcv, horizon);
     let valid: Vec<f64> = z.iter().flatten().copied().collect();
     let mean = valid.iter().sum::<f64>() / valid.len() as f64;
@@ -135,10 +153,12 @@ fn replace_column(
     let mut rng = StdRng::seed_from_u64(20261226);
     let values: Vec<Option<f64>> = z
         .iter()
-        .map(|item| {
+        .enumerate()
+        .map(|(row, item)| {
             let noise = normal(&mut rng);
             match mode {
                 "random" => Some(noise),
+                "rule" => Some(marked_candle_rule(ohlcv, row)),
                 "oracle" => item.map(|v| (v - mean) / sd),
                 "noisy" => item.map(|v| rho * (v - mean) / sd + (1.0 - rho * rho).sqrt() * noise),
                 _ => None,
@@ -196,6 +216,11 @@ fn main() -> Result<()> {
         settings.models.discovery_mode = mode_name.clone();
         settings.system.trading_mode = mode_name;
     }
+    // Set before anything reads the settings: the normalizer and Stage 1 must
+    // see the same share.
+    if let Ok(stage1) = std::env::var("STAGE1") {
+        settings.models.discovery_runtime.funnel_stage1_pct = stage1.parse()?;
+    }
     // The same process-wide installs as `neoethos-cli` and the desktop app.
     // Without them features stay un-normalized and many knobs keep defaults.
     neoethos_search::install_search_runtime_overrides_from_settings(&settings);
@@ -251,9 +276,10 @@ fn main() -> Result<()> {
 
     let dataset = load_symbol_dataset_with_timeframes(root.path(), "EURUSD", &timeframes)?;
     let base_frame = dataset.canonical_frame(&base)?;
-    // Same feature recipe as the CPU research path of `neoethos-cli`:
-    // train-only (first 80%) robust normalization and RollingValidityV5.
-    let feature_options = FeatureBuildOptions {
+    // Same feature recipe as the CPU research path of `neoethos-cli`: the split
+    // at 80%, robust normalization fitted on the Stage-1 rows, and
+    // RollingValidityV5.
+    let mut feature_options = FeatureBuildOptions {
         higher_tfs: higher.iter().map(|s| s.to_string()).collect(),
         normalization_training_rows: Some(
             neoethos_search::canonical_discovery_normalization_training_rows(
@@ -264,6 +290,17 @@ fn main() -> Result<()> {
         quantitative_semantics: QuantitativeFeatureSemantics::RollingValidityV5,
         ..FeatureBuildOptions::default()
     };
+    neoethos_search::fit_discovery_normalization_on_stage1_rows(
+        &mut feature_options,
+        &settings,
+        &base,
+        None,
+        base_frame
+            .ohlcv()
+            .timestamp
+            .as_deref()
+            .context("base timestamps")?,
+    )?;
     let mut features =
         prepare_multitimeframe_features_with_options(&dataset, &base, &feature_options)?;
     let replaced = replace_column(&mut features, base_frame.ohlcv(), &mode, rho, horizon)?;
@@ -318,9 +355,6 @@ fn main() -> Result<()> {
     config.max_hours = env("MAX_HOURS", "1.0").parse()?;
     config.discovery_ledger_enabled = env("LEDGER", "0") == "1";
     config.discovery_ledger_cache_dir = out_dir.join("ledger").display().to_string();
-    if let Ok(stage1) = std::env::var("STAGE1") {
-        config.runtime_overrides.funnel_stage1_pct = stage1.parse()?;
-    }
     let config = config.apply_mode_overrides();
     println!(
         "config: mode={:?} pop={} gens={} candidates={} portfolio={} risk={}..{} stage1={} wf={} cpcv={} max_pbo={} prop_min_pass={}",
@@ -339,6 +373,16 @@ fn main() -> Result<()> {
     );
 
     let tag = format!("{mode}-{rho}");
+    if std::env::var("RANKING_AUDIT").is_ok() {
+        let path = out_dir.join(format!("{tag}-prefilter-ranking.json"));
+        // The audit ends with its own typed error to stop before the GA.
+        if let Err(error) = neoethos_search::discovery::run_prefilter_ranking_audit_v1(
+            &input, &config, &contract, &path,
+        ) {
+            println!("ranking audit: {error}");
+        }
+        return Ok(());
+    }
     let oos_path = out_dir.join(format!("{tag}-oos.json"));
     let _ = std::fs::remove_file(&oos_path);
     let research =
