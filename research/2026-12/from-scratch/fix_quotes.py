@@ -28,22 +28,31 @@ def moments(day):
 
 
 def fills(sec, bid, ask, when):
-    """Market and patient fill for a buy and for a sell at one moment, or None without fresh quotes."""
-    quote = lambda t: np.searchsorted(sec, t)
-    first, now, last = quote(when - WAIT + 1), quote(when + 1), quote(when + WAIT)
-    for i, t in ((first, when - WAIT + 1), (now, when + 1), (last, when + WAIT)):
-        if i >= len(sec) or sec[i] - t > LATE:
-            return None
-    bought = np.flatnonzero(ask[first : last + 1] <= bid[first])
-    sold = np.flatnonzero(bid[first : last + 1] >= ask[first])
-    return {
-        "mid": (bid[now] + ask[now]) / 2, "buy_market": ask[now], "sell_market": bid[now],
-        "buy_passive": bid[first] if len(bought) else ask[last], "sell_passive": ask[first] if len(sold) else bid[last],
-        "buy_waited": len(bought) > 0, "sell_waited": len(sold) > 0,
-    }
+    """Market and patient fill for a buy and for a sell at one moment. Empty where no fresh quote exists.
+    A limit counts only until the deadline; a later quote can only fill the market order that replaces it."""
+    def fresh(t):
+        i = np.searchsorted(sec, t)
+        return i if i < len(sec) and sec[i] - t <= LATE else None
+
+    out = {}
+    now, posted, last = fresh(when + 1), fresh(when - WAIT + 1), fresh(when + WAIT)
+    if now is not None:
+        out.update(mid=(bid[now] + ask[now]) / 2, buy_market=ask[now], sell_market=bid[now])
+    if posted is not None:
+        waiting = slice(posted, np.searchsorted(sec, when + WAIT, side="right"))
+        for name, ours, hit, chase in (
+            ("buy", bid[posted], ask[waiting] <= bid[posted], ask),
+            ("sell", ask[posted], bid[waiting] >= ask[posted], bid),
+        ):
+            if hit.any():
+                out[f"{name}_passive"], out[f"{name}_waited"] = ours, 1.0
+            elif last is not None:
+                out[f"{name}_passive"], out[f"{name}_waited"] = chase[last], 0.0
+    return out
 
 
-def collect(target):
+def collect(target, also=lambda pair, month, sec, bid, ask: None):
+    """`also` sees every month of quotes too, so other tests need no second download."""
     rows = []
     for pair in PAIRS:
         kept = None
@@ -58,6 +67,7 @@ def collect(target):
             kept = ticks[ticks.index >= ticks.index[-1] - pd.Timedelta(days=4)]
             sec = joined.index.astype("datetime64[us]").astype(np.int64).to_numpy() / 1e6
             bid, ask = joined.bid.to_numpy(), joined.ask.to_numpy()
+            also(pair, month, sec, bid, ask)
             for day in pd.date_range(month.start_time, month.end_time.normalize(), freq="B"):
                 for name, when in moments(day).items():
                     got = fills(sec, bid, ask, when)
@@ -79,7 +89,8 @@ def describe(x):
 
 def report(source):
     table = pd.read_csv(source).pivot(index=["pair", "day"], columns="moment")
-    result = {}
+    result, waited = {}, []
+    get_waited = lambda side, moment: table[f"{side}_waited"][moment].to_numpy(float)
     for fill in ("mid", "market", "passive"):
         parts = []
         for side, start, end in LEGS:
@@ -88,9 +99,11 @@ def report(source):
             buy, sell = ("mid", "mid") if fill == "mid" else ("buy", "sell")
             enter = np.where(sign > 0, get(buy, start), get(sell, start))
             leave = np.where(sign > 0, get(sell, end), get(buy, end))
+            if fill == "passive":
+                waited += [np.where(sign > 0, get_waited("buy", start), get_waited("sell", start)), np.where(sign > 0, get_waited("sell", end), get_waited("buy", end))]
             parts.append(pd.Series(sign * (leave / enter - 1) * 1e4, index=table.index))
         result[fill] = pd.concat(parts, axis=1)
-    whole = result["mid"].notna().all(axis=1)
+    whole = pd.concat(result.values(), axis=1).notna().all(axis=1)
     print(f"{whole.sum()} pair-days with all four legs, {(~whole).sum()} left out")
     mid = result["mid"][whole]
     print("by the middle price:", describe(mid.sum(axis=1).groupby("day").mean())[1])
@@ -105,8 +118,8 @@ def report(source):
             half = len(days) // 2
             ok = t >= 2.5 and days.iloc[:half].mean() > 0 and days.iloc[half:].mean() > 0 and (pairs > 0).sum() >= 3
             print(f"  commission {commission}: {text}, pairs {pairs.round(2).to_dict()} -> {'PASS' if ok else 'FAIL'}")
-    waited = pd.read_csv(source)
-    print("limit orders filled:", waited[["buy_waited", "sell_waited"]].mean().round(3).to_dict())
+    orders = np.array(waited)[:, whole.to_numpy()]
+    print(f"limit orders of the eight sides we need: {orders.size}, filled in time {np.mean(orders):.1%}")
 
 
 if __name__ == "__main__":
