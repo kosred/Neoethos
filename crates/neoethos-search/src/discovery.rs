@@ -11934,7 +11934,7 @@ where
     // "the configuration said no".
     {
         let pip_value_per_lot = config
-            .evaluation_config(ohlcv.close[rows.stage1.clone()].last().copied())
+            .evaluation_config(rows.stage1_ohlcv().close.last().copied())
             .pip_value_per_lot;
         let inputs = crate::run_identity::payoff_inputs_for_config(config, pip_value_per_lot);
         match crate::run_identity::assert_payoff_floor_reachable(
