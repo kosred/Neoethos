@@ -10,9 +10,14 @@ if [ ! -f now.npy ]; then
   python3 "$here/chunks.py" $charts; mkdir -p raw
   while read -r tf k from to; do
     [ -f raw/${tf}_$k/names.txt ] && continue
-    rm -rf raw/${tf}_$k
-    (cd "$repo" && RUST_LOG=error CONFIG_FILE=$data/config_raw.yaml CSV_DIR=$data/csv BASE=$tf HIGHER= MODE=oracle START_MS=$from END_MS=$to \
-      EXPORT_AT=$data/at/${tf}_$k.txt OUT_DIR=$data/raw/${tf}_$k target/release/examples/positive_control < /dev/null 2>&1 | tail -1)
+    # an indicator that divides by zero somewhere in the warm-up stops the engine: then start 1,000 bars later, 9,000 to 7,000 remain
+    for later in 0 1000 2000 3000; do
+      rm -rf raw/${tf}_$k
+      start=$(awk -F, -v from=$from -v later=$later 'NR > 1 && $1 >= from { if (n++ == later) { print $1; exit } }' csv/$tf.csv)
+      (cd "$repo" && RUST_LOG=error CONFIG_FILE=$data/config_raw.yaml CSV_DIR=$data/csv BASE=$tf HIGHER= MODE=oracle START_MS=$start END_MS=$to \
+        EXPORT_AT=$data/at/${tf}_$k.txt OUT_DIR=$data/raw/${tf}_$k target/release/examples/positive_control < /dev/null 2>&1 | tail -1)
+      [ -f raw/${tf}_$k/names.txt ] && break
+    done
   done < chunks.txt
   python3 "$here/features.py" . "$first" ${STATES:+--here} && python3 "$here/lines.py" build . && rm -r raw
 fi

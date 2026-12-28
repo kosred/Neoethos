@@ -35,3 +35,6 @@ the time while the market climbs, just as wrong while it falls and noise sideway
 
 **Its price, said before:** a situation has a third of the hours. So its search sees only stronger signals, and luck reaches higher. A
 planted signal of 60% that spoke in 15% of the hours was not found. **Expected:** 50 to 52% and no money.
+
+**While it ran, before any vote was read:** on NZDUSD the engine stopped at one M5 block, because the indicator `vidya` divided by zero at bar 661 of its
+warm-up. That block now starts 1,000 bars later, 9,000 bars of warm-up remain (`build.sh`).
