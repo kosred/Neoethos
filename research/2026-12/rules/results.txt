@@ -28,3 +28,12 @@ count.py at d5cd7bcd (sha256 d409183f...), our EURUSD M1 2012-2019 (rows sha256 
     IF avg5- night-out+ yesterday+          THEN up 52.6%, z 7.08, 18373 moves, 1977 days, a move in 66% of starts
     IF avg5- avg60- night-out+              THEN up 53.7%, z 6.82, 8671 moves, 1895 days, a move in 65% of starts
     IF avg15- night-out+                    THEN up 52.5%, z 6.76, 17978 moves, 1989 days, a move in 66% of starts
+
+Against Ariadne's HistData count (da4b4e89, scripts/research/hist85/main-all.csv), rule fixed before I saw it: my 129 pairs with p_z <= .025.
+  129 of 129 lean the same way there, 112 also pass there. Not there: 4377 4383 4402 4404 4410 6810 7344 19818 19863 19944 19980 20466 59294 59298 59310 78732 85293
+  Correlation of the shares over 970 pairs: 0.94
+Below the 5- and 30-minute averages, by place (up share, moves; the last row is what is left after the two sides, so it holds unknown nights too):
+                               ours              HistData
+  above the night range    53.6% of 11,067   53.4% of 11,217
+  below the night range    50.3% of 15,952   50.3% of 16,245
+  inside or unknown        50.4% of 16,464   50.8% of 16,633
