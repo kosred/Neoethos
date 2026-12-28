@@ -26,23 +26,28 @@ PATHS = ("no entry", "target", "stop", "time", "unresolved")
 
 
 @njit
-def follow(us, bid, ask, i, end, side, stop, target):
+def follow(us, bid, ask, i, end, side, stop, target, trail=0.0, even=0.0):
     """The trade opened at quote i, at the side that pays. The target fills at its price once the quote we would get
     reaches it, the stop at the quote that broke it, everything else at the first quote from `end` on. Returns pips, times
     of entry and exit, the path as in PATHS, the longest hole in the quotes in seconds and the best gain before the exit.
-    Without a later quote the trade stays open: unresolved, which is not the same as no entry."""
-    price, hole, best = (ask[i] if side > 0 else bid[i]), 0.0, -np.inf
+    Without a later quote the trade stays open: unresolved, which is not the same as no entry.
+    With `trail` the stop follows the best gain at that distance, with `even` it moves to the entry after that gain."""
+    price, hole, best, floor = (ask[i] if side > 0 else bid[i]), 0.0, -np.inf, -stop
     for k in range(i, len(us)):
         gain = side * ((bid[k] if side > 0 else ask[k]) - price) / PIP
         if k > i:
             hole = max(hole, (us[k] - us[k - 1]) / SECOND)
         if us[k] >= end:
             return gain, us[i], us[k], 3, hole, best
-        if gain <= -stop + 1e-6:
+        if gain <= floor + 1e-6:
             return gain, us[i], us[k], 2, hole, best
         if gain >= target - 1e-6:
             return target, us[i], us[k], 1, hole, target
         best = max(best, gain)
+        if trail > 0:
+            floor = max(floor, best - trail)
+        if 0 < even <= best:
+            floor = max(floor, 0.0)
     return np.nan, us[i], 0, 4, hole, best
 
 
