@@ -15,7 +15,7 @@ from library import tstat
 
 GOAL, STOP, HOLD, PIP = 8.0, 5.0, 60, 1e-4
 WINDOWS = (5, 15, 30, 60)
-WIN, LOSS, TIME = 0, 1, 2
+WIN, LOSS, TIME, OPEN, NONE = range(5)  # OPEN: entered and never closed in the data, NONE: no price at the entry
 REPLAY, HALF = "2020-01-01", "2022-07-01"
 
 
@@ -53,37 +53,36 @@ def features(m, t, day, clock):
 
 def outcomes(minute, enter, leave, t, end, side):
     """Pips before costs of a trade opened at `t` at the price `enter`, and closed on the `leave` bars (open, high, low, close).
-    The stop comes first in a shared minute. After a gap the first open fills, however far beyond the stop."""
+    The stop comes first in a shared minute. After any missing minute, also across the end, the trade closes at the first
+    open: the whole loss, a gain of at most the goal. `done` is the first minute with a free hand again."""
     o, h, l, c = leave
     at = np.searchsorted(minute, t)
-    real = (at < len(minute)) & (minute[np.minimum(at, len(minute) - 1)] == t)
-    pips, how = np.full(len(t), np.nan), np.full(len(t), -1)
+    entered = (at < len(minute)) & (minute[np.minimum(at, len(minute) - 1)] == t)
+    pips, how = np.full(len(t), np.nan), np.where(entered, OPEN, NONE)
     tie, gap, done = np.zeros(len(t), bool), np.zeros(len(t), bool), np.full(len(t), -1)
-    live, base = np.flatnonzero(real), enter[np.minimum(at, len(minute) - 1)]
+    live, base = np.flatnonzero(entered), enter[np.minimum(at, len(minute) - 1)]
+
+    def close(rows, value, when):
+        pips[rows], done[rows] = value, when
+        how[rows] = np.where(np.round(value, 2) >= GOAL, WIN, np.where(np.round(value, 2) <= -STOP, LOSS, TIME))
+
     for n in range(HOLD + 1):
-        if not len(live):
-            break
+        live = live[at[live] + n < len(minute)]
         b = at[live] + n
-        gone = b >= len(minute)
-        live, b = live[~gone], b[~gone]
-        late = minute[b] >= end[live]
-        x, y = live[late], b[late]
-        whole = minute[y - 1] == end[x] - 1
-        pips[x] = side * (np.where(whole, c[y - 1], o[y]) - base[x]) / PIP
-        how[x], done[x] = TIME, np.where(whole, end[x], minute[y])
-        gap[x] |= ~whole
-        live, b = live[~late], b[~late]
         price = lambda v: side * (v[b] - base[live]) / PIP
-        first, best, worst = price(o), price(h if side > 0 else l), price(l if side > 0 else h)
-        skipped = (n > 0) & (minute[b] != minute[np.maximum(b - 1, 0)] + 1)
-        gap[live] |= skipped
-        up, down = np.round(best, 2) >= GOAL, np.round(worst, 2) <= -STOP
-        jump = (n > 0) & ((np.round(first, 2) >= GOAL) | (np.round(first, 2) <= -STOP))
-        result = np.where(jump, np.minimum(first, GOAL), np.where(down, -STOP, np.where(up, GOAL, np.nan)))
-        over = np.isfinite(result)
-        x = live[over]
-        pips[x], how[x], done[x] = result[over], np.where(result[over] > 0, WIN, LOSS), minute[b[over]] + 1
-        tie[x] = (up & down & ~jump)[over]
+        first = np.minimum(price(o), GOAL)
+        skipped = minute[b] != t[live] + n
+        # A spread wider than the stop is a loss at the entry itself.
+        now = skipped | (np.round(first, 2) <= -STOP) | (np.round(first, 2) >= GOAL)
+        close(live[now], first[now], minute[b[now]] + 1)
+        gap[live[skipped]] = True
+        live, b = live[~now], b[~now]
+        best, worst = price(h if side > 0 else l), price(l if side > 0 else h)
+        up, down, last = np.round(best, 2) >= GOAL, np.round(worst, 2) <= -STOP, minute[b] == end[live] - 1
+        value = np.where(down, -STOP, np.where(up, GOAL, price(c)))
+        over = up | down | last
+        tie[live[up & down]] = True
+        close(live[over], value[over], minute[b[over]] + 1)
         live = live[~over]
     return pips, how, tie, gap, done
 
@@ -119,11 +118,15 @@ def one_at_a_time(t, done, chosen):
     keep, free = np.zeros(len(t), bool), -1
     for i in np.flatnonzero(chosen):
         if t[i] >= free:
-            keep[i], free = True, done[i]
+            # A trade that never closed keeps the hand busy for good.
+            keep[i], free = True, done[i] if done[i] >= 0 else np.inf
     return keep
 
 
 def money(name, net, day, days, half):
+    if not np.isfinite(net).all():
+        print(f"  {name}: INVALID, {np.sum(~np.isfinite(net))} trades never closed")
+        return False
     daily = pd.Series(net).groupby(day).sum().reindex(days, fill_value=0.0)
     a, b, t = daily[daily.index < half].mean(), daily[daily.index >= half].mean(), tstat(daily.to_numpy())
     ok = net.mean() > 0 and t >= 2.5 and a > 0 and b > 0
@@ -131,58 +134,63 @@ def money(name, net, day, days, half):
     return ok
 
 
+def taken(sides, side):
+    """The outcome of the side we chose, field by field."""
+    return [np.where(side > 0, a, b) for a, b in zip(sides[1], sides[-1])]
+
+
 def study(m, quotes=None):
-    minute = m[0]
     t, end, day, clock = starts("2012-01-02", "2024-12-31")
     even, odd = features(m, t, day, clock)
-    sides = {s: outcomes(minute, m[1], m[1:], t, end, s) for s in (1, -1)}
-    long, short = sides[1][0], sides[-1][0]
     ready = np.isfinite(odd).all(1)
-    priced = np.isfinite(long) & np.isfinite(short)
-    use, before = ready & priced, day < REPLAY
-    print(f"{len(t)} scheduled starts, {np.sum(~ready)} without history, {np.sum(ready & ~priced)} without an entry or exit price")
-    beta, scale = fit(even[use & before], odd[use & before], long[use & before], short[use & before])
+    before = day < REPLAY
+    cut = np.searchsorted(m[0], int(pd.Timestamp(REPLAY).timestamp() // 60))
+    # Prices of the replay never close, and so never teach, a trade of the development years.
+    halves = {True: [x[:cut] for x in m], False: [x[cut:] for x in m]}
+    sides = {}
+    for s in (1, -1):
+        early, late = (outcomes(halves[k][0], halves[k][1], halves[k][1:], t, end, s) for k in (True, False))
+        sides[s] = [np.where(before, a, b) for a, b in zip(early, late)]
+    long, short = sides[1], sides[-1]
+    use = ready & np.isfinite(long[0]) & np.isfinite(short[0])
+    print(f"{len(t)} scheduled starts, {np.sum(~ready)} without history, {np.sum(ready & (long[1] == NONE))} without a price at the entry, {np.sum(ready & (long[1] == OPEN))} never closed")
+    learn = use & before
+    beta, scale = fit(even[learn], odd[learn], long[0][learn], short[0][learn])
     score = np.full(len(t), np.nan)
     score[ready] = design(even[ready], odd[ready], scale)[0] @ beta
-    bar = np.quantile(np.abs(score[use & before]), 0.9)
+    bar = np.quantile(np.abs(score[learn]), 0.9)
+    signal, side = ready & (np.abs(np.nan_to_num(score)) > bar), np.sign(score)
     names = [f"{kind}_{w}" for w in WINDOWS for kind in ("move", "place")] + ["score"]
-    passed = []
     for label, part in (("development 2012-2019 (fitted here, not evidence)", before), ("replay 2020-2024", ~before)):
         print(f"== {label}")
-        events = use & part & ((sides[1][1] == WIN) | (sides[-1][1] == WIN))
-        seen, p = flips(day[events], sides[1][1][events] == WIN, np.column_stack([odd, score])[events])
-        print("  up against down, each input with its chance over all of them: " + ", ".join(f"{n} {s:.1f} ({q:.3f})" for n, s, q in zip(names, seen, p)))
-        chosen = ready & part & (np.abs(score) > bar)
-        side = np.sign(score)
-        pick = lambda i: np.where(side > 0, sides[1][i], sides[-1][i])
-        pips, how, tie, gap, done = (pick(i) for i in range(5))
-        other = np.where(side > 0, sides[-1][1], sides[1][1])
-        lost = chosen & ~priced
-        chosen &= priced
+        days, half = pd.DatetimeIndex(np.unique(day[part])), "2016-01-01" if part is before else HALF
+        events = use & part & ((long[1] == WIN) | (short[1] == WIN))
+        seen, p = flips(day[events], long[1][events] == WIN, np.column_stack([odd, score])[events])
+        print("  up against down, each input with its chance over all of them: " + ", ".join(f"{n} {x:.1f} ({q:.3f})" for n, x, q in zip(names, seen, p)))
+        pips, how, tie, gap, done = taken(sides, side)
+        other = np.where(side > 0, short[1], long[1])
+        chosen = signal & part & (how != NONE)
         event = chosen & ((how == WIN) | (other == WIN))
-        q, a = event.sum() / chosen.sum(), np.mean(how[event] == WIN)
-        rest = pips[chosen & ~event].mean()
+        q, right = event.sum() / chosen.sum(), np.mean(how[event] == WIN)
+        rest, lost = np.mean(pips[chosen & ~event]), -np.mean(pips[event & (how != WIN)])
         print(
-            f"  chosen {chosen.sum()} of {np.sum(use & part)} ({lost.sum()} more had no price): moves {q:.1%} against {np.sum(events) / np.sum(use & part):.1%} of all starts, right side {a:.1%}, "
-            f"needed {((1 - (1 - q) * rest) / q + STOP) / (GOAL + STOP):.1%}, outside moves {rest:+.2f} | shared minute {tie[chosen].sum()}, through a gap {gap[chosen].sum()}"
+            f"  chosen {np.sum(signal & part)} of {np.sum(ready & part)}, {np.sum(signal & part & (how == NONE))} without a price at the entry: moves {q:.1%} against {events.sum() / np.sum(use & part):.1%} of all starts, right side {right:.1%}, "
+            f"needed {(lost + (1 - (1 - q) * rest) / q) / (GOAL + lost):.1%} | wrong side loses {lost:.2f}, outside moves {rest:+.2f} | shared minute {tie[chosen].sum()}, through a gap {gap[chosen].sum()}"
         )
-        days = pd.DatetimeIndex(np.unique(day[part]))
-        half = HALF if label.startswith("replay") else "2016-01-01"
         flat = one_at_a_time(t, done, chosen)
         money("all chosen starts, 1 pip", pips[chosen] - 1, day[chosen], days, half)
-        ok = money("one position at a time, 1 pip", pips[flat] - 1, day[flat], days, half)
-        adverse = np.where(gap, np.minimum(pips, -STOP), pips)
-        money("the same, every gap a stop", adverse[flat] - 1, day[flat], days, half)
-        if quotes is not None and label.startswith("replay"):
-            passed.append(ok)
+        gates = [money("one position at a time, 1 pip", pips[flat] - 1, day[flat], days, half)]
+        money("the same, every gap a stop", np.where(gap, np.minimum(pips, -STOP), pips)[flat] - 1, day[flat], days, half)
+        if part is before:
+            continue
+        if quotes is not None:
             real = {s: outcomes(quotes["minute"], quotes["ask" if s > 0 else "bid"][0], quotes["bid" if s > 0 else "ask"], t, end, s) for s in (1, -1)}
-            pips, done = (np.where(side > 0, real[1][i], real[-1][i]) for i in (0, 4))
-            inside = chosen & (day >= "2020-04-01")
-            print(f"  real bid and ask from 4/2020: {np.sum(inside & ~np.isfinite(pips))} chosen starts without a quote")
-            flat = one_at_a_time(t, done, inside & np.isfinite(pips))
-            passed.append(money("one position at a time, bid and ask + 0.65", pips[flat] - 0.65, day[flat], days[days >= "2020-04-01"], half))
-    if passed:
-        print("this feed:", "PASS" if all(passed) else "FAIL")
+            pips, how, tie, gap, done = taken(real, side)
+            inside = signal & (day >= "2020-04-01")
+            print(f"  real bid and ask from 4/2020: {inside.sum()} signals, {np.sum(inside & (how == NONE))} without a quote at the entry, {np.sum(inside & gap)} closed through a gap")
+            flat = one_at_a_time(t, done, inside & (how != NONE))
+            gates.append(money("one position at a time, bid and ask + 0.65", pips[flat] - 0.65, day[flat], days[days >= "2020-04-01"], half))
+        print("this feed:", "PASS" if all(gates) else "FAIL")
 
 
 def quotes(target):
@@ -221,6 +229,49 @@ def invented(seed, push=0.0):
     return t, o, bars.max(1), bars.min(1), path[:, 3]
 
 
+def by_hand(g, row, enter, t, end, side):
+    if t not in row:
+        return np.nan, NONE, False, False, -1
+    base = enter[row[t]]
+    pips = lambda k, b: round(side * (g[k][b] - base) / PIP, 2)
+    named = lambda x: WIN if x >= GOAL else LOSS if x <= -STOP else TIME
+    for now in range(t, end + 1):
+        if now not in row or now == end:
+            b = int(np.searchsorted(g[0], now))
+            x = min(pips(1, b), GOAL)
+            return x, named(x), False, True, int(g[0][b]) + 1
+        b = row[now]
+        first, best, worst = min(pips(1, b), GOAL), max(pips(2, b), pips(3, b)), min(pips(2, b), pips(3, b))
+        if abs(first) >= STOP and named(first) != TIME:
+            return first, named(first), False, False, now + 1
+        if worst <= -STOP:
+            return -STOP, LOSS, best >= GOAL, False, now + 1
+        if best >= GOAL or now == end - 1:
+            x = GOAL if best >= GOAL else pips(4, b)
+            return x, named(x), False, False, now + 1
+
+
+def pinned():
+    """The gap cases agreed in PR #62, in pips from an entry at 0. Each bar is (minute, open, high, low, close)."""
+    calm = lambda *minutes: [(k, 0, 1, -1, 0) for k in minutes]
+    cases = {
+        "opens at +2 after a gap, then +8 in that bar": (calm(0, 1) + [(5, 2, 9, 1, 8)], 1, 0, (2, TIME, False, True, 6)),
+        "opens at +12 after the end": (calm(*range(50)) + [(70, 12, 13, 11, 12)], 1, 0, (8, WIN, False, True, 71)),
+        "opens at -9 after a gap": (calm(0, 1) + [(5, -9, 9, -9, 8)], 1, 0, (-9, LOSS, False, True, 6)),
+        "opens at -9, held short": (calm(0, 1) + [(5, -9, 9, -9, 8)], -1, 0, (8, WIN, False, True, 6)),
+        "last bar with nothing after it": (calm(*range(59)) + [(59, 0, 4, 0, 3)], 1, 0, (3, TIME, False, False, 60)),
+        "data stop before the end": (calm(*range(30)), 1, 0, (np.nan, OPEN, False, False, -1)),
+        "both levels in one minute": (calm(0) + [(1, 0, 9, -6, 0)], 1, 0, (-5, LOSS, True, False, 2)),
+        "a spread of 6 at the entry": (calm(*range(60)), 1, 6, (-6, LOSS, False, False, 1)),
+        "no bar at the entry": (calm(1, 2), 1, 0, (np.nan, NONE, False, False, -1)),
+    }
+    for name, (bars, side, spread, wanted) in cases.items():
+        minute, *price = (np.array(x) for x in zip(*bars))
+        o, h, l, c = (1.1 + x * PIP for x in price)
+        got = tuple(x[0] for x in outcomes(minute, o + side * spread * PIP, (o, h, l, c), np.array([0]), np.array([60]), side))
+        assert got[1:] == wanted[1:] and (np.isnan(wanted[0]) and np.isnan(got[0]) or abs(got[0] - wanted[0]) < 1e-6), (name, got, wanted)
+
+
 def test():
     m = invented(0)
     minute, o, h, l, c = m
@@ -232,42 +283,27 @@ def test():
     assert np.allclose(even[ok], even2[ok], atol=1e-5) and np.allclose(odd[ok], -odd2[ok], atol=1e-5)
     x, scale = design(even[ok], odd[ok])
     assert np.allclose(x, -design(even2[ok], odd2[ok], scale)[0], atol=1e-4)
-    # A slow reading of single trades, gaps included.
+    pinned()
+    # A slow reading of single trades, gaps included, with a spread that is sometimes wider than the stop.
     rng = np.random.default_rng(5)
     keep = np.ones(len(minute), bool)
     for a in rng.choice(len(minute), 60_000):
         keep[a : a + rng.integers(1, 9)] = False
     g = tuple(v[keep] for v in m)
+    wide = np.where(rng.random(len(g[0])) < 0.05, 7 * PIP, 0.3 * PIP)
     row = {int(k): i for i, k in enumerate(g[0])}
     pick = rng.choice(len(t), 4000, replace=False)
     seen = set()
     for side in (1, -1):
-        fast = [v[pick] for v in outcomes(g[0], g[1], g[1:], t, end, side)]
+        enter = g[1] + side * wide
+        fast = [v[pick] for v in outcomes(g[0], enter, g[1:], t, end, side)]
         for n, i in enumerate(pick):
-            j = row.get(int(t[i]))
-            if j is None:
-                assert np.isnan(fast[0][n])
-                continue
-            base, hole, answer, b = g[1][j], False, None, j
-            while answer is None:
-                if g[0][b] >= end[i]:
-                    whole = g[0][b - 1] == end[i] - 1
-                    answer, hole = (side * ((g[4][b - 1] if whole else g[1][b]) - base) / PIP, TIME, False), hole or not whole
-                    break
-                p = [round(side * (g[q][b] - base) / PIP, 2) for q in (1, 2, 3)]
-                first, best, worst = p[0], max(p[1:]), min(p[1:])
-                hole = hole or (b > j and g[0][b] != g[0][b - 1] + 1)
-                if b > j and (first >= GOAL or first <= -STOP):
-                    answer = (min(first, GOAL), WIN if first > 0 else LOSS, False)
-                elif worst <= -STOP:
-                    answer = (-STOP, LOSS, best >= GOAL)
-                elif best >= GOAL:
-                    answer = (GOAL, WIN, False)
-                b += 1
-            assert abs(answer[0] - fast[0][n]) < 0.011 and answer[1:] == (fast[1][n], fast[2][n]) and hole == fast[3][n], (i, answer, [v[n] for v in fast])
-            seen.add((answer[1], hole))
-    assert len(seen) == 6, seen
-    print("parity, 8,000 trades against a slow reading with gaps: same")
+            slow = by_hand(g, row, enter, int(t[i]), int(end[i]), side)
+            got = tuple(v[n] for v in fast)
+            assert slow[1:] == got[1:] and (abs(slow[0] - got[0]) < 0.011 or slow[1] == NONE), (i, slow, got)
+            seen.add((slow[1], slow[3]))
+    assert seen == {(WIN, False), (WIN, True), (LOSS, False), (LOSS, True), (TIME, False), (TIME, True), (NONE, False)}, seen
+    print("parity, pinned cases, 8,000 trades against a slow reading with gaps: same")
     print("#### no pattern")
     study(m)
     print("#### planted: each hour goes on 5 pips in the direction of the last")
