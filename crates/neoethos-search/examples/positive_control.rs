@@ -50,6 +50,7 @@
 //! `NOISE_SEED` 20261226 for the noise of `noisy` and `random`,
 //! `GA_SEED` to repeat a search exactly,
 //! `OVER_ERROR=1` to rank the columns by |correlation| over its error,
+//! `EXPORT_AT` a file of moments, to write every feature at them and stop,
 //! `RANKING_SEEDS=0-19` (with `RANKING_AUDIT`) to write one score table for
 //! `oracle` and then for `noisy` at 0.1 and 0.05 and `random` with each of these
 //! seeds, all planted in the same column of one feature build, plus
@@ -229,6 +230,55 @@ fn column_digests(features: &FeatureFrame, end: usize) -> Result<String> {
         lines += &format!("{} {:x}\n", column.name, digest.finalize());
     }
     Ok(lines)
+}
+
+/// Every feature of the base timeframe as the search computes it but unscaled,
+/// for research outside the engine. `at` is a file of UTC milliseconds, one per
+/// line. `features.f32` holds, column after column in the order of `names.txt`,
+/// the value of the last bar closed at each moment, then the value of the bar
+/// before it; a cell without a valid value is NaN.
+fn export_features(
+    dataset: &neoethos_data::SymbolDataset,
+    base: &str,
+    at: &str,
+    out_dir: &std::path::Path,
+) -> Result<()> {
+    let options = FeatureBuildOptions {
+        quantitative_semantics: QuantitativeFeatureSemantics::RollingValidityV5,
+        ..FeatureBuildOptions::default()
+    };
+    let features = prepare_multitimeframe_features_with_options(dataset, base, &options)?;
+    let width = duration_ms(base)?;
+    let frame = dataset.canonical_frame(base)?;
+    let opens = frame.ohlcv().timestamp.clone().context("base timestamps")?;
+    ensure!(opens.len() == features.n_samples(), "rows and bars differ");
+    let mut rows = Vec::new();
+    for line in std::fs::read_to_string(at)?.lines() {
+        let now: i64 = line.trim().parse()?;
+        rows.push(opens.partition_point(|&open| open + width <= now));
+    }
+    let mut out = std::io::BufWriter::new(std::fs::File::create(out_dir.join("features.f32"))?);
+    for index in 0..features.n_features() {
+        let batch = features.project_columns(&[index], 0..opens.len())?;
+        let column = &batch.columns[0];
+        for back in [1, 2] {
+            for &closed in &rows {
+                let value = closed
+                    .checked_sub(back)
+                    .filter(|&row| column.validity[row].is_valid())
+                    .map_or(f32::NAN, |row| column.values[row] as f32);
+                std::io::Write::write_all(&mut out, &value.to_le_bytes())?;
+            }
+        }
+    }
+    std::io::Write::flush(&mut out)?;
+    std::fs::write(out_dir.join("names.txt"), features.names.join("\n"))?;
+    println!(
+        "{} columns at {} moments",
+        features.n_features(),
+        rows.len()
+    );
+    Ok(())
 }
 
 fn duration_ms(tf: &str) -> Result<i64> {
@@ -466,7 +516,7 @@ fn main() -> Result<()> {
     let start_ms: i64 = env("START_MS", "1546300800000").parse()?; // 2019-01-01
     let base = env("BASE", "H1");
     let higher = env("HIGHER", "H4,D1");
-    let higher: Vec<&str> = higher.split(',').collect();
+    let higher: Vec<&str> = higher.split(',').filter(|tf| !tf.is_empty()).collect();
 
     let config_file = env("CONFIG_FILE", "config.yaml");
     let mut settings = neoethos_core::Settings::from_yaml(&config_file)?;
@@ -641,6 +691,9 @@ fn main() -> Result<()> {
 
     let dataset = load_symbol_dataset_with_timeframes(root.path(), "EURUSD", &timeframes)?;
     let base_frame = dataset.canonical_frame(&base)?;
+    if let Ok(times) = std::env::var("EXPORT_AT") {
+        return export_features(&dataset, &base, &times, &out_dir);
+    }
     // Same feature recipe as the CPU research path of `neoethos-cli`: the split
     // at 80%, robust normalization fitted on the Stage-1 rows, and
     // RollingValidityV5.
