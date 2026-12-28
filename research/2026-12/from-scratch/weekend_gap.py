@@ -1,7 +1,8 @@
 """The gap of the weekend closes in the first hour: against it on Sunday evening, at real bid and ask. See PREREG_weekend_gap.md.
 
 python3 weekend_gap.py early <fills.csv>    2016 to 2020, where the rule was found
-python3 weekend_gap.py late <fills.csv>     4/2020 to 12/2024, other mirror of the same quotes, five pairs
+python3 weekend_gap.py late <fills.csv>     4/2020 to 12/2024, other mirror of the same quotes, five pairs: from March to November it has no Sunday before 18:00
+python3 weekend_gap.py again <fills.csv> <late fills.csv>   2021 to 2024 from the mirror of 2016 to 2020, and from the other one what it lacks
 python3 weekend_gap.py judge <fills.csv> [first day] [last day]"""
 import subprocess
 import sys
@@ -18,11 +19,12 @@ SPREADS, PIPS, HOLD = 3, 5, 60  # the gap must be over three spreads and over fi
 FOUR = ["eur_usd", "gbp_usd", "aud_usd", "usd_jpy"]
 
 
-def early(also):
-    """2016 to 2020 month by month, handed over like collect() of fix_quotes.py does."""
+def early(also, first="2016-01", last="2020-12"):
+    """The mirror that goes back to 2016, month by month, handed over like collect() of fix_quotes.py does."""
+    assert last <= "2024-12"
     for pair in FOUR:
         name, kept = pair.replace("_", "").upper(), None
-        for month in pd.period_range("2016-01", "2020-12", freq="M"):
+        for month in pd.period_range(first, last, freq="M"):
             with tempfile.NamedTemporaryFile(suffix=".parquet") as f:
                 if subprocess.run(["curl", "-sSfL", "--retry", "4", "-m", "300", "-o", f.name, f"{EARLY}/{name}/{name}_{month}.parquet"]).returncode:
                     print(name, month, "is not in the mirror", flush=True)
@@ -34,7 +36,7 @@ def early(also):
             also(pair, month, joined.index.astype("datetime64[us, UTC]").astype(np.int64).to_numpy() / 1e6, joined["bid"].to_numpy(), joined["ask"].to_numpy())
 
 
-def fills(source, target):
+def fills(source, target, other=None):
     rows, at = [], lambda day, hour, minute: pd.Timestamp(day.year, day.month, day.day, hour, minute, tz="America/New_York").timestamp()
 
     def also(pair, month, sec, bid, ask):
@@ -53,8 +55,11 @@ def fills(source, target):
             rows.append({"pair": pair, "day": sunday.date(), "gap": gap, "spread": (ask[enter] - bid[enter]) / pip, "price": mid(enter), "mid": side * (mid(leave) - mid(enter)) / pip,
                          "net": way[leave - enter], "two_hours": way[-1], "worst": way[: leave - enter + 1].min()})
 
-    early(also) if source == "early" else collect("/dev/null", also)
-    pd.DataFrame(rows).to_csv(target, index=False)
+    {"early": lambda: early(also), "late": lambda: collect("/dev/null", also), "again": lambda: early(also, "2021-01", "2024-12")}[source]()
+    found = pd.DataFrame(rows)
+    if other:
+        found = pd.concat([found.assign(day=found["day"].astype(str)), pd.read_csv(other)]).drop_duplicates(["pair", "day"])
+    found.to_csv(target, index=False)
 
 
 def judge(source, first="2021-01-01", last="2024-12-31"):
@@ -82,4 +87,4 @@ def judge(source, first="2021-01-01", last="2024-12-31"):
 
 
 if __name__ == "__main__":
-    judge(*sys.argv[2:]) if sys.argv[1] == "judge" else fills(*sys.argv[1:3])
+    judge(*sys.argv[2:]) if sys.argv[1] == "judge" else fills(*sys.argv[1:4])
