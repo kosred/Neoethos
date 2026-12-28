@@ -12289,7 +12289,11 @@ where
             sl_atr_mult: financial_geometry.stop_atr_multiplier,
             rr: financial_geometry.reward_risk_ratio,
             round_trip_cost_px: financial_geometry.round_trip_cost_price,
-            direction_only_ranking: config.runtime_overrides.prefilter_direction_only_ranking,
+            score: if config.runtime_overrides.prefilter_direction_only_ranking {
+                PrefilterScoreV1::DirectionOnly
+            } else {
+                PrefilterScoreV1::Correlation
+            },
             purge_prefixes: config.runtime_overrides.prefilter_purge_prefixes.clone(),
             audit_ranking: false,
             cost_symmetric: config.runtime_overrides.label_cost_symmetric,
@@ -12819,6 +12823,23 @@ where
 // to one produced after.
 // ─────────────────────────────────────────────────────────────────────────────
 
+/// What ranks a feature column against the label.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PrefilterScoreV1 {
+    /// |correlation| over every row that has a label, undecided ones included.
+    Correlation,
+    /// Each direction's |correlation| on the rows where that direction's label
+    /// is decided (`+1`/`-1`) only, so a volatility feature cannot rank on the
+    /// label's decidedness (ATR-scaled barriers decide how often a label is
+    /// decided by construction).
+    DirectionOnly,
+    /// |correlation| over its standard error for series that repeat themselves,
+    /// up to the holding time (`pearson_over_error`). The bare |correlation|
+    /// favours slow columns and columns with few rows. Only the ranking audit
+    /// asks for it.
+    OverError,
+}
+
 /// Everything `prefilter_features` needs, gathered at the one call site so the
 /// function has no ambient inputs.
 #[derive(Debug, Clone)]
@@ -12839,11 +12860,7 @@ pub(crate) struct PrefilterSpec {
     /// Round-trip cost in PRICE units, charged into both barriers so the label
     /// says "would this trade have paid" rather than "did price move".
     pub round_trip_cost_px: f64,
-    /// Direction-only ranking: each direction's correlation is computed on the
-    /// rows where that direction's label is decided (`+1`/`-1`) only, so a
-    /// volatility feature cannot rank on the label's decidedness (ATR-scaled
-    /// barriers decide how often a label is decided by construction).
-    pub direction_only_ranking: bool,
+    pub score: PrefilterScoreV1,
     /// Feature-name prefixes purged from the ranking, the per-timeframe quota
     /// AND the seed-template force-keep. Timeframe prefixes (`H1_`, `H4_`, …)
     /// are stripped before matching. Empty = no purge.
@@ -13130,7 +13147,7 @@ pub fn run_prefilter_ranking_audit_v1(
         sl_atr_mult: financial_geometry.stop_atr_multiplier,
         rr: financial_geometry.reward_risk_ratio,
         round_trip_cost_px: financial_geometry.round_trip_cost_price,
-        direction_only_ranking: false,
+        score: PrefilterScoreV1::Correlation,
         purge_prefixes: Vec::new(),
         audit_ranking: true,
         cost_symmetric: research_config.runtime_overrides.label_cost_symmetric,
@@ -13138,9 +13155,20 @@ pub fn run_prefilter_ranking_audit_v1(
     let (_, census_default, ranking_default) =
         prefilter_features_with_ranking(features, ohlcv, &spec)?;
     let mut direction_only_spec = spec.clone();
-    direction_only_spec.direction_only_ranking = true;
+    direction_only_spec.score = PrefilterScoreV1::DirectionOnly;
     let (_, census_direction_only, ranking_direction_only) =
         prefilter_features_with_ranking(features, ohlcv, &direction_only_spec)?;
+
+    let mut over_error_spec = spec.clone();
+    over_error_spec.score = PrefilterScoreV1::OverError;
+    let (_, census_over_error, ranking_over_error) =
+        prefilter_features_with_ranking(features, ohlcv, &over_error_spec)?;
+    anyhow::ensure!(
+        !census_default.label_fell_back_to_forward_return
+            && !census_over_error.label_fell_back_to_forward_return,
+        "prefilter ranking audit: the first-passage labels are degenerate, so the scores would \
+         rank against another target"
+    );
 
     let census_json = |census: &PrefilterCensus| {
         serde_json::json!({
@@ -13158,21 +13186,23 @@ pub fn run_prefilter_ranking_audit_v1(
             "label_fell_back_to_forward_return": census.label_fell_back_to_forward_return
         })
     };
-    let ranking_json = |ranking: &[(usize, String, f64, f64, u32, bool)]| {
+    let ranking_json = |ranking: &[RankedColumnV1]| {
         ranking
             .iter()
-            .map(
-                |(index, name, score, instability, timeframe_group, purged)| {
-                    serde_json::json!({
-                        "index": index,
-                        "name": name,
-                        "score": score,
-                        "instability": instability,
-                        "timeframe_group": timeframe_group,
-                        "purged": purged
-                    })
-                },
-            )
+            .map(|column| {
+                serde_json::json!({
+                    "index": column.index,
+                    "name": column.name,
+                    "score": column.score,
+                    "instability": column.instability,
+                    "timeframe_group": column.timeframe_group,
+                    "purged": column.purged,
+                    "rows": column.rows,
+                    "forced": column.forced,
+                    "competitive": column.competitive,
+                    "kept": column.kept
+                })
+            })
             .collect::<Vec<_>>()
     };
     let report = serde_json::json!({
@@ -13185,6 +13215,8 @@ pub fn run_prefilter_ranking_audit_v1(
         "top_k": prefilter_top_k,
         "ranking_default": ranking_json(&ranking_default),
         "ranking_direction_only": ranking_json(&ranking_direction_only),
+        "ranking_over_error": ranking_json(&ranking_over_error),
+        "label_horizon_bars": spec.max_hold_bars,
         "label_census_default": census_json(&census_default),
         "label_census_direction_only": census_json(&census_direction_only)
     });
@@ -13254,6 +13286,25 @@ pub(crate) struct PrefilterCensus {
 /// barrier, not a market fact, so the prefilter says so and falls back rather
 /// than silently deleting the cube.
 const MIN_DECIDED_FIRST_PASSAGE_LABELS: usize = 100;
+
+/// One row of the ranking audit's score table.
+#[derive(Debug, Clone)]
+pub(crate) struct RankedColumnV1 {
+    pub index: usize,
+    pub name: String,
+    pub score: f64,
+    pub instability: f64,
+    pub timeframe_group: u32,
+    pub purged: bool,
+    /// Pairs behind the score, on the side it was taken from.
+    pub rows: usize,
+    /// Kept whatever its score: a state family, or a column of a seed template.
+    pub forced: bool,
+    /// In the leading places by score alone, before quotas and templates.
+    pub competitive: bool,
+    /// In the vocabulary the search would get.
+    pub kept: bool,
+}
 
 /// The two first-passage label series, one per trade direction.
 ///
@@ -13545,11 +13596,7 @@ fn prefilter_features_with_ranking(
     features: &FeatureFrame,
     ohlcv: &Ohlcv,
     spec: &PrefilterSpec,
-) -> Result<(
-    FeatureFrame,
-    PrefilterCensus,
-    Vec<(usize, String, f64, f64, u32, bool)>,
-)> {
+) -> Result<(FeatureFrame, PrefilterCensus, Vec<RankedColumnV1>)> {
     let n_rows = features.n_samples();
     let n_cols = features.n_features();
     if n_rows < 2 || n_cols <= spec.top_k {
@@ -13689,6 +13736,7 @@ fn prefilter_features_with_ranking(
         had_nonfinite: bool,
         rankable: bool,
         low_coverage: bool,
+        rows: usize,
     }
 
     // Volatility-family purge (opt-in). A purged column is excluded by name
@@ -13734,6 +13782,7 @@ fn prefilter_features_with_ranking(
                 had_nonfinite: false,
                 rankable: false,
                 low_coverage: false,
+                rows: 0,
             };
         }
         if post_warmup_coverage(col, usable_selection_rows) < PREFILTER_MIN_POST_WARMUP_COVERAGE {
@@ -13746,6 +13795,7 @@ fn prefilter_features_with_ranking(
                 had_nonfinite: false,
                 rankable: false,
                 low_coverage: true,
+                rows: 0,
             };
         }
         if sealed_schema.column_class_flags()[col_idx]
@@ -13765,10 +13815,22 @@ fn prefilter_features_with_ranking(
                 had_nonfinite: false,
                 rankable: true,
                 low_coverage: false,
+                rows: 0,
             };
         }
+        let correlate = |xs: &[f64], ys: &[f64]| {
+            let (outcome, over_error) = if spec.score == PrefilterScoreV1::OverError {
+                neoethos_data::core::stats_f64::pearson_over_error(xs, ys, spec.max_hold_bars)
+            } else {
+                let outcome = neoethos_data::core::stats_f64::pearson_pairwise(xs, ys);
+                (outcome, outcome.abs())
+            };
+            let score = outcome.is_rankable().then_some(over_error);
+            (score, outcome.used, outcome.skipped)
+        };
         let mut worst = f64::INFINITY;
         let mut best = 0.0f64;
+        let mut rows = usize::MAX;
         let mut had_nonfinite = false;
         let mut rankable_in_all = true;
         for window in &windows {
@@ -13790,7 +13852,7 @@ fn prefilter_features_with_ranking(
                 } else {
                     f64::NAN
                 };
-                if spec.direction_only_ranking {
+                if spec.score == PrefilterScoreV1::DirectionOnly {
                     // DIRECTION-ONLY RANKING (opt-in). Each direction is
                     // scored on the rows where ITS OWN label is decided
                     // (`+1`/`-1`) only. Vertical and ambiguous rows (`0`)
@@ -13821,34 +13883,25 @@ fn prefilter_features_with_ranking(
                     }
                 }
             }
-            let outcome = neoethos_data::core::stats_f64::pearson_pairwise(&xs, &ys);
-            if outcome.skipped > 0 {
-                had_nonfinite = true;
-            }
+            let (mut a, mut used, skipped) = correlate(&xs, &ys);
+            had_nonfinite |= skipped > 0;
             // A column is scored on the direction it predicts BETTER. The
             // GA trades both ways, so a feature that only calls declines is
             // as useful as one that only calls advances — and ranking on the
             // long label alone silently preferred the latter.
-            let mut a = if outcome.is_rankable() {
-                Some(outcome.abs())
-            } else {
-                None
-            };
             if short_labels.is_some() {
                 // Direction-only scores the short direction on its own
                 // decided rows; the default scores it on the same rows as
                 // the long direction (the two labels share the bar index).
-                let short_outcome = if spec.direction_only_ranking {
-                    neoethos_data::core::stats_f64::pearson_pairwise(&xs_short, &ys_short)
+                let xs = if spec.score == PrefilterScoreV1::DirectionOnly {
+                    &xs_short
                 } else {
-                    neoethos_data::core::stats_f64::pearson_pairwise(&xs, &ys_short)
+                    &xs
                 };
-                if short_outcome.skipped > 0 {
-                    had_nonfinite = true;
-                }
-                if short_outcome.is_rankable() {
-                    let s = short_outcome.abs();
-                    a = Some(a.map_or(s, |l: f64| l.max(s)));
+                let (short, short_used, skipped) = correlate(xs, &ys_short);
+                had_nonfinite |= skipped > 0;
+                if short.is_some_and(|s| a.is_none_or(|l| s > l)) {
+                    (a, used) = (short, short_used);
                 }
             }
             // Unrankable in BOTH directions is what excludes a column — one
@@ -13859,6 +13912,7 @@ fn prefilter_features_with_ranking(
             };
             worst = worst.min(a);
             best = best.max(a);
+            rows = rows.min(used);
         }
         if !rankable_in_all || !worst.is_finite() {
             return ColumnScore {
@@ -13868,6 +13922,7 @@ fn prefilter_features_with_ranking(
                 had_nonfinite,
                 rankable: false,
                 low_coverage: false,
+                rows: 0,
             };
         }
         ColumnScore {
@@ -13877,6 +13932,7 @@ fn prefilter_features_with_ranking(
             had_nonfinite,
             rankable: true,
             low_coverage: false,
+            rows,
         }
     };
 
@@ -14109,8 +14165,7 @@ fn prefilter_features_with_ranking(
     // State force-keeps keep their INFINITY slots at the head; purged and
     // unrankable columns are appended with `purged`/`score=NaN` so the audit
     // can name every exclusion without guessing from the kept list.
-    // Tuple rows: (index, name, score, instability, timeframe_group, purged).
-    let mut ranking: Vec<(usize, String, f64, f64, u32, bool)> = Vec::new();
+    let mut ranking: Vec<RankedColumnV1> = Vec::new();
     if spec.audit_ranking {
         let mut rankable: Vec<&ColumnScore> = scored.iter().filter(|e| e.rankable).collect();
         rankable.sort_by(|a, b| {
@@ -14119,29 +14174,28 @@ fn prefilter_features_with_ranking(
                 .unwrap_or(std::cmp::Ordering::Equal)
                 .then_with(|| a.idx.cmp(&b.idx))
         });
-        ranking.extend(rankable.iter().map(|entry| {
-            (
-                entry.idx,
-                features.names[entry.idx].clone(),
-                entry.score,
-                entry.instability,
-                sealed_schema.timeframe_group_ids()[entry.idx],
-                false,
-            )
-        }));
-        for entry in &scored {
-            if entry.rankable {
-                continue;
-            }
-            ranking.push((
-                entry.idx,
-                features.names[entry.idx].clone(),
-                f64::NAN,
-                0.0,
-                sealed_schema.timeframe_group_ids()[entry.idx],
-                purged.contains(&entry.idx),
-            ));
-        }
+        let row = |entry: &ColumnScore, place: usize| RankedColumnV1 {
+            index: entry.idx,
+            name: features.names[entry.idx].clone(),
+            score: if entry.rankable {
+                entry.score
+            } else {
+                f64::NAN
+            },
+            instability: entry.instability,
+            timeframe_group: sealed_schema.timeframe_group_ids()[entry.idx],
+            purged: purged.contains(&entry.idx),
+            rows: entry.rows,
+            forced: sealed_schema.column_class_flags()[entry.idx]
+                & crate::prefilter_schema_v1::COLUMN_CLASS_STATE_V1
+                != 0
+                || sealed_schema.template_force_keep_flags()[entry.idx] != 0,
+            competitive: entry.score.is_finite() && place < actual_top_k,
+            kept: keep_indices.binary_search(&entry.idx).is_ok(),
+        };
+        ranking.extend(rankable.iter().enumerate().map(|(place, e)| row(e, place)));
+        let excluded = scored.iter().filter(|entry| !entry.rankable);
+        ranking.extend(excluded.map(|entry| row(entry, usize::MAX)));
     }
 
     Ok((features.select_columns(&keep_indices)?, census, ranking))

@@ -2399,7 +2399,7 @@ fn plain_prefilter_spec(top_k: usize, min_per_tf: usize) -> PrefilterSpec {
         sl_atr_mult: 1.0,
         rr: 2.0,
         round_trip_cost_px: 0.0,
-        direction_only_ranking: false,
+        score: PrefilterScoreV1::Correlation,
         purge_prefixes: Vec::new(),
         audit_ranking: false,
         cost_symmetric: false,
@@ -2645,7 +2645,11 @@ fn volatility_decoupling_spec(
         sl_atr_mult: 3.0,
         rr: 1.5,
         round_trip_cost_px: 0.0,
-        direction_only_ranking: direction_only,
+        score: if direction_only {
+            PrefilterScoreV1::DirectionOnly
+        } else {
+            PrefilterScoreV1::Correlation
+        },
         purge_prefixes: purge,
         audit_ranking: true,
         cost_symmetric: false,
@@ -2678,8 +2682,8 @@ fn direction_only_ranking_scores_direction_on_decided_rows_only() {
     let default_score = |name: &str| {
         default_ranking
             .iter()
-            .find(|entry| entry.1 == name)
-            .map(|entry| entry.2)
+            .find(|entry| entry.name == name)
+            .map(|entry| entry.score)
             .unwrap_or(f64::NAN)
     };
     // Full-window correlation of the direction signal is diluted by the
@@ -2703,25 +2707,85 @@ fn direction_only_ranking_scores_direction_on_decided_rows_only() {
     let direction_entry = |name: &str| {
         direction_ranking
             .iter()
-            .find(|entry| entry.1 == name)
+            .find(|entry| entry.name == name)
             .cloned()
     };
     let dir = direction_entry("dir_signal").expect("dir_signal present");
     assert!(
-        dir.2 > 0.9,
+        dir.score > 0.9,
         "direction-only ranking must score the direction signal near 1.0, got {}",
-        dir.2
+        dir.score
     );
     assert!(
-        dir.2 > full + 0.1,
+        dir.score > full + 0.1,
         "direction-only ranking must beat the diluted full-window score ({full})"
     );
     let vol = direction_entry("vol_proxy").expect("vol_proxy present");
     assert!(
-        vol.2.abs() < 0.05,
+        vol.score.abs() < 0.05,
         "direction-only ranking must not manufacture directional content for the range proxy, got {}",
-        vol.2
+        vol.score
     );
+}
+
+#[test]
+fn the_over_error_score_prefers_many_rows_to_a_few_lucky_ones() {
+    // 1,500 bars that swing: a column that knows a little about every bar,
+    // against a daily one with values on the last ten days only.
+    let n = 1_500usize;
+    let close: Vec<f64> = (0..n)
+        .map(|i| 100.0 + (i as f64 / 9.0).sin() + (i as f64 / 23.0).cos())
+        .collect();
+    let timestamps = neoethos_data::test_fixtures::canonical_test_timestamps(n);
+    let ohlcv = Ohlcv {
+        timestamp: Some(timestamps.clone()),
+        open: close.clone(),
+        high: close.iter().map(|c| c + 0.02).collect(),
+        low: close.iter().map(|c| c - 0.02).collect(),
+        close: close.clone(),
+        volume: Some(vec![1.0; n]),
+    };
+    let ahead = |i: usize| close[(i + 4).min(n - 1)] - close[i];
+    let noise = |i: usize| ((i * 7_919) % 1_009) as f64 / 1_009.0 - 0.5;
+    let names = ["weak", "lucky", "filler"].map(String::from).to_vec();
+    let data = ndarray::Array2::from_shape_fn((n, 3), |(i, j)| match j {
+        0 => ahead(i) + 5.0 * noise(i),
+        1 if i < n - 240 => f64::NAN,
+        1 => close[(i / 24 * 24 + 26).min(n - 1)] - close[i / 24 * 24 + 2],
+        _ => noise(i + 77),
+    });
+    let frame = neoethos_data::test_fixtures::ctrader_test_feature_frame_from_matrix(
+        timestamps, names, data,
+    )
+    .expect("fixture");
+    let mut spec = volatility_decoupling_spec(1, false, Vec::new());
+    let mut table = |score: PrefilterScoreV1| {
+        spec.score = score;
+        let (kept, _, ranking) =
+            prefilter_features_with_ranking(&frame, &ohlcv, &spec).expect("ranking");
+        assert_eq!(ranking.iter().filter(|c| c.competitive).count(), 1);
+        for column in &ranking {
+            assert_eq!(column.kept, kept.names.contains(&column.name));
+            assert!(!column.forced && !column.purged);
+        }
+        ranking
+    };
+    let (bare, over_error) = (
+        table(PrefilterScoreV1::Correlation),
+        table(PrefilterScoreV1::OverError),
+    );
+    assert_eq!(
+        (bare[0].name.as_str(), over_error[0].name.as_str()),
+        ("lucky", "weak")
+    );
+    let rows = |name: &str| {
+        over_error
+            .iter()
+            .find(|c| c.name == name)
+            .expect("column")
+            .rows
+    };
+    assert!(rows("weak") == n - 10 && rows("lucky") < 240);
 }
 
 #[test]
@@ -2803,7 +2867,7 @@ fn first_passage_labels_decide_on_a_trending_series_and_are_fully_counted() {
         sl_atr_mult: 1.0,
         rr: 2.0,
         round_trip_cost_px: 0.0,
-        direction_only_ranking: false,
+        score: PrefilterScoreV1::Correlation,
         purge_prefixes: Vec::new(),
         audit_ranking: false,
         cost_symmetric: false,
@@ -2879,7 +2943,7 @@ fn the_round_trip_cost_moves_both_barriers_the_same_way() {
         sl_atr_mult: 1.0,
         rr: 2.0,
         round_trip_cost_px: cost,
-        direction_only_ranking: false,
+        score: PrefilterScoreV1::Correlation,
         purge_prefixes: Vec::new(),
         audit_ranking: false,
         cost_symmetric: false,
@@ -2965,7 +3029,7 @@ fn label_cost_symmetric_balances_decided_census_while_default_tilts_toward_losse
         sl_atr_mult: 1.0,
         rr: 1.0,
         round_trip_cost_px: cost,
-        direction_only_ranking: false,
+        score: PrefilterScoreV1::Correlation,
         purge_prefixes: Vec::new(),
         audit_ranking: false,
         cost_symmetric: symmetric,
@@ -3030,7 +3094,7 @@ fn default_label_cost_treatment_is_byte_identical_to_legacy_barrier_math() {
         sl_atr_mult: 1.0,
         rr: 1.0,
         round_trip_cost_px: cost,
-        direction_only_ranking: false,
+        score: PrefilterScoreV1::Correlation,
         purge_prefixes: Vec::new(),
         audit_ranking: false,
         cost_symmetric: false,
@@ -3133,7 +3197,7 @@ fn prefilter_uses_one_label_safe_selection_window() {
         sl_atr_mult: 1.0,
         rr: 2.0,
         round_trip_cost_px: 0.0,
-        direction_only_ranking: false,
+        score: PrefilterScoreV1::Correlation,
         purge_prefixes: Vec::new(),
         audit_ranking: false,
         cost_symmetric: false,
@@ -3187,7 +3251,7 @@ fn a_nan_prefixed_column_is_ranked_on_its_finite_rows_not_scored_zero() {
         sl_atr_mult: 1.0,
         rr: 2.0,
         round_trip_cost_px: 0.0,
-        direction_only_ranking: false,
+        score: PrefilterScoreV1::Correlation,
         purge_prefixes: Vec::new(),
         audit_ranking: false,
         cost_symmetric: false,
@@ -8358,7 +8422,7 @@ fn prefilter_force_keep_and_seed_templates_preserve_unprefixed_base_and_higher_r
         sl_atr_mult: 1.0,
         rr: 2.0,
         round_trip_cost_px: 0.0,
-        direction_only_ranking: false,
+        score: PrefilterScoreV1::Correlation,
         purge_prefixes: Vec::new(),
         audit_ranking: false,
         cost_symmetric: false,

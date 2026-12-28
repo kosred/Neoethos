@@ -46,7 +46,12 @@
 //! `CPCV_CUTS=1` to end positions where a cross-validation fold skips rows,
 //! `FILL` next_close (one bar after the signal) or next_open (as live fills),
 //! `LEDGER=1` to keep the per-trial return matrix,
-//! `RANKING_AUDIT=1` to write the prefilter score table and stop before the GA.
+//! `RANKING_AUDIT=1` to write the prefilter score table and stop before the GA,
+//! `NOISE_SEED` 20261226 for the noise of `noisy` and `random`,
+//! `RANKING_SEEDS=0-19` (with `RANKING_AUDIT`) to write one score table for
+//! `oracle` and then for `noisy` at 0.1 and 0.05 and `random` with each of these
+//! seeds, all planted in the same column of one feature build, plus
+//! `planted.txt`, the digest of every planted column over Stage 1.
 
 use std::collections::BTreeMap;
 use std::io::BufRead;
@@ -280,14 +285,43 @@ fn marked_body(ohlcv: &Ohlcv, row: usize) -> Option<f64> {
     (body.abs() >= 0.0012).then(|| body.signum())
 }
 
+/// What takes the place of one column. The noise of a seed is the same in
+/// every mode and for every change of later prices.
+struct Planted {
+    mode: String,
+    rho: f64,
+    seed: u64,
+    tag: String,
+}
+
+/// `RANKING_SEEDS`, first and last seed: `0-19`.
+fn ranking_controls(seeds: &str) -> Result<Vec<Planted>> {
+    let (first, last) = seeds
+        .split_once('-')
+        .context("RANKING_SEEDS is like 0-19")?;
+    let seeds = first.parse::<u64>()?..=last.parse::<u64>()?;
+    ensure!(!seeds.is_empty(), "RANKING_SEEDS is like 0-19");
+    let plant = |mode: &str, rho: f64, seed: u64| Planted {
+        mode: mode.to_string(),
+        rho,
+        seed,
+        tag: format!("{mode}-{rho}-s{seed}"),
+    };
+    let mut controls = vec![plant("oracle", 1.0, *seeds.start())];
+    for (mode, rho) in [("noisy", 0.1), ("noisy", 0.05), ("random", 0.0)] {
+        controls.extend(seeds.clone().map(|seed| plant(mode, rho, seed)));
+    }
+    Ok(controls)
+}
+
 fn replace_column(
     features: &mut FeatureFrame,
     ohlcv: &Ohlcv,
-    mode: &str,
-    rho: f64,
+    planted: &Planted,
     horizon: usize,
     fit: &std::ops::Range<usize>,
 ) -> Result<Option<String>> {
+    let (mode, rho) = (planted.mode.as_str(), planted.rho);
     if mode == "real" {
         return Ok(None);
     }
@@ -307,14 +341,15 @@ fn replace_column(
         fit,
         &[fit.start, fit.end, search_end],
     )?;
-    let mut rng = StdRng::seed_from_u64(20261226);
+    let mut rng = StdRng::seed_from_u64(planted.seed);
     let values: Vec<Option<f64>> = z
         .iter()
         .enumerate()
         .map(|(row, item)| {
             let noise = normal(&mut rng);
             match mode {
-                "random" => Some(noise),
+                // The rows without a target stay empty, as in the other two.
+                "random" => item.map(|_| noise),
                 "rule" => Some(marked_candle_rule(ohlcv, row)),
                 "marker" => Some(marked_body(ohlcv, row).unwrap_or(0.0)),
                 // Reads one bar ahead: a leakage check has to find it.
@@ -544,147 +579,157 @@ fn main() -> Result<()> {
     )?;
     let mut features =
         prepare_multitimeframe_features_with_options(&dataset, &base, &feature_options)?;
-    let replaced = replace_column(&mut features, base_frame.ohlcv(), &mode, rho, horizon, &fit)?;
-    // `row_window` deep-clones an in-memory parent on every call. Turning the
-    // frame into one full-range view first makes later windows cheap.
-    features = features.row_window(0, features.n_samples())?;
-    println!(
-        "mode={mode} rho={rho} horizon={horizon} rows={} columns={} replaced={replaced:?}",
-        features.n_samples(),
-        features.n_features()
-    );
+    let controls = match std::env::var("RANKING_SEEDS") {
+        Ok(seeds) => {
+            ensure!(
+                std::env::var("RANKING_AUDIT").is_ok() && mode != "real",
+                "RANKING_SEEDS only ranks planted columns: set RANKING_AUDIT and a planted MODE"
+            );
+            ranking_controls(&seeds)?
+        }
+        Err(_) => vec![Planted {
+            mode: mode.clone(),
+            rho,
+            seed: env("NOISE_SEED", "20261226").parse()?,
+            tag: format!("{mode}-{rho}"),
+        }],
+    };
     ensure!(
         features.n_samples() == base_times.len(),
         "features have {} rows, the base series {}",
         features.n_samples(),
         base_times.len()
     );
-    std::fs::write(
-        out_dir.join("stage1-columns.txt"),
-        column_digests(&features, fit.end)?,
-    )?;
-    if env("COLUMNS_ONLY", "0") == "1" {
-        println!("COLUMNS_ONLY=1: stopped before the search");
-        return Ok(());
-    }
-    let identity = CanonicalDatasetIdentity::external(
-        "positive-control",
-        "EURUSD",
-        base.parse::<CanonicalTimeframe>()
-            .map_err(|e| anyhow::anyhow!(e.to_string()))?,
-        BarTimestampConvention::BarOpen,
-    )
-    .map_err(|e| anyhow::anyhow!(e.to_string()))?;
-    let input =
-        CanonicalSearchRunInputV2::from_fresh_feature_frame(&identity, &features, &base_frame)
-            .map_err(|e| anyhow::anyhow!(e.to_string()))?;
-
-    ensure!(
-        (mode == "real") == replaced.is_none(),
-        "MODE={mode} left the features in the wrong state: replaced {replaced:?}"
-    );
-
-    let costs = CanonicalTrendbarResearchCostAssumptionsV2 {
-        symbol: "EURUSD",
-        account_currency: "EUR",
-        assumption_source_id: "neoethos.positive-control.v1",
-        assumption_source_sha256: "",
-        pip_size: 0.0001,
-        pip_value_per_lot: 9.2,
-        full_spread_pips_assumption: 0.8,
-        slippage_pips_per_fill_assumption: 0.1,
-        commission_account_per_lot_per_fill_assumption: 3.0,
-        swap_long_pips_per_day: -0.6,
-        swap_short_pips_per_day: 0.1,
-        pnl_conversion_fee_rate: 0.0,
-    };
-    // The assumptions are their own source: hash what is written here.
-    let cost_spec = format!(
-        "EURUSD EUR pip_size={} pip_value_per_lot={} spread={} slippage_per_fill={} \
-         commission_per_fill={} swap_long={} swap_short={} conversion_fee={}",
-        costs.pip_size,
-        costs.pip_value_per_lot,
-        costs.full_spread_pips_assumption,
-        costs.slippage_pips_per_fill_assumption,
-        costs.commission_account_per_lot_per_fill_assumption,
-        costs.swap_long_pips_per_day,
-        costs.swap_short_pips_per_day,
-        costs.pnl_conversion_fee_rate,
-    );
-    let source_sha = format!("{:x}", Sha256::digest(cost_spec.as_bytes()));
-    println!("costs: {cost_spec} sha256={source_sha}");
-    let contract = CanonicalTrendbarResearchExecutionContractV3::new(
-        input.receipt().clone(),
-        CanonicalTrendbarResearchCostAssumptionsV2 {
-            assumption_source_sha256: &source_sha,
-            ..costs
-        },
-    )?;
-
-    let mut config =
-        DiscoveryConfig::try_from_settings_for_canonical_trendbar_research(&settings, &contract)?;
-    config.timeframe_label = base.clone();
-    config.evaluation_symbol = "EURUSD".to_string();
-    config.evaluation_account_currency = "EUR".to_string();
-    config.higher_timeframes = higher.iter().map(|s| s.to_string()).collect();
-    config.population = env("POP", "200").parse()?;
-    config.population_auto = false;
-    config.generations = env("GENS", "1000").parse()?;
-    config.max_hours = env("MAX_HOURS", "1.0").parse()?;
-    config.discovery_ledger_enabled = env("LEDGER", "0") == "1";
-    config.discovery_ledger_cache_dir = out_dir.join("ledger").display().to_string();
-    config.next_open_fills = match env("FILL", "next_close").as_str() {
-        "next_close" => None,
-        "next_open" => Some(neoethos_search::eval::NextOpenFills::new(
-            base_frame.ohlcv(),
-            duration_ms(&base)?,
-        )?),
-        other => anyhow::bail!("FILL={other}: use next_close or next_open"),
-    };
-    config.cpcv_cut_folds = env("CPCV_CUTS", "0") == "1";
-    let config = config.apply_mode_overrides();
-    println!(
-        "config: fill_at_next_open={} mode={:?} pop={} gens={} candidates={} portfolio={} risk={}..{} stage1={} wf={} cpcv={} max_pbo={} prop_min_pass={}",
-        config.next_open_fills.is_some(),
-        config.mode,
-        config.population,
-        config.generations,
-        config.candidate_count,
-        config.portfolio_size,
-        config.risk_per_trade_min,
-        config.risk_per_trade_max,
-        config.runtime_overrides.funnel_stage1_pct,
-        config.walkforward_splits,
-        config.enable_cpcv,
-        config.max_pbo,
-        config.prop_firm_min_pass_rate
-    );
-
-    let tag = format!("{mode}-{rho}");
-    if std::env::var("RANKING_AUDIT").is_ok() {
-        let path = out_dir.join(format!("{tag}-prefilter-ranking.json"));
-        ensure!(
-            !path.exists(),
-            "{} exists; use a fresh OUT_DIR",
-            path.display()
+    let search = |features: &FeatureFrame,
+                  replaced: &Option<String>,
+                  planted: &Planted|
+     -> Result<()> {
+        let (mode, rho, tag) = (planted.mode.as_str(), planted.rho, planted.tag.as_str());
+        println!(
+            "mode={mode} rho={rho} seed={} horizon={horizon} rows={} columns={} replaced={replaced:?}",
+            planted.seed,
+            features.n_samples(),
+            features.n_features()
         );
-        // The audit ends with its own typed error to stop before the GA.
-        match neoethos_search::discovery::run_prefilter_ranking_audit_v1(
-            &input, &config, &contract, &path,
-        ) {
-            Err(error)
-                if error.is::<neoethos_search::discovery::PrefilterRankingAuditCompleteV1>() =>
-            {
-                println!("ranking audit written to {}", path.display());
-                return Ok(());
+        let identity = CanonicalDatasetIdentity::external(
+            "positive-control",
+            "EURUSD",
+            base.parse::<CanonicalTimeframe>()
+                .map_err(|e| anyhow::anyhow!(e.to_string()))?,
+            BarTimestampConvention::BarOpen,
+        )
+        .map_err(|e| anyhow::anyhow!(e.to_string()))?;
+        let input =
+            CanonicalSearchRunInputV2::from_fresh_feature_frame(&identity, &features, &base_frame)
+                .map_err(|e| anyhow::anyhow!(e.to_string()))?;
+
+        ensure!(
+            (mode == "real") == replaced.is_none(),
+            "MODE={mode} left the features in the wrong state: replaced {replaced:?}"
+        );
+
+        let costs = CanonicalTrendbarResearchCostAssumptionsV2 {
+            symbol: "EURUSD",
+            account_currency: "EUR",
+            assumption_source_id: "neoethos.positive-control.v1",
+            assumption_source_sha256: "",
+            pip_size: 0.0001,
+            pip_value_per_lot: 9.2,
+            full_spread_pips_assumption: 0.8,
+            slippage_pips_per_fill_assumption: 0.1,
+            commission_account_per_lot_per_fill_assumption: 3.0,
+            swap_long_pips_per_day: -0.6,
+            swap_short_pips_per_day: 0.1,
+            pnl_conversion_fee_rate: 0.0,
+        };
+        // The assumptions are their own source: hash what is written here.
+        let cost_spec = format!(
+            "EURUSD EUR pip_size={} pip_value_per_lot={} spread={} slippage_per_fill={} \
+         commission_per_fill={} swap_long={} swap_short={} conversion_fee={}",
+            costs.pip_size,
+            costs.pip_value_per_lot,
+            costs.full_spread_pips_assumption,
+            costs.slippage_pips_per_fill_assumption,
+            costs.commission_account_per_lot_per_fill_assumption,
+            costs.swap_long_pips_per_day,
+            costs.swap_short_pips_per_day,
+            costs.pnl_conversion_fee_rate,
+        );
+        let source_sha = format!("{:x}", Sha256::digest(cost_spec.as_bytes()));
+        println!("costs: {cost_spec} sha256={source_sha}");
+        let contract = CanonicalTrendbarResearchExecutionContractV3::new(
+            input.receipt().clone(),
+            CanonicalTrendbarResearchCostAssumptionsV2 {
+                assumption_source_sha256: &source_sha,
+                ..costs
+            },
+        )?;
+
+        let mut config = DiscoveryConfig::try_from_settings_for_canonical_trendbar_research(
+            &settings, &contract,
+        )?;
+        config.timeframe_label = base.clone();
+        config.evaluation_symbol = "EURUSD".to_string();
+        config.evaluation_account_currency = "EUR".to_string();
+        config.higher_timeframes = higher.iter().map(|s| s.to_string()).collect();
+        config.population = env("POP", "200").parse()?;
+        config.population_auto = false;
+        config.generations = env("GENS", "1000").parse()?;
+        config.max_hours = env("MAX_HOURS", "1.0").parse()?;
+        config.discovery_ledger_enabled = env("LEDGER", "0") == "1";
+        config.discovery_ledger_cache_dir = out_dir.join("ledger").display().to_string();
+        config.next_open_fills = match env("FILL", "next_close").as_str() {
+            "next_close" => None,
+            "next_open" => Some(neoethos_search::eval::NextOpenFills::new(
+                base_frame.ohlcv(),
+                duration_ms(&base)?,
+            )?),
+            other => anyhow::bail!("FILL={other}: use next_close or next_open"),
+        };
+        config.cpcv_cut_folds = env("CPCV_CUTS", "0") == "1";
+        let config = config.apply_mode_overrides();
+        println!(
+            "config: fill_at_next_open={} mode={:?} pop={} gens={} candidates={} portfolio={} risk={}..{} stage1={} wf={} cpcv={} max_pbo={} prop_min_pass={}",
+            config.next_open_fills.is_some(),
+            config.mode,
+            config.population,
+            config.generations,
+            config.candidate_count,
+            config.portfolio_size,
+            config.risk_per_trade_min,
+            config.risk_per_trade_max,
+            config.runtime_overrides.funnel_stage1_pct,
+            config.walkforward_splits,
+            config.enable_cpcv,
+            config.max_pbo,
+            config.prop_firm_min_pass_rate
+        );
+
+        if std::env::var("RANKING_AUDIT").is_ok() {
+            let path = out_dir.join(format!("{tag}-prefilter-ranking.json"));
+            ensure!(
+                !path.exists(),
+                "{} exists; use a fresh OUT_DIR",
+                path.display()
+            );
+            // The audit ends with its own typed error to stop before the GA.
+            match neoethos_search::discovery::run_prefilter_ranking_audit_v1(
+                &input, &config, &contract, &path,
+            ) {
+                Err(error)
+                    if error
+                        .is::<neoethos_search::discovery::PrefilterRankingAuditCompleteV1>() =>
+                {
+                    println!("ranking audit written to {}", path.display());
+                    return Ok(());
+                }
+                Err(error) => return Err(error),
+                Ok(_) => anyhow::bail!("the ranking audit returned without its completion signal"),
             }
-            Err(error) => return Err(error),
-            Ok(_) => anyhow::bail!("the ranking audit returned without its completion signal"),
         }
-    }
-    let oos_path = out_dir.join(format!("{tag}-oos.json"));
-    let _ = std::fs::remove_file(&oos_path);
-    let research =
+        let oos_path = out_dir.join(format!("{tag}-oos.json"));
+        let _ = std::fs::remove_file(&oos_path);
+        let research =
         neoethos_search::discovery::run_canonical_trendbar_research_discovery_with_holdout_and_research_oos_v3(
             &input,
             &config,
@@ -693,93 +738,122 @@ fn main() -> Result<()> {
             &oos_path,
             |progress| eprintln!("progress {progress:?}"),
         )?;
-    let result = research.discovery_result();
+        let result = research.discovery_result();
 
-    if let Some(funnel) = &result.funnel_profile {
-        std::fs::write(
-            out_dir.join(format!("{tag}-funnel.json")),
-            serde_json::to_vec_pretty(funnel)?,
-        )?;
-        println!(
-            "outcome={} bottleneck={}",
-            funnel.outcome, funnel.bottleneck_stage
-        );
-        for stage in &funnel.stages {
-            println!("stage {}", serde_json::to_string(stage)?);
-        }
-    }
-    println!(
-        "portfolio={} candidates={} pbo={}",
-        result.portfolio.len(),
-        result.candidates.len(),
-        result.validation_gates.pbo_summary()
-    );
-    let replaced_index = replaced.as_ref().and_then(|name| {
-        result
-            .effective_feature_names
-            .iter()
-            .position(|n| n == name)
-    });
-    println!(
-        "replaced_column_survived_prefilter={}",
-        replaced_index.is_some()
-    );
-    let show = |label: &str, genes: &[neoethos_search::genetic::Gene]| -> Result<()> {
-        for (rank, gene) in genes.iter().take(5).enumerate() {
-            let uses = replaced_index.is_some_and(|index| gene.indices.contains(&index));
-            let mut value = serde_json::to_value(gene)?;
-            if let Some(map) = value.as_object_mut() {
-                map.remove("indices");
-                map.remove("weights");
+        if let Some(funnel) = &result.funnel_profile {
+            std::fs::write(
+                out_dir.join(format!("{tag}-funnel.json")),
+                serde_json::to_vec_pretty(funnel)?,
+            )?;
+            println!(
+                "outcome={} bottleneck={}",
+                funnel.outcome, funnel.bottleneck_stage
+            );
+            for stage in &funnel.stages {
+                println!("stage {}", serde_json::to_string(stage)?);
             }
-            println!("{label}[{rank}] uses_replaced={uses} {value}");
         }
-        Ok(())
-    };
-    show("portfolio", &result.portfolio)?;
-    show("candidate", &result.candidates)?;
-    let users = result
-        .candidates
-        .iter()
-        .filter(|gene| replaced_index.is_some_and(|index| gene.indices.contains(&index)))
-        .count();
-    println!(
-        "candidates_using_replaced={users}/{}",
-        result.candidates.len()
-    );
-    println!("oos_written={}", oos_path.exists());
-    let dump = |genes: &[neoethos_search::genetic::Gene]| -> Result<Vec<serde_json::Value>> {
-        genes
-            .iter()
-            .map(|gene| {
+        println!(
+            "portfolio={} candidates={} pbo={}",
+            result.portfolio.len(),
+            result.candidates.len(),
+            result.validation_gates.pbo_summary()
+        );
+        let replaced_index = replaced.as_ref().and_then(|name| {
+            result
+                .effective_feature_names
+                .iter()
+                .position(|n| n == name)
+        });
+        println!(
+            "replaced_column_survived_prefilter={}",
+            replaced_index.is_some()
+        );
+        let show = |label: &str, genes: &[neoethos_search::genetic::Gene]| -> Result<()> {
+            for (rank, gene) in genes.iter().take(5).enumerate() {
+                let uses = replaced_index.is_some_and(|index| gene.indices.contains(&index));
                 let mut value = serde_json::to_value(gene)?;
                 if let Some(map) = value.as_object_mut() {
-                    let names: Vec<String> = gene
-                        .indices
-                        .iter()
-                        .map(|&index| {
-                            result
-                                .effective_feature_names
-                                .get(index)
-                                .cloned()
-                                .unwrap_or_else(|| format!("#{index}"))
-                        })
-                        .collect();
-                    map.insert("names".to_string(), serde_json::to_value(names)?);
+                    map.remove("indices");
+                    map.remove("weights");
                 }
-                Ok(value)
-            })
-            .collect()
+                println!("{label}[{rank}] uses_replaced={uses} {value}");
+            }
+            Ok(())
+        };
+        show("portfolio", &result.portfolio)?;
+        show("candidate", &result.candidates)?;
+        let users = result
+            .candidates
+            .iter()
+            .filter(|gene| replaced_index.is_some_and(|index| gene.indices.contains(&index)))
+            .count();
+        println!(
+            "candidates_using_replaced={users}/{}",
+            result.candidates.len()
+        );
+        println!("oos_written={}", oos_path.exists());
+        let dump = |genes: &[neoethos_search::genetic::Gene]| -> Result<Vec<serde_json::Value>> {
+            genes
+                .iter()
+                .map(|gene| {
+                    let mut value = serde_json::to_value(gene)?;
+                    if let Some(map) = value.as_object_mut() {
+                        let names: Vec<String> = gene
+                            .indices
+                            .iter()
+                            .map(|&index| {
+                                result
+                                    .effective_feature_names
+                                    .get(index)
+                                    .cloned()
+                                    .unwrap_or_else(|| format!("#{index}"))
+                            })
+                            .collect();
+                        map.insert("names".to_string(), serde_json::to_value(names)?);
+                    }
+                    Ok(value)
+                })
+                .collect()
+        };
+        std::fs::write(
+            out_dir.join(format!("{tag}-genes.json")),
+            serde_json::to_vec(&serde_json::json!({
+                "replaced": replaced,
+                "effective_features": result.effective_feature_names,
+                "candidates": dump(&result.candidates)?,
+                "portfolio": dump(&result.portfolio)?,
+            }))?,
+        )?;
+        Ok(())
     };
-    std::fs::write(
-        out_dir.join(format!("{tag}-genes.json")),
-        serde_json::to_vec(&serde_json::json!({
-            "replaced": replaced,
-            "effective_features": result.effective_feature_names,
-            "candidates": dump(&result.candidates)?,
-            "portfolio": dump(&result.portfolio)?,
-        }))?,
-    )?;
+
+    let mut digests = String::new();
+    for (run, planted) in controls.iter().enumerate() {
+        let replaced = replace_column(&mut features, base_frame.ohlcv(), planted, horizon, &fit)?;
+        // `row_window` deep-clones an in-memory parent on every call. Turning
+        // the frame into one full-range view first makes later windows cheap.
+        let view = features.row_window(0, features.n_samples())?;
+        if run == 0 {
+            let columns = column_digests(&view, fit.end)?;
+            std::fs::write(out_dir.join("stage1-columns.txt"), columns)?;
+            if env("COLUMNS_ONLY", "0") == "1" {
+                println!("COLUMNS_ONLY=1: stopped before the search");
+                return Ok(());
+            }
+        }
+        if let Some(name) = &replaced {
+            let index = view
+                .names
+                .iter()
+                .position(|n| n == name)
+                .context("planted")?;
+            let digest = column_digests(&view.select_columns(&[index])?, fit.end)?;
+            digests += &format!("{} {digest}", planted.tag);
+            std::fs::write(out_dir.join("planted.txt"), &digests)?;
+        }
+        search(&view, &replaced, planted)?;
+    }
     Ok(())
 }
 
@@ -808,6 +882,25 @@ mod tests {
             stage1_rows(&settings, "H1", &times).expect("rows"),
             2_639..2_939
         );
+    }
+
+    #[test]
+    fn every_seed_gives_one_noise_to_all_modes() {
+        let controls = ranking_controls("0-19").expect("controls");
+        assert_eq!(controls.len(), 61);
+        let tags: std::collections::BTreeSet<&str> =
+            controls.iter().map(|c| c.tag.as_str()).collect();
+        assert_eq!(tags.len(), 61);
+        assert!(tags.contains("noisy-0.05-s19") && tags.contains("random-0-s0"));
+        let seeds = |mode: &str, rho: f64| -> Vec<u64> {
+            let chosen = controls.iter().filter(|c| c.mode == mode && c.rho == rho);
+            chosen.map(|c| c.seed).collect()
+        };
+        assert_eq!(seeds("noisy", 0.1), (0..20).collect::<Vec<_>>());
+        assert_eq!(seeds("random", 0.0), seeds("noisy", 0.05));
+        for bad in ["", "3", "5-2", "a-b"] {
+            assert!(ranking_controls(bad).is_err(), "{bad:?}");
+        }
     }
 
     #[test]
