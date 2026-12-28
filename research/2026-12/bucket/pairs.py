@@ -1,6 +1,6 @@
 """Only the surest 5% of the moments, on forex pairs this search had never seen. See PREREG_pairs.md.
 
-python3 pairs.py judge <out dir> <pair=data dir> ...   direction on the minute prices, and the list of decisions
+python3 pairs.py judge <out dir> [share=0.05] <pair=data dir> ...   direction on the minute prices, and the list of decisions
 python3 pairs.py fill <out dir> <pair> ...             the same decisions at real bid and ask, 2020-04 to 2024-12
 python3 pairs.py report <out dir>                      the money"""
 import sys
@@ -21,6 +21,8 @@ RULES = {"1:1": (1, 1), "1:2": (1, 2), "2:2": (2, 2)}  # stop and target in unit
 
 def judge(out, *sources):
     ledger, pooled = [], {}
+    decides = [float(s[6:]) for s in sources if s.startswith("share=")] or [DECIDES]
+    sources = [s for s in sources if not s.startswith("share=")]
     for pair, data in (s.split("=") for s in sources):
         z, runs, rows, month, week = load(data, Path(data) / "months")
         y, year = z["y10"][rows], pd.to_datetime(z["at"][rows], unit="ms").year.to_numpy()
@@ -34,7 +36,7 @@ def judge(out, *sources):
                 pooled.setdefault((bucket, share), []).append((right, week[q]))
                 m, t = by_week(right, week[q])
                 cells.append(f"top {100 * share:.0f}%: {50 + 100 * m:.1f} (n {q.sum():,}, t {t:+.1f})")
-                if share == DECIDES:
+                if share == decides[0]:
                     years = {int(k): f"{100 * np.mean(side[q & (year == k)] == y[q & (year == k)]):.0f}% of {(q & (year == k)).sum()}" for k in np.unique(year[q])}
                     ledger += [(pair, bucket, z["at"][r], int(s), z["unit"][r] * 1e4, z["fee"][r]) for r, s in zip(rows[chosen], side[chosen])]
                     for e, name in enumerate(("1:1", "1:2", "2:2")):
@@ -45,7 +47,7 @@ def judge(out, *sources):
             print(f"{pair} {bucket}: " + "  ".join(cells) + f"\n      by year {years}")
     for (bucket, share), parts in pooled.items():
         m, t = by_week(*map(np.concatenate, zip(*parts)))
-        verdict = f" -> {'REPEATS' if t >= 2.5 else 'DOES NOT REPEAT'}" if (bucket, share) == (BUCKETS[0], DECIDES) else ""
+        verdict = f" -> {'REPEATS' if t >= 2.5 else 'DOES NOT REPEAT'}" if (bucket, share) == (BUCKETS[0], decides[0]) else ""
         print(f"all pairs, {bucket}, top {100 * share:.0f}%: {50 + 100 * m:.1f} (n {sum(len(p[0]) for p in parts):,}, t {t:+.1f}){verdict}")
     pd.DataFrame(ledger, columns=["pair", "bucket", "at", "side", "unit", "fee"]).to_csv(Path(out) / "pairs_ledger.csv", index=False, lineterminator="\n")
 

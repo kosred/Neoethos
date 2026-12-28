@@ -4,7 +4,8 @@ For each month: turn every indicator into six yes/no conditions with limits from
 condition alone and every pair (and the best pairs with every third condition), keep the ones that fitted in EACH of the
 three years, up to 100 per side that do not say the same thing twice, and let only them vote in that month.
 
-python3 bucket.py <data dir> <out dir> [first month] [last month] [--plant]
+python3 bucket.py <data dir> <out dir> [first month] [last month] [--plant] [--cross]
+With --cross every pair has one condition of the last chart in columns.txt and one of the others.
 Writes one npz per month: votes and strategies. evaluate.py judges."""
 import ctypes
 import sys
@@ -108,12 +109,12 @@ def choose(members, bits, limit, same, reuse):
     return np.array(kept, np.int64), rows[: len(kept)]
 
 
-def scan(lib, bits, cut, base, hit, rate, left=None):
+def scan(lib, bits, cut, base, hit, rate, left=None, split=0):
     w = bits.shape[1] // 8
     out, count = np.zeros((8, KEEP), ITEM), np.zeros(8, np.int32)
     ptr = lambda x: None if x is None else x.ctypes.data_as(ctypes.c_void_p)
     tried = lib.scan(ptr(bits), len(bits), w, ptr(cut), ptr(base), ptr(hit), ptr(rate), MIN_N, MIN_THIRD, KEEP,
-                     ptr(left), 0 if left is None else len(left), 2, ptr(out), ptr(count))
+                     ptr(left), 0 if left is None else len(left), split, 2, ptr(out), ptr(count))
     return [out[q, : count[q]] for q in range(8)], tried
 
 
@@ -125,7 +126,7 @@ def aligned(x):
     return y
 
 
-def main(data, out, first="2015-01", last="2024-12", plant=False):
+def main(data, out, first="2015-01", last="2024-12", plant=False, cross=False):
     data, out = Path(data), Path(out)
     out.mkdir(parents=True, exist_ok=True)
     lib = ctypes.CDLL(str(data / "scan.so"))
@@ -133,6 +134,8 @@ def main(data, out, first="2015-01", last="2024-12", plant=False):
     z = np.load(data / "labels.npz")
     now, rise = np.load(data / "now.npy"), np.load(data / "rise.npy")
     ok, y10, y20 = z["ok"], z["y10"], z["y20"]
+    charts = [c.split("|")[0] for c in (data / "columns.txt").read_text().split("\n")]
+    border = charts.index(charts[-1]) if cross else 0
     twice = z["twice"] if "twice" in z else z["pay"][1] == 20  # the target at twice the stop was reached first
     label = [(np.abs(y10) == 1, y10 == 1), (np.abs(y20) == 1, y20 == 1), (ok, ok & twice[0]), (ok, ok & twice[1])]
     if plant:  # an invented indicator, right a little more often than not, to see that the search finds it
@@ -161,7 +164,7 @@ def main(data, out, first="2015-01", last="2024-12", plant=False):
         hit = aligned(np.stack([pack(h[a:b], slot, sum(w)) for _, h in label]))
         third = [slice(edge[k], edge[k + 1]) for k in range(3)]
         rate = np.array([[h[t].sum() / q[t].sum() for t in third] for q, h in label], np.float32)
-        pairs, tried = scan(lib, bits, cut, base, hit, rate)
+        pairs, tried = scan(lib, bits, cut, base, hit, rate, split=int(np.searchsorted(live, 6 * border)))
         left = np.concatenate([np.stack([p["i"], p["j"]], 1)[:500] for p in pairs]).astype(np.int32).copy()
         triples, tried3 = scan(lib, bits, cut, base, hit, rate, left)
         result = {"rows": np.arange(b, end), "every": every, "tried": np.array([tried, tried3])}
@@ -194,5 +197,5 @@ def main(data, out, first="2015-01", last="2024-12", plant=False):
 
 
 if __name__ == "__main__":
-    args = [a for a in sys.argv[1:] if a != "--plant"]
-    main(*args, plant="--plant" in sys.argv)
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    main(*args, plant="--plant" in sys.argv, cross="--cross" in sys.argv)

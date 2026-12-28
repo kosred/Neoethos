@@ -12,12 +12,13 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import numpy as np
+import pandas as pd
 from numba import njit
 
 LONDON = ZoneInfo("Europe/London")
 EXITS = [(10, 10), (10, 20), (20, 20), (5, 10), (8, 16), (15, 15), (10, 15)]  # stop, target
 SEALED = 1_735_689_600_000
-WIDTH = {"M3": 3, "M5": 5, "M15": 15, "H1": 60}
+WIDTH = {"M3": 3, "M5": 5, "M15": 15, "H1": 60, "H4": 240, "D1": 1440}
 
 
 @njit
@@ -57,21 +58,30 @@ def trades(i, j, ok, O, H, L, C, stop, target):
     return out, reached
 
 
-def write_bars(ms, O, H, L, C, volume, out, note):
-    """The bars the engine reads. One is left out when it and the two before it did not move: some indicators divide by the range."""
+def new_york(ms):
+    """Milliseconds of a clock on which the trading day of New York (17:00 to 17:00) runs from midnight to midnight."""
+    hours, where = np.unique(ms // 3_600_000, return_inverse=True)
+    local = pd.to_datetime(hours * 3_600_000, unit="ms", utc=True).tz_convert("America/New_York").tz_localize(None)
+    return (local.astype("datetime64[ms]").astype(np.int64).to_numpy() + 7 * 3_600_000)[where] + ms % 3_600_000
+
+
+def write_bars(ms, O, H, L, C, volume, out, note, charts=("M3", "M5", "M15", "H1")):
+    """The bars the engine reads, H4 and D1 from 17:00 New York on. One is left out when it and the two before it did not move: some indicators divide by the range."""
     out, files = Path(out) / "csv", {}
     out.mkdir(parents=True, exist_ok=True)
-    for tf, minutes in WIDTH.items():
-        start = ms // (minutes * 60_000)
-        a = np.flatnonzero(np.r_[True, np.diff(start) != 0])
+    for tf in charts:
+        width = WIDTH[tf] * 60_000
+        clock = new_york(ms) if tf in ("H4", "D1") else ms
+        a = np.flatnonzero(np.r_[True, np.diff(clock // width) != 0])
+        start = ms[a] - clock[a] % width
         z = np.r_[a[1:], len(ms)] - 1
         table = np.column_stack([O[a], np.maximum.reduceat(H, a), np.minimum.reduceat(L, a), C[z], np.add.reduceat(volume, a)])
         still = (table[:, 1] == table[:, 2]) & (table[:, 0] == np.r_[np.nan, table[:-1, 3]])
         drop = still & np.r_[False, still[:-1]] & np.r_[False, False, still[:-2]]
-        a, table = a[~drop], table[~drop]
-        print(f"{tf}: {len(a):,} bars, {drop.sum()} left out while the price stood still")
+        start, table = start[~drop], table[~drop]
+        print(f"{tf}: {len(start):,} bars, {drop.sum()} left out while the price stood still")
         text = "timestamp_ms,open,high,low,close,volume\n" + "".join(
-            f"{t},{o:.8f},{h:.8f},{l:.8f},{c:.8f},{v:.1f}\n" for t, (o, h, l, c, v) in zip(start[a] * minutes * 60_000, table))
+            f"{t},{o:.8f},{h:.8f},{l:.8f},{c:.8f},{v:.1f}\n" for t, (o, h, l, c, v) in zip(start, table))
         (out / f"{tf}.csv").write_text(text)
         files[tf] = {"csv_sha256": hashlib.sha256(text.encode()).hexdigest()}
     (out / "manifest.json").write_text(json.dumps({"symbol": "EURUSD", "note": note, "files": files}))

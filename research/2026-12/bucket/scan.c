@@ -31,7 +31,7 @@ static void push(heap *q, float s, int i, int j) {
 
 typedef struct {
     const __m512i *c; int nc, w; const int *cut; const __m512i *base, *hit; const float *rate;
-    int min_n, min_third, id, threads; heap q[8]; const int32_t *left; int nleft; int64_t tried;
+    int min_n, min_third, id, threads; heap q[8]; const int32_t *left; int nleft, split; int64_t tried;
 } job;
 
 /* Eight vectors of eight counts to one vector of their eight sums. */
@@ -57,7 +57,7 @@ static void *work(void *arg) {
     const __m128 third = _mm_set1_ps(J->min_third), total = _mm_set1_ps(J->min_n);
     const __m128i take_n = _mm_setr_epi32(0, 1, 2, 2);
     float least[2][4] = {{0}};
-    int left = J->left ? J->nleft : J->nc;
+    int left = J->left ? J->nleft : J->split ? J->split : J->nc;
     for (int bi = J->id; bi * TI < left; bi += J->threads) {
         int i0 = bi * TI, i1 = i0 + TI < left ? i0 + TI : left;
         for (int i = i0; i < i1; i++) for (int k = 0; k < w; k++) {
@@ -66,7 +66,7 @@ static void *work(void *arg) {
             for (int l = 0; l < 3; l++) x[l] = _mm512_and_si512(v, J->base[l * w + k]);
             for (int l = 0; l < 4; l++) x[3 + l] = _mm512_and_si512(v, J->hit[l * w + k]);
         }
-        for (int j0 = J->left ? 0 : i0; j0 < J->nc; j0 += TJ) {
+        for (int j0 = J->left ? 0 : J->split ? J->split : i0; j0 < J->nc; j0 += TJ) {
             int j1 = j0 + TJ < J->nc ? j0 + TJ : J->nc;
             for (int i = i0; i < i1; i++) {
                 int from = !J->left && j0 <= i ? i : j0;
@@ -110,13 +110,14 @@ static int cmp(const void *a, const void *b) {
     return x->i != y->i ? (x->i > y->i) - (x->i < y->i) : (x->j > y->j) - (x->j < y->j);
 }
 
-/* left: NULL for pairs, else nleft pairs (i, j) that are extended by every condition (triples; i is then the index in left). */
+/* split: when above 0, a pair has one condition below it and one from it on. Triples take any third.
+   left: NULL for pairs, else nleft pairs (i, j) that are extended by every condition (triples; i is then the index in left). */
 int64_t scan(const void *c, int nc, int w, const int *cut, const void *base, const void *hit, const float *rate,
-             int min_n, int min_third, int keep, const int32_t *left, int nleft, int threads, item *out, int *count) {
+             int min_n, int min_third, int keep, const int32_t *left, int nleft, int split, int threads, item *out, int *count) {
     pthread_t t[16]; job J[16]; int64_t tried = 0;
     for (int k = 0; k < threads; k++) {
         J[k] = (job){.c = c, .nc = nc, .w = w, .cut = cut, .base = base, .hit = hit, .rate = rate, .min_n = min_n,
-                     .min_third = min_third, .id = k, .threads = threads, .left = left, .nleft = nleft};
+                     .min_third = min_third, .id = k, .threads = threads, .left = left, .nleft = nleft, .split = split};
         for (int q = 0; q < 8; q++) J[k].q[q] = (heap){malloc(sizeof(item) * keep), 0, keep};
         pthread_create(&t[k], 0, work, &J[k]);
     }

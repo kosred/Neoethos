@@ -1,7 +1,8 @@
 """Splits the moments so that one feature build fits: every chunk starts WARM bars before its first moment."""
-import numpy as np, os
-at=np.load('labels.npz')['at']; os.makedirs('at',exist_ok=True); WARM=10_000; ROWS={'M3':70_000,'M5':70_000,'M15':75_000,'H1':90_000}; out=[]
-for tf,size in ROWS.items():
+import numpy as np, os, sys
+at=np.load('labels.npz')['at']; os.makedirs('at',exist_ok=True); WARM=10_000; ROWS={'M3':70_000,'M5':70_000,'M15':75_000,'H1':90_000,'H4':90_000,'D1':90_000}; out=[]
+for tf in (sys.argv[1:] or ['M3','M5','M15','H1']):
+    size=ROWS[tf]
     t=np.loadtxt(f'csv/{tf}.csv',delimiter=',',skiprows=1,usecols=0,dtype=np.int64); step=size if tf=='H1' else size-WARM
     edges=[0]+list(range(WARM+step,len(t),step))+[len(t)]
     if len(edges)>2 and len(t)-edges[-2]<step//3: edges.pop(-2)

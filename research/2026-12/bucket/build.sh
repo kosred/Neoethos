@@ -1,13 +1,13 @@
 #!/bin/bash
-# build.sh <engine repo with the release example built> <data dir made by pair.py> <first month searched>
+# build.sh <engine repo with the release example built> <data dir made by pair.py> <first month searched> [charts, the small one last: a pair then joins it with one of the others]
 # all indicators at all moments, then the search month by month. Takes up where it stopped.
 set -e
-here=$(cd "$(dirname "$0")" && pwd); repo=$1 data=$(cd "$2" && pwd) first=$3
+here=$(cd "$(dirname "$0")" && pwd); repo=$1 data=$(cd "$2" && pwd) first=$3 charts=$4
 cd "$data"
 sed 's/normalize_features: true/normalize_features: false/' "$repo/config.yaml" > config_raw.yaml
 [ -f scan.so ] || gcc -O3 -march=native -shared -fPIC -o scan.so "$here/scan.c" -lpthread
 if [ ! -f now.npy ]; then
-  python3 "$here/chunks.py"; mkdir -p raw
+  python3 "$here/chunks.py" $charts; mkdir -p raw
   while read -r tf k from to; do
     [ -f raw/${tf}_$k/names.txt ] && continue
     rm -rf raw/${tf}_$k
@@ -16,4 +16,4 @@ if [ ! -f now.npy ]; then
   done < chunks.txt
   python3 "$here/features.py" . "$first" && rm -r raw
 fi
-python3 "$here/bucket.py" "$data" months "$first" 2024-12
+python3 "$here/bucket.py" "$data" months "$first" 2024-12 ${charts:+--cross}

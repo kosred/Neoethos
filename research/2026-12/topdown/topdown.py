@@ -12,7 +12,7 @@ from numba import njit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bucket"))
 from evaluate import by_week
-from labels import first, starts
+from labels import first, new_york, starts
 from pair import moments
 
 from indicators import NAMES, rsi, votes
@@ -32,13 +32,6 @@ def load(folder, pair):
     ms, k = np.unique(z["ms"], return_index=True)
     assert ms[-1] < 1_735_689_600_000
     return (ms, *(z[n][k] / scale for n in ("open", "high", "low", "close")))
-
-
-def new_york(ms):
-    """Milliseconds of a clock on which the trading day of New York (17:00 to 17:00) runs from midnight to midnight."""
-    hours, where = np.unique(ms // HOUR, return_inverse=True)
-    local = pd.to_datetime(hours * HOUR, unit="ms", utc=True).tz_convert("America/New_York").tz_localize(None)
-    return (local.astype("datetime64[ms]").astype(np.int64).to_numpy() + 7 * HOUR)[where] + ms % HOUR
 
 
 def bars(tf, ms, O, H, L, C):
