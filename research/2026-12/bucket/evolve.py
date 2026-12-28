@@ -148,12 +148,14 @@ def run(spread, data, m1, out):
                 if kind == "evolved":
                     gain = np.nanmean((net / stop)[:, :, way, a:b][:, :, where], axis=2)
                     exit_ = np.unravel_index(int(np.nanargmax(gain)), gain.shape)
+                clear = where & (np.abs(y[a:b]) == 1)
+                past = (y[a:b][clear] == side).mean(), np.nanmean(net[exit_[0], exit_[1], way, a:b][where])  # what a backtest would show
                 on = np.all([coming[c] for c in conds], axis=0) & (True if not state else situation[b:end] == VALUE[state])
                 for r in np.flatnonzero(on) + b:
                     table.append((kind, z["at"][r], side, round(record, 2), round(mine if kind == "as it was" else max(score[best], mine), 2), len(conds), STOPS[exit_[0]], GOALS[exit_[1]],
-                                  net[exit_[0], exit_[1], way, r], stop[exit_[0], exit_[1], way, r], until[exit_[0], exit_[1], way, r], y[r]))
+                                  net[exit_[0], exit_[1], way, r], stop[exit_[0], exit_[1], way, r], until[exit_[0], exit_[1], way, r], y[r], round(past[0], 4), round(past[1], 3)))
         print(names[m], f"{len(ranked)} with a record, best {ranked[0][0]:.1f}, the 20th {ranked[min(BEST, len(ranked)) - 1][0]:.1f}" if ranked else "none", flush=True)
-    pd.DataFrame(table, columns=["kind", "at", "side", "record", "z", "conditions", "stop_share", "goal_share", "net", "stop", "until", "first"]).to_csv(out, index=False, lineterminator="\n")
+    pd.DataFrame(table, columns=["kind", "at", "side", "record", "z", "conditions", "stop_share", "goal_share", "net", "stop", "until", "first", "past_right", "past_net"]).to_csv(out, index=False, lineterminator="\n")
 
 
 def account(t):
@@ -173,6 +175,10 @@ def report(*sources):
     pooled = {}
     for pair, source in (s.split("=") for s in sources):
         t = pd.read_csv(source)
+        for kind, g in t.groupby("kind"):
+            q = g["first"].abs() == 1
+            print(f"{pair} {kind}, every time a strategy spoke ({len(g):,}): in the 36 months before right {g['past_right'].mean():.1%}, {g['past_net'].mean():+.2f} pips after costs; "
+                  f"in the next month right {(g['side'] == g['first'])[q].mean():.1%}, {g['net'].mean():+.2f} pips")
         for kind in ("as it was", "evolved"):
             pooled.setdefault(kind, []).append(account(t[t["kind"] == kind]))
             show(f"{pair} {kind}", pooled[kind][-1])

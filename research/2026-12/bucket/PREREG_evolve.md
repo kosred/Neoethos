@@ -21,5 +21,5 @@ to 2024 is shown and decides nothing, its months were read many times.
 4 z by luck alone.
 
 **Changed on 28 December, 20:40, before any vote was read:** GBPUSD takes the place of NZDUSD. The owner does not trade NZDUSD and would not
-accept a result from it, and its costs are the highest of all pairs here, 12 to 16% of a unit in most years. NZDUSD stopped after about 25 of 78
+accept a result from it, and its costs are the highest of all pairs here, 12 to 16% of a unit in most years. NZDUSD stopped after 20 of 78
 months, unread. GBPUSD was read by the ordinary search (`PREREG_pairs.md`), not by this one. Spread 0.5 pip. The rules and the months stay.
