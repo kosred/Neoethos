@@ -68,7 +68,8 @@ def positions(price, upper, lower, mean=None):
 
 
 def plan(days, table, end, skip, average=True):
-    """Of each session: the move from the open and the wanted side at each check, which checks exist, and the days left out."""
+    """Of each session, at each check: the move from the open, the wanted side, whether the check exists, whether the price
+    is outside the band now, and then the days left out."""
     o, h, l, c, v = table
     known = pd.DataFrame(c).ffill(axis=1).to_numpy()  # column k: the price when minute k has ended
     first = pd.DataFrame(o).bfill(axis=1).to_numpy()  # the first trade from minute k on, also after the close
@@ -87,12 +88,12 @@ def plan(days, table, end, skip, average=True):
     mean = np.cumsum(traded * np.nan_to_num((h + l + c) / 3), 1) / np.maximum(np.cumsum(traded, 1), 1)
     side = positions(price, upper, lower, mean[:, CHECKS - 1] if average else None)
     idle = np.isnan(usual[:, 0]) | np.isin(days, skip)
-    return price / start[:, None] - 1, np.where(live & ~idle[:, None], side, 0), live, idle
+    return price / start[:, None] - 1, np.where(live & ~idle[:, None], side, 0), live, (price > upper) | (price < lower), idle
 
 
 def play(days, table, end, skip, average=True, lag=1):
     """One row a session: result before costs over the price at the open, sides changed by one unit, and the open."""
-    _, side, live, idle = plan(days, table, end, skip, average)
+    _, side, live, _, idle = plan(days, table, end, skip, average)
     rows = np.arange(len(days))
     first = pd.DataFrame(table[0]).bfill(axis=1).to_numpy()
     start = first[:, 0]
