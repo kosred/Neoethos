@@ -3,7 +3,8 @@
 python3 nasdaq.py <dir with the yearly parquet files> <switch.csv> <sessions.csv> <data dir>
 
 Prices are chained at the contract switches (later prices are divided by the measured step, so nothing earlier changes)
-and handed to the engine as logarithms: a difference of 0.0001 is one basis point at any index level.
+and handed to the engine as logarithms: a difference of 0.0001 is one basis point at any index level. A bar is left out
+when it and the two before it did not move at all: some indicators divide by the recent range.
 Moments: every half hour 10:00 to 15:00 New York on regular sessions, everything ends at the close (13:00 on half days).
 One unit d is a fifth of the average range of the last 14 sessions, known before today. Stops and targets are the seven
 of EURUSD with d for 10 pips. Results are in basis points, a round trip costs 1.5 index points."""
@@ -47,6 +48,10 @@ def main(raw, switches, sessions, out):
         a = np.flatnonzero(np.r_[True, np.diff(start) != 0])
         z = np.r_[a[1:], len(ms)] - 1
         table = np.column_stack([O[a], np.maximum.reduceat(H, a), np.minimum.reduceat(L, a), C[z], np.add.reduceat(volume, a)])
+        still = (table[:, 1] == table[:, 2]) & (table[:, 0] == np.r_[np.nan, table[:-1, 3]])
+        drop = still & np.r_[False, still[:-1]] & np.r_[False, False, still[:-2]]
+        a, table = a[~drop], table[~drop]
+        print(f"{tf}: {len(a):,} bars, {drop.sum()} left out while the price stood still")
         text = "timestamp_ms,open,high,low,close,volume\n" + "".join(
             f"{t},{o:.8f},{h:.8f},{l:.8f},{c:.8f},{v:.1f}\n" for t, (o, h, l, c, v) in zip(start[a] * minutes * 60_000, table))
         (out / f"csv/{tf}.csv").write_text(text)

@@ -6,6 +6,8 @@ future costs less for what it moves. Same search, same bucket, same ways to deci
 **Data.** `NQ_1min_*.parquet`, 2015 to 2024 (`../band/files.sha256`), UTC, joined at the 40 contract switches with the steps
 measured in `../band`. Later prices are divided, so nothing earlier changes. The engine sees logarithms of the price: 0.0001
 is one basis point at any level. All 7,716 columns at M3, M5, M15 and H1.
+Added before any result: a bar is left out when it and the two before it did not move at all, because in a trading halt two
+indicators divide by a range of zero and the engine rightly refuses.
 
 **Moments.** Every half hour 10:00 to 15:00 New York on regular sessions, exit at the close at the latest.
 
