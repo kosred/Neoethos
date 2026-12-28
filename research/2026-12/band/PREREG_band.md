@@ -1,7 +1,7 @@
-# Noise band rule on the Nasdaq future (draft, nothing has been run)
+# Noise band rule on the Nasdaq future
 
-Status: draft for PR #62. The rule has not been run on real prices. It becomes final when both of us agree and the
-commit is named in the PR.
+Frozen at `baf86735` by Ariadne's review 6525058895 in PR #62, and run once on 28 December 2026. Result: **PASS**, see
+`results.txt`. The text below is unchanged since the freeze.
 
 ## Question
 
