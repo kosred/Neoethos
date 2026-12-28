@@ -1,0 +1,25 @@
+runs that broke off: 0
+341 indicators, 319 with values from both; 304 are the same on over 99.9% of the candles in every output, setting and chart
+   adxr: 0.0% of the candles in the worst case (adxr~-~50~auto), 12 of 12 cases differ
+   cwma: 0.0% of the candles in the worst case (cwma~-~50~auto), 2 of 12 cases differ
+   ema_deviation_corrected_t3: 0.0% of the candles in the worst case (ema_deviation_corrected_t3~t3~default~auto), 8 of 24 cases differ
+   obv: 0.0% of the candles in the worst case (obv~-~default~auto), 4 of 4 cases differ
+   pivot: 0.0% of the candles in the worst case (pivot~r1~default~auto), 36 of 36 cases differ
+   buff_averages: 0.0% of the candles in the worst case (buff_averages~slow~default~auto), 4 of 8 cases differ
+   frama: 0.0% of the candles in the worst case (frama~-~50~auto), 4 of 12 cases differ
+   elastic_volume_weighted_moving_average: 0.1% of the candles in the worst case (elastic_volume_weighted_moving_average~-~default~auto), 4 of 12 cases differ
+   cci_cycle: 2.9% of the candles in the worst case (cci_cycle~-~21~auto), 12 of 12 cases differ
+   dma: 80.9% of the candles in the worst case (dma~-~50~auto), 12 of 12 cases differ
+   pattern_recognition: 93.1% of the candles in the worst case (pattern_recognition~-~default~auto), 4 of 4 cases differ
+   aroonosc: 93.4% of the candles in the worst case (aroonosc~-~50~auto), 12 of 12 cases differ
+   natr: 95.8% of the candles in the worst case (natr~-~50~auto), 12 of 12 cases differ
+   aroon: 96.4% of the candles in the worst case (aroon~up~21~auto), 24 of 24 cases differ
+   n_order_ema: 99.6% of the candles in the worst case (n_order_ema~-~50~auto), 12 of 12 cases differ
+   M15 adxr~-~21 equals TA-Lib: original 0.0%, ours 100.0% of the candles
+   M15 aroon~up~21 equals TA-Lib: original 96.7%, ours 100.0% of the candles
+   M15 aroon~down~50 equals TA-Lib: original 96.4%, ours 100.0% of the candles
+   M15 aroonosc~-~50 equals TA-Lib: original 93.5%, ours 100.0% of the candles
+   H1 adxr~-~21 equals TA-Lib: original 0.0%, ours 100.0% of the candles
+   H1 aroon~up~21 equals TA-Lib: original 98.5%, ours 100.0% of the candles
+   H1 aroon~down~50 equals TA-Lib: original 98.7%, ours 100.0% of the candles
+   H1 aroonosc~-~50 equals TA-Lib: original 97.6%, ours 100.0% of the candles

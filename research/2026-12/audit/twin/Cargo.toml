@@ -1,0 +1,15 @@
+# The same source is built twice: once as it is here against the release of crates.io, once with the path of the copy in
+# vendor/ and the Cargo.lock and rust-toolchain.toml of the repository beside it.
+[package]
+name = "twin"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+vector-ta = { version = "=0.2.9", features = ["nightly-avx"] }  # ours: { path = "../../../../vendor/vector-ta-0.2.9-patched", features = ["nightly-avx"] }
+
+[profile.release]
+opt-level = 2
+
+[workspace]

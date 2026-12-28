@@ -1,0 +1,52 @@
+60 patterns that ever speak; in 33 ours and TA-Lib agree in less than half of the cases in which one of them speaks, in 20 in 95% or more
+                     ours speaks  TA-Lib speaks  agree
+pattern                                               
+CDL3STARSINSOUTH             0.0            0.0    0.0
+CDLCONCEALBABYSWALL          0.0            0.0    0.0
+CDLKICKINGBYLENGTH           0.0            0.0    0.0
+CDLKICKING                   0.0            0.0    0.0
+CDLCOUNTERATTACK             0.3            0.0    1.1
+CDLTRISTAR                   1.1            0.0    3.2
+CDLSEPARATINGLINES          10.1            0.5    4.9
+CDLIDENTICAL3CROWS           1.4            0.1    6.5
+CDL3WHITESOLDIERS            0.6            0.1    6.5
+CDLDRAGONFLYDOJI            13.2            1.3    6.8
+CDLTAKURI                   15.9            1.2    6.9
+CDLGRAVESTONEDOJI           14.9            1.2    7.0
+CDLGAPSIDESIDEWHITE          1.6            0.1    8.8
+CDLMATCHINGLOW              12.1            1.3   10.5
+CDLSTICKSANDWICH             0.2            0.0   11.0
+CDLHANGINGMAN                6.6            0.9   11.8
+CDL3BLACKCROWS               0.1            0.0   11.9
+CDLINNECK                    0.2            0.0   14.5
+CDLHAMMER                   10.5            1.9   16.1
+CDLONNECK                    0.2            0.0   17.6
+CDLTHRUSTING                 0.0            0.2   20.4
+CDLRICKSHAWMAN              13.6            9.3   21.5
+CDLDOJI                     53.9           13.2   24.4
+CDLLONGLEGGEDDOJI           43.5           13.1   26.1
+CDLSHOOTINGSTAR              1.2            0.4   26.5
+CDLHIKKAKEMOD                0.4            0.1   29.2
+CDLINVERTEDHAMMER            2.1            0.7   29.3
+CDLDOJISTAR                  4.4            1.3   29.9
+CDLEVENINGDOJISTAR           0.4            0.1   32.6
+CDLHIGHWAVE                 13.8           13.1   35.4
+CDLMORNINGDOJISTAR           0.5            0.2   36.6
+CDLSTALLEDPATTERN            0.6            0.3   43.7
+CDLCLOSINGMARUBOZU          28.0           12.3   43.9
+CDLBELTHOLD                 29.6           15.7   52.6
+CDLADVANCEBLOCK              1.5            1.1   62.3
+CDLSHORTLINE                10.5            9.8   66.2
+CDLLADDERBOTTOM              0.0            0.0   80.9
+CDL3INSIDE                   1.1            1.2   92.0
+CDL3LINESTRIKE               0.4            0.4   94.3
+CDLTASUKIGAP                 0.1            0.1   94.5
+direction after the pattern, TA-Lib: 96 pattern-charts with 200 cases, |t| above 2 in 15 (luck 4), largest 4.0
+direction after the pattern, ours: 122 pattern-charts with 200 cases, |t| above 2 in 15 (luck 6), largest 4.1
+           pattern chart  ours speaks  TA-Lib speaks  agree  right      t  right ours  t ours
+CDLCLOSINGMARUBOZU    M5        0.288          0.133  0.461  0.465 -3.991       0.478  -3.764
+       CDLMARUBOZU    M5        0.043          0.043  1.000  0.448 -3.545       0.448  -3.545
+CDLCLOSINGMARUBOZU    M3        0.290          0.143  0.491  0.472 -3.358       0.482  -3.221
+       CDLBELTHOLD    M5        0.307          0.171  0.554  0.476 -3.288       0.485  -2.819
+       CDLLONGLINE    M5        0.195          0.195  1.000  0.478 -3.169       0.478  -3.169
+       CDLLONGLINE   M15        0.184          0.184  1.000  0.478 -3.144       0.478  -3.144
