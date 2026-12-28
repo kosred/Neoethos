@@ -38,3 +38,14 @@ EURUSD was the best of many rows and this road is closed.
 filled on the opposite side. Half the difference is what the choice of the side is worth against a fair coin, with the costs
 cancelled. It is shown and decides nothing. On the read months of EURUSD the surest 5% is worth +0.109 of the risk at 1:1 (t 3.2,
 839 moments), 1.1 pips against 0.96 of costs.
+
+**Result, 28 December 2026**, one run each at `99c31d15`, `pairs_judge.txt`, `pairs_report.txt`, every fill in `pairs_fills.csv`.
+
+1. **DOES NOT REPEAT.** `triples_dir10`, top 5%: 51.0% of 2,284 (t 0.7). GBPUSD 51.5% (t 0.8), USDJPY 50.1% (t 0.0). The order by
+   confidence is not there either: 50.4, 50.6, 50.9, 51.0, 52.5 from all to the top 2%, none with t above 1.3.
+2. **DOES NOT PAY.** 2:2 at real quotes: 732 trades, 50.1% won, -0.002 of the risk after all costs (t -0.1). 1:1 -0.085 (t -2.8), 1:2 -0.045
+   (t -1.0). The choice of side is worth +0.016 of the risk at 1:1 (t 0.5), on EURUSD it was +0.109.
+
+So the rise from 51.3 to 54.8% on EURUSD was the best of many rows, and **this road is closed**, as written above before the run.
+`pairs_dir10` at the top 20% shows 51.6% (t 2.6, 8,509 moments). It decided nothing before and decides nothing now: worth 0.3 pip on a
+unit of 18.
