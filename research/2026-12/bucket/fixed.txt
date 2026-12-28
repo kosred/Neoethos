@@ -1,0 +1,26 @@
+
+triples_dir10: every frozen bucket gives exactly its own month again (108 months)
+   0 to 0 months old: 53.1% right (t +4.1, 5,411 votes at 5,411 moments)
+   1 to 3 months old: 52.7% right (t +4.0, 16,215 votes at 8,140 moments)
+   4 to 6 months old: 52.1% right (t +3.0, 15,786 votes at 7,940 moments)
+   7 to 12 months old: 51.4% right (t +2.2, 30,376 votes at 9,864 moments)
+   13 to 24 months old: 50.7% right (t +1.2, 54,641 votes at 12,166 moments)
+   25 to 48 months old: 50.0% right (t +0.0, 90,379 votes at 13,819 moments)
+   49 to 107 months old: 50.1% right (t +0.1, 90,006 votes at 10,262 moments)
+   the bucket of 2016-01 left alone until 2024-12: 50.6% right of 4,280 (t +0.7), more right than wrong in 55 of 107 months, silent in 0 -> DOES NOT PERSIST
+      10/10: +0.15 pips before costs, -0.85 after 1 pip (t -6.2)
+      10/20: +0.11 pips before costs, -0.89 after 1 pip (t -4.8)
+      20/20: +0.19 pips before costs, -0.81 after 1 pip (t -3.1)
+
+pairs_dir10: every frozen bucket gives exactly its own month again (108 months)
+   0 to 0 months old: 52.5% right (t +3.4, 5,542 votes at 5,542 moments)
+   1 to 3 months old: 52.8% right (t +4.2, 16,880 votes at 8,064 moments)
+   4 to 6 months old: 52.8% right (t +4.3, 16,317 votes at 7,751 moments)
+   7 to 12 months old: 51.8% right (t +2.8, 31,274 votes at 9,395 moments)
+   13 to 24 months old: 51.1% right (t +1.8, 56,134 votes at 11,275 moments)
+   25 to 48 months old: 50.2% right (t +0.3, 92,777 votes at 12,635 moments)
+   49 to 107 months old: 50.3% right (t +0.4, 89,238 votes at 9,396 moments)
+   the bucket of 2016-01 left alone until 2024-12: 51.0% right of 4,391 (t +1.4), more right than wrong in 55 of 107 months, silent in 0
+      10/10: +0.21 pips before costs, -0.79 after 1 pip (t -6.0)
+      10/20: +0.21 pips before costs, -0.79 after 1 pip (t -4.4)
+      20/20: +0.37 pips before costs, -0.63 after 1 pip (t -2.4)

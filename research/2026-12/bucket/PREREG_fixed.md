@@ -16,3 +16,14 @@ count of months with more right than wrong is shown. 54 of 107 is what a coin gi
 
 **Seen months, one pair.** A bucket renewed every month was right in 53.1% here and did not pay, and the same recipe did not repeat on four
 other pairs. So PERSISTS would not make a bot. **Expected:** 50 to 51%, and the older the bucket, the nearer to 50.
+
+**Result, 28 December 2026: DOES NOT PERSIST**, one run of `b399cac9`, `fixed.txt`. The bucket of January 2016 left alone: 50.6% of 4,280 (t 0.7),
+55 of 107 months with more right than wrong, -0.85 pip per trade at 10/10 after 1 pip. All 108 buckets repeated their own month exactly.
+
+| age of the bucket | own month | 1-3 | 4-6 | 7-12 | 13-24 | 25-48 | older |
+|---|---|---|---|---|---|---|---|
+| `triples_dir10` right | 53.1% | 52.7% | 52.1% | 51.4% | 50.7% | 50.0% | 50.1% |
+| `pairs_dir10` right | 52.5% | 52.8% | 52.8% | 51.8% | 51.1% | 50.2% | 50.3% |
+
+What the search finds on EURUSD wears off within about a year. The steady fall also says that it was not only luck: a lucky rule would
+stand at 50% from its first month on. But it never reached the 53 to 54% that the costs ask for.
