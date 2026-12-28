@@ -20,3 +20,14 @@ and is off, because it failed its test in the time when the search did not breed
 stage, ten runs, nothing else changes. PASS if with the stage all five seeds use the column at least 5 times as often as chance and
 without it fewer than five do. A PASS allows the proposal to turn the stage on by default. It says nothing about profit: the best signals
 measured on EURUSD are right 53% of the time, which is the first row.
+
+**Result, 28 December 2026: FAIL**, ten runs, `strength_frozen.csv`. Times chance, seeds 2 to 6:
+
+| | 2 | 3 | 4 | 5 | 6 | at least 5 |
+|---|---|---|---|---|---|---|
+| search as it is | 10.5 | 0.7 | 0.9 | 0.8 | 0.7 | 1 of 5 |
+| every column tried alone first | 3.2 | 1.7 | 20.8 | 13.0 | 15.5 | 3 of 5 |
+
+The stage helps, with the two seeds seen before it is 5 of 7 against 2 of 7, but it does not find the signal every time. It stays off. A
+signal right 56% of the time over a day is therefore missed by the search as it is in most runs, and that is far
+stronger than anything measured on a forex pair here (50 to 53%).
