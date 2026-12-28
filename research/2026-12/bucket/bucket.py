@@ -132,8 +132,9 @@ def main(data, out, first="2015-01", last="2024-12", plant=False):
     lib.scan.restype = ctypes.c_int64
     z = np.load(data / "labels.npz")
     now, rise = np.load(data / "now.npy"), np.load(data / "rise.npy")
-    ok, y10, y20, pay = z["ok"], z["y10"], z["y20"], z["pay"]
-    label = [(np.abs(y10) == 1, y10 == 1), (np.abs(y20) == 1, y20 == 1), (ok, ok & (pay[1, 0] == 20)), (ok, ok & (pay[1, 1] == 20))]
+    ok, y10, y20 = z["ok"], z["y10"], z["y20"]
+    twice = z["twice"] if "twice" in z else z["pay"][1] == 20  # the target at twice the stop was reached first
+    label = [(np.abs(y10) == 1, y10 == 1), (np.abs(y20) == 1, y20 == 1), (ok, ok & twice[0]), (ok, ok & twice[1])]
     if plant:  # an invented indicator, right a little more often than not, to see that the search finds it
         rng = np.random.default_rng(5)
         truth = np.where(np.abs(y10) == 1, y10, rng.choice([-1, 1], len(y10)))

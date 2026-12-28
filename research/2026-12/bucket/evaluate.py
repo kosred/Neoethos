@@ -31,7 +31,8 @@ def by_week(x, week):
 def target(name, z, rows):
     """Per side: the moments that count and those where the price did what the strategies of that side wait for."""
     if name.endswith("rr12"):
-        return [(z["ok"][rows], z["ok"][rows] & (z["pay"][1, s][rows] == 20)) for s in (0, 1)]
+        twice = z["twice"] if "twice" in z else z["pay"][1] == 20
+        return [(z["ok"][rows], z["ok"][rows] & twice[s][rows]) for s in (0, 1)]
     y = z["y20" if name.endswith("dir20") else "y10"][rows]
     return [(np.abs(y) == 1, y == sign) for sign in (1, -1)]
 
@@ -98,13 +99,14 @@ def decide(way, name, runs, z):
 def main(data, months, out):
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    z = np.load(Path(data) / "labels.npz")
+    z = dict(np.load(Path(data) / "labels.npz"))
     files = sorted(Path(months).glob("20*.npz"))
     runs = [np.load(f) for f in files]
     rows = np.concatenate([r["rows"] for r in runs])
     month = np.repeat(np.arange(len(runs)), [len(r["rows"]) for r in runs])
     year = np.array([int(f.stem[:4]) for f in files])[month]
     ok, pay = z["ok"][rows], z["pay"][:, :, rows]
+    cost = z["cost"][rows] if "cost" in z else np.full(len(rows), COST)
     week = (z["at"][rows] // 86_400_000 + 3) // 7
     tried = np.sum([r["tried"] for r in runs], 0)
     print(f"{len(files)} months, {files[0].stem} to {files[-1].stem}, {len(rows):,} moments, "
@@ -132,16 +134,24 @@ def main(data, months, out):
                 table.append([name, way, "direction", f + 1, "", q.sum(), 50 + 100 * m, t, ""])
             print(f"{name}, {way}: direction right by confidence, low to high\n   " + "  ".join(cells))
             for e, (stop, goal) in enumerate(EXITS):
-                net = np.where(side > 0, pay[e, 0], pay[e, 1]) - COST
+                gross = np.where(side > 0, pay[e, 0], pay[e, 1])
+                net = gross - cost
                 q, low = judged & (fifth == 4), judged & (fifth == 0)
                 if q.sum() < 30:
                     continue
                 m, t = by_week(net[q], week[q])
                 years = [net[q & (year == k)].sum() for k in np.unique(year[judged])]
                 won = (net[q] > 0).mean()
-                print(f"   stop {stop:2d} target {goal:2d}: {m:+.2f} pips net per trade (t {t:+.1f}), before costs {m + COST:+.2f}, "
+                print(f"   stop {stop:2d} target {goal:2d}: {m:+.2f} net per trade (t {t:+.1f}), before costs {gross[q].mean():+.2f}, "
                       f"won {won:.1%}, years up {sum(v > 0 for v in years)}/{len(years)}; low confidence {net[low].mean():+.2f}")
                 table.append([name, way, f"{stop}/{goal}", 5, won, q.sum(), m, t, sum(v > 0 for v in years)])
+            q = judged & (fifth == 4)
+            if q.sum() >= 30:
+                three = np.mean([np.where(side > 0, pay[e, 0], pay[e, 1]) for e in range(3)], 0) - cost
+                m, t = by_week(three[q], week[q])
+                years = [three[q & (year == k)].sum() for k in np.unique(year[judged])]
+                print(f"   mean of the first three exits: {m:+.2f} net (t {t:+.1f}), years up {sum(v > 0 for v in years)}/{len(years)}")
+                table.append([name, way, "first three", 5, "", q.sum(), m, t, sum(v > 0 for v in years)])
         # does a strategy that fitted keep fitting?
         trust, gain, count = [], [], []
         for r in runs:

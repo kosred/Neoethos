@@ -1,16 +1,16 @@
 """One table of all indicators at all decision moments, from the exports of positive_control (EXPORT_AT).
 
-python3 features.py <dir with chunks.txt and raw/TF_k> . Writes now.f32 (columns x moments) and rise.i1 (against the bar
+python3 features.py <dir with chunks.txt and raw/TF_k> [first month that is searched for] . Writes now.f32 (columns x moments) and rise.i1 (against the bar
 before), columns.txt. A column that lives at the price level (averages, bands, stops) becomes last price minus column,
-in pips: above or below it is what a trader reads, not 1.12. Which ones do is decided on 2012 to 2014 alone, before the
-first month that is searched for, and a column that some export lacks stops the script."""
+in pips: above or below it is what a trader reads, not 1.12. Which ones do is decided before the first month that is
+searched for, and a column that some export lacks stops the script."""
 import sys
 from pathlib import Path
 
 import numpy as np
 
 
-def main(root):
+def main(root, first="2015-01"):
     root = Path(root)
     z = np.load(root / "labels.npz")
     at, last = z["at"], z["last"]
@@ -37,7 +37,7 @@ def main(root):
                 rise[offset + c, where] = np.sign(np.nan_to_num(x - before)).astype(np.int8)
             done += len(moments)
         offset += len(keep[tf])
-    levels, early = 0, at < 1_420_070_400_000  # 2015-01-01
+    levels, early = 0, at < np.datetime64(first).astype("datetime64[ms]").astype(np.int64)
     for c in range(len(columns)):
         x = now[c]
         good = np.isfinite(x) & np.isfinite(last) & early
@@ -50,4 +50,4 @@ def main(root):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(*sys.argv[1:3])
