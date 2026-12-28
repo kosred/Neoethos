@@ -1,0 +1,3 @@
+triples_dir10: chosen 1561, without a price 2, both or neither 115, clear 1444: 54.8% right; the rest of the top fifth 3967: 52.5%; difference +2.3 points (t +1.5)
+pairs_dir10: chosen 1597, without a price 0, both or neither 109, clear 1488: 55.8% right; the rest of the top fifth 4054: 51.3%; difference +4.6 points (t +3.0)
+not in the ledger: 321

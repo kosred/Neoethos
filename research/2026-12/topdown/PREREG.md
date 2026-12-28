@@ -32,3 +32,13 @@ week of at least 2. All 36 are shown for both periods. These years were read by 
 
 **Expected, written before:** 1 near 50% at every size, perhaps a little below. 2 FAIL. A random walk with these costs loses about
 5 to 15% of the risk per trade, more with the close stops of M5.
+
+**Result, 28 December 2026**, one run each of `19cbf74a`, `theory.txt`, `trades.txt`.
+
+1. **The agreement of classic indicators says nothing.** From 80% on the majority is right in 50.1% of 44,910 moments (t 0.3), under 20% in 50.0%.
+   With all 33 in one line 49.2% (7,670, t -0.9). It does not say the opposite either.
+2. **FAIL.** The rule chosen on 2012 to 2018 loses 0.22 of the risk per trade on 2019 to 2024 (184 trades, t -2.2). All 36 lose in both
+   periods, before costs as well. For M5, 1:2, out by the evening, both periods together: -0.026, -0.040 and -0.075 of the risk before costs at an
+   agreement of 50, 70 and 90% (t -2.2, -2.6, -2.9). The more indicators agree, the worse the entry with them. That fits the
+   owner's thought that the crowd is trapped, but it was seen after the fact, and the costs of 0.11 are larger than what the opposite
+   side would earn.

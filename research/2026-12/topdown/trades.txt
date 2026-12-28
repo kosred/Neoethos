@@ -1,0 +1,88 @@
+EURUSD {'M5': 15810, 'M15': 3763}
+GBPUSD {'M5': 14777, 'M15': 3589}
+AUDUSD {'M5': 12765, 'M15': 2739}
+NZDUSD {'M5': 11546, 'M15': 2328}
+USDJPY {'M5': 11406, 'M15': 2555}
+USDCHF {'M5': 11952, 'M15': 2728}
+USDCAD {'M5': 12239, 'M15': 2943}
+2012-2018 ('M15', 'day', 2.0, 0.5): 2,546 trades, stop 18 pips, won 35.9% (needs 40.6%), before costs -0.048, after -0.115 of the risk (t -4.2), best week +14.2, worst -12.4 risks
+2012-2018 ('M15', 'day', 2.0, 0.7): 1,050 trades, stop 19 pips, won 35.0% (needs 41.1%), before costs -0.083, after -0.147 of the risk (t -3.6), best week +9.3, worst -8.8 risks
+2012-2018 ('M15', 'day', 2.0, 0.9): 113 trades, stop 19 pips, won 34.5% (needs 43.2%), before costs -0.142, after -0.204 of the risk (t -1.7), best week +3.9, worst -3.3 risks
+2012-2018 ('M15', 'day', 3.0, 0.5): 2,522 trades, stop 18 pips, won 32.4% (needs 37.2%), before costs -0.062, after -0.129 of the risk (t -4.2), best week +18.5, worst -15.6 risks
+2012-2018 ('M15', 'day', 3.0, 0.7): 1,048 trades, stop 19 pips, won 31.9% (needs 38.4%), before costs -0.105, after -0.169 of the risk (t -3.8), best week +12.4, worst -7.8 risks
+2012-2018 ('M15', 'day', 3.0, 0.9): 113 trades, stop 19 pips, won 31.0% (needs 42.4%), before costs -0.208, after -0.270 of the risk (t -2.1), best week +5.9, worst -3.3 risks
+2012-2018 ('M15', 'day', 5.0, 0.5): 2,510 trades, stop 18 pips, won 31.1% (needs 36.0%), before costs -0.068, after -0.136 of the risk (t -4.1), best week +22.5, worst -15.6 risks
+2012-2018 ('M15', 'day', 5.0, 0.7): 1,045 trades, stop 19 pips, won 30.5% (needs 37.3%), before costs -0.114, after -0.179 of the risk (t -3.8), best week +9.2, worst -11.2 risks
+2012-2018 ('M15', 'day', 5.0, 0.9): 113 trades, stop 19 pips, won 29.2% (needs 46.8%), before costs -0.311, after -0.373 of the risk (t -3.5), best week +4.8, worst -3.3 risks
+2012-2018 ('M15', 'week', 2.0, 0.5): 2,391 trades, stop 19 pips, won 31.4% (needs 35.8%), before costs -0.060, after -0.132 of the risk (t -4.1), best week +18.9, worst -14.2 risks
+2012-2018 ('M15', 'week', 2.0, 0.7): 1,012 trades, stop 19 pips, won 29.8% (needs 35.7%), before costs -0.106, after -0.176 of the risk (t -3.6), best week +9.3, worst -11.8 risks
+2012-2018 ('M15', 'week', 2.0, 0.9): 113 trades, stop 19 pips, won 29.2% (needs 35.6%), before costs -0.124, after -0.191 of the risk (t -1.4), best week +5.8, worst -3.3 risks
+2012-2018 ('M15', 'week', 3.0, 0.5): 2,240 trades, stop 18 pips, won 23.1% (needs 27.0%), before costs -0.080, after -0.155 of the risk (t -4.1), best week +20.4, worst -17.3 risks
+2012-2018 ('M15', 'week', 3.0, 0.7): 973 trades, stop 19 pips, won 21.6% (needs 27.1%), before costs -0.145, after -0.218 of the risk (t -3.9), best week +15.2, worst -11.8 risks
+2012-2018 ('M15', 'week', 3.0, 0.9): 111 trades, stop 19 pips, won 16.2% (needs 26.8%), before costs -0.351, after -0.423 of the risk (t -2.6), best week +8.8, worst -3.3 risks
+2012-2018 ('M15', 'week', 5.0, 0.5): 2,021 trades, stop 18 pips, won 16.4% (needs 18.9%), before costs -0.058, after -0.139 of the risk (t -2.6), best week +29.5, worst -18.0 risks
+2012-2018 ('M15', 'week', 5.0, 0.7): 925 trades, stop 19 pips, won 14.9% (needs 18.8%), before costs -0.142, after -0.221 of the risk (t -3.1), best week +14.6, worst -11.8 risks
+2012-2018 ('M15', 'week', 5.0, 0.9): 110 trades, stop 19 pips, won 7.3% (needs 20.9%), before costs -0.625, after -0.701 of the risk (t -4.7), best week +9.8, worst -3.3 risks
+2012-2018 ('M5', 'day', 2.0, 0.5): 8,628 trades, stop 12 pips, won 34.1% (needs 39.2%), before costs -0.038, after -0.139 of the risk (t -8.2), best week +26.4, worst -36.4 risks
+2012-2018 ('M5', 'day', 2.0, 0.7): 4,936 trades, stop 12 pips, won 33.8% (needs 39.5%), before costs -0.054, after -0.153 of the risk (t -7.0), best week +19.2, worst -24.0 risks
+2012-2018 ('M5', 'day', 2.0, 0.9): 1,571 trades, stop 12 pips, won 32.7% (needs 40.3%), before costs -0.104, after -0.203 of the risk (t -5.5), best week +13.9, worst -15.0 risks
+2012-2018 ('M5', 'day', 3.0, 0.5): 8,105 trades, stop 12 pips, won 28.8% (needs 33.0%), before costs -0.035, after -0.137 of the risk (t -6.4), best week +42.4, worst -38.4 risks
+2012-2018 ('M5', 'day', 3.0, 0.7): 4,648 trades, stop 12 pips, won 28.6% (needs 33.2%), before costs -0.049, after -0.150 of the risk (t -5.5), best week +28.2, worst -29.3 risks
+2012-2018 ('M5', 'day', 3.0, 0.9): 1,503 trades, stop 12 pips, won 27.7% (needs 34.0%), before costs -0.101, after -0.200 of the risk (t -4.6), best week +10.1, worst -16.9 risks
+2012-2018 ('M5', 'day', 5.0, 0.5): 7,692 trades, stop 12 pips, won 25.1% (needs 29.5%), before costs -0.056, after -0.158 of the risk (t -6.5), best week +40.5, worst -50.5 risks
+2012-2018 ('M5', 'day', 5.0, 0.7): 4,416 trades, stop 12 pips, won 24.9% (needs 29.6%), before costs -0.069, after -0.171 of the risk (t -5.3), best week +25.6, worst -33.7 risks
+2012-2018 ('M5', 'day', 5.0, 0.9): 1,442 trades, stop 12 pips, won 24.3% (needs 30.7%), before costs -0.126, after -0.226 of the risk (t -4.3), best week +16.6, worst -16.9 risks
+2012-2018 ('M5', 'week', 2.0, 0.5): 8,170 trades, stop 12 pips, won 32.0% (needs 36.9%), before costs -0.042, after -0.145 of the risk (t -7.9), best week +28.3, worst -37.8 risks
+2012-2018 ('M5', 'week', 2.0, 0.7): 4,748 trades, stop 12 pips, won 31.5% (needs 36.9%), before costs -0.060, after -0.162 of the risk (t -6.8), best week +20.4, worst -25.3 risks
+2012-2018 ('M5', 'week', 2.0, 0.9): 1,547 trades, stop 12 pips, won 29.7% (needs 36.9%), before costs -0.112, after -0.214 of the risk (t -5.5), best week +13.0, worst -15.0 risks
+2012-2018 ('M5', 'week', 3.0, 0.5): 7,290 trades, stop 12 pips, won 23.7% (needs 27.8%), before costs -0.055, after -0.162 of the risk (t -6.6), best week +41.7, worst -39.6 risks
+2012-2018 ('M5', 'week', 3.0, 0.7): 4,318 trades, stop 12 pips, won 23.1% (needs 27.8%), before costs -0.079, after -0.185 of the risk (t -6.0), best week +25.8, worst -28.7 risks
+2012-2018 ('M5', 'week', 3.0, 0.9): 1,456 trades, stop 12 pips, won 21.4% (needs 27.8%), before costs -0.149, after -0.253 of the risk (t -5.3), best week +11.7, worst -16.9 risks
+2012-2018 ('M5', 'week', 5.0, 0.5): 6,119 trades, stop 12 pips, won 15.9% (needs 18.9%), before costs -0.063, after -0.174 of the risk (t -5.2), best week +44.3, worst -40.8 risks
+2012-2018 ('M5', 'week', 5.0, 0.7): 3,778 trades, stop 12 pips, won 15.1% (needs 18.9%), before costs -0.109, after -0.220 of the risk (t -5.4), best week +33.5, worst -27.0 risks
+2012-2018 ('M5', 'week', 5.0, 0.9): 1,346 trades, stop 12 pips, won 13.4% (needs 19.0%), before costs -0.215, after -0.324 of the risk (t -5.4), best week +16.8, worst -16.9 risks
+
+chosen on 2012-2018: ('M15', 'week', 2.0, 0.9)
+2019-2024 ('M15', 'day', 2.0, 0.5): 3,544 trades, stop 15 pips, won 35.7% (needs 41.0%), before costs -0.049, after -0.131 of the risk (t -5.2), best week +17.6, worst -18.9 risks
+2019-2024 ('M15', 'day', 2.0, 0.7): 1,454 trades, stop 16 pips, won 36.4% (needs 40.8%), before costs -0.026, after -0.108 of the risk (t -2.8), best week +10.3, worst -15.8 risks
+2019-2024 ('M15', 'day', 2.0, 0.9): 186 trades, stop 16 pips, won 32.8% (needs 42.2%), before costs -0.148, after -0.227 of the risk (t -2.4), best week +5.7, worst -3.5 risks
+2019-2024 ('M15', 'day', 3.0, 0.5): 3,505 trades, stop 15 pips, won 32.5% (needs 37.3%), before costs -0.048, after -0.130 of the risk (t -4.3), best week +28.6, worst -19.6 risks
+2019-2024 ('M15', 'day', 3.0, 0.7): 1,444 trades, stop 16 pips, won 32.9% (needs 37.4%), before costs -0.040, after -0.122 of the risk (t -2.7), best week +16.3, worst -15.8 risks
+2019-2024 ('M15', 'day', 3.0, 0.9): 185 trades, stop 16 pips, won 30.8% (needs 38.1%), before costs -0.116, after -0.196 of the risk (t -1.7), best week +7.8, worst -4.3 risks
+2019-2024 ('M15', 'day', 5.0, 0.5): 3,496 trades, stop 15 pips, won 31.1% (needs 35.3%), before costs -0.039, after -0.122 of the risk (t -3.6), best week +27.5, worst -19.6 risks
+2019-2024 ('M15', 'day', 5.0, 0.7): 1,441 trades, stop 16 pips, won 31.4% (needs 35.2%), before costs -0.027, after -0.110 of the risk (t -2.2), best week +16.2, worst -15.8 risks
+2019-2024 ('M15', 'day', 5.0, 0.9): 185 trades, stop 16 pips, won 28.6% (needs 35.4%), before costs -0.117, after -0.197 of the risk (t -1.4), best week +9.2, worst -4.3 risks
+2019-2024 ('M15', 'week', 2.0, 0.5): 3,325 trades, stop 15 pips, won 32.2% (needs 36.4%), before costs -0.038, after -0.126 of the risk (t -4.5), best week +16.9, worst -15.8 risks
+2019-2024 ('M15', 'week', 2.0, 0.7): 1,400 trades, stop 16 pips, won 32.4% (needs 36.3%), before costs -0.028, after -0.115 of the risk (t -2.7), best week +11.1, worst -17.7 risks
+2019-2024 ('M15', 'week', 2.0, 0.9): 184 trades, stop 16 pips, won 28.8% (needs 36.2%), before costs -0.136, after -0.221 of the risk (t -2.2), best week +5.7, worst -3.5 risks -> FAIL
+2019-2024 ('M15', 'week', 3.0, 0.5): 3,101 trades, stop 15 pips, won 24.5% (needs 27.6%), before costs -0.030, after -0.122 of the risk (t -3.2), best week +28.8, worst -21.2 risks
+2019-2024 ('M15', 'week', 3.0, 0.7): 1,339 trades, stop 16 pips, won 24.5% (needs 27.6%), before costs -0.029, after -0.121 of the risk (t -2.2), best week +15.5, worst -17.7 risks
+2019-2024 ('M15', 'week', 3.0, 0.9): 180 trades, stop 16 pips, won 22.2% (needs 27.2%), before costs -0.111, after -0.198 of the risk (t -1.5), best week +6.5, worst -5.3 risks
+2019-2024 ('M15', 'week', 5.0, 0.5): 2,790 trades, stop 15 pips, won 17.2% (needs 19.2%), before costs -0.017, after -0.116 of the risk (t -2.3), best week +35.6, worst -23.2 risks
+2019-2024 ('M15', 'week', 5.0, 0.7): 1,258 trades, stop 16 pips, won 17.2% (needs 19.4%), before costs -0.020, after -0.119 of the risk (t -1.7), best week +21.4, worst -17.7 risks
+2019-2024 ('M15', 'week', 5.0, 0.9): 180 trades, stop 16 pips, won 16.1% (needs 19.7%), before costs -0.104, after -0.197 of the risk (t -1.2), best week +12.5, worst -5.3 risks
+2019-2024 ('M5', 'day', 2.0, 0.5): 12,242 trades, stop 10 pips, won 34.8% (needs 39.9%), before costs -0.017, after -0.139 of the risk (t -8.3), best week +32.4, worst -38.0 risks
+2019-2024 ('M5', 'day', 2.0, 0.7): 6,897 trades, stop 10 pips, won 34.4% (needs 39.9%), before costs -0.030, after -0.152 of the risk (t -7.0), best week +29.2, worst -26.0 risks
+2019-2024 ('M5', 'day', 2.0, 0.9): 2,251 trades, stop 11 pips, won 33.9% (needs 40.3%), before costs -0.054, after -0.172 of the risk (t -4.9), best week +19.9, worst -16.9 risks
+2019-2024 ('M5', 'day', 3.0, 0.5): 11,478 trades, stop 10 pips, won 29.1% (needs 33.6%), before costs -0.023, after -0.147 of the risk (t -7.1), best week +37.9, worst -43.2 risks
+2019-2024 ('M5', 'day', 3.0, 0.7): 6,493 trades, stop 10 pips, won 28.6% (needs 33.6%), before costs -0.040, after -0.164 of the risk (t -6.2), best week +28.8, worst -27.9 risks
+2019-2024 ('M5', 'day', 3.0, 0.9): 2,142 trades, stop 11 pips, won 28.2% (needs 33.9%), before costs -0.066, after -0.184 of the risk (t -4.7), best week +20.0, worst -14.9 risks
+2019-2024 ('M5', 'day', 5.0, 0.5): 10,924 trades, stop 10 pips, won 25.2% (needs 29.3%), before costs -0.029, after -0.154 of the risk (t -5.9), best week +53.0, worst -42.4 risks
+2019-2024 ('M5', 'day', 5.0, 0.7): 6,196 trades, stop 10 pips, won 25.1% (needs 29.2%), before costs -0.029, after -0.154 of the risk (t -4.7), best week +39.9, worst -30.3 risks
+2019-2024 ('M5', 'day', 5.0, 0.9): 2,055 trades, stop 10 pips, won 24.9% (needs 29.8%), before costs -0.061, after -0.181 of the risk (t -3.6), best week +29.4, worst -18.5 risks
+2019-2024 ('M5', 'week', 2.0, 0.5): 11,617 trades, stop 10 pips, won 33.0% (needs 37.6%), before costs -0.013, after -0.138 of the risk (t -7.9), best week +36.0, worst -41.3 risks
+2019-2024 ('M5', 'week', 2.0, 0.7): 6,658 trades, stop 10 pips, won 32.6% (needs 37.6%), before costs -0.025, after -0.151 of the risk (t -6.6), best week +29.6, worst -24.4 risks
+2019-2024 ('M5', 'week', 2.0, 0.9): 2,208 trades, stop 11 pips, won 32.1% (needs 37.5%), before costs -0.043, after -0.163 of the risk (t -4.4), best week +22.2, worst -19.2 risks
+2019-2024 ('M5', 'week', 3.0, 0.5): 10,244 trades, stop 10 pips, won 24.6% (needs 28.3%), before costs -0.020, after -0.149 of the risk (t -6.3), best week +42.2, worst -42.3 risks
+2019-2024 ('M5', 'week', 3.0, 0.7): 5,990 trades, stop 10 pips, won 24.2% (needs 28.3%), before costs -0.038, after -0.167 of the risk (t -5.6), best week +32.3, worst -27.3 risks
+2019-2024 ('M5', 'week', 3.0, 0.9): 2,067 trades, stop 11 pips, won 23.9% (needs 28.3%), before costs -0.052, after -0.176 of the risk (t -4.0), best week +22.5, worst -17.1 risks
+2019-2024 ('M5', 'week', 5.0, 0.5): 8,649 trades, stop 10 pips, won 16.4% (needs 19.2%), before costs -0.030, after -0.164 of the risk (t -5.0), best week +49.2, worst -42.2 risks
+2019-2024 ('M5', 'week', 5.0, 0.7): 5,264 trades, stop 10 pips, won 16.6% (needs 19.2%), before costs -0.018, after -0.153 of the risk (t -3.7), best week +42.4, worst -32.2 risks
+2019-2024 ('M5', 'week', 5.0, 0.9): 1,884 trades, stop 11 pips, won 15.6% (needs 19.1%), before costs -0.083, after -0.213 of the risk (t -3.6), best week +25.4, worst -22.2 risks
+   AUDUSD: 23 trades, stop 17 pips, won 21.7% (needs 35.9%), before costs -0.348, after +nan of the risk (t +nan), best week +1.9, worst -2.2 risks
+   EURUSD: 27 trades, stop 15 pips, won 22.2% (needs 35.6%), before costs -0.333, after +nan of the risk (t +nan), best week +2.0, worst -2.2 risks
+   GBPUSD: 28 trades, stop 21 pips, won 21.4% (needs 35.6%), before costs -0.357, after +nan of the risk (t +nan), best week +2.0, worst -2.3 risks
+   NZDUSD: 28 trades, stop 13 pips, won 32.1% (needs 37.1%), before costs -0.036, after +nan of the risk (t +nan), best week +3.8, worst -2.1 risks
+   USDCAD: 27 trades, stop 15 pips, won 22.2% (needs 36.7%), before costs -0.333, after +nan of the risk (t +nan), best week +1.9, worst -2.2 risks
+   USDCHF: 30 trades, stop 14 pips, won 53.3% (needs 36.4%), before costs +0.600, after +0.506 of the risk (t +2.0), best week +1.9, worst -1.2 risks
+   USDJPY: 21 trades, stop 20 pips, won 23.8% (needs 35.7%), before costs -0.286, after +nan of the risk (t +nan), best week +2.0, worst -3.2 risks
