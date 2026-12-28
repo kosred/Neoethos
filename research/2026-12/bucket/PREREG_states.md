@@ -38,3 +38,7 @@ planted signal of 60% that spoke in 15% of the hours was not found. **Expected:*
 
 **While it ran, before any vote was read:** on NZDUSD the engine stopped at one M5 block, because the indicator `vidya` divided by zero at bar 661 of its
 warm-up. That block now starts 1,000 bars later, 9,000 bars of warm-up remain (`build.sh`).
+
+**Changed on 28 December, 20:40, before any vote was read:** GBPUSD takes the place of NZDUSD. The owner does not trade NZDUSD and would not
+accept a result from it, and its costs are the highest of all pairs here, 12 to 16% of a unit in most years. NZDUSD stopped after about 25 of 78
+months, unread. GBPUSD was read by the ordinary search (`PREREG_pairs.md`), not by this one. Spread 0.5 pip. The rules and the months stay.
