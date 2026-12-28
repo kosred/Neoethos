@@ -63,7 +63,7 @@ def trusted(table, end, live, outside):
 def compare(future, cfd, end, days, skip):
     """The two tables of prices, session by session, under the opposite band rule and one minute of delay."""
     plans = [B.plan(days, x, end, skip, average=False) for x in (future, cfd)]
-    plays = [B.play(days, x, end, skip, average=False) for x in (future, cfd)]
+    plays = [B.play(days, future, end, skip, average=False), B.play(days, cfd, end, skip, average=False, need_exit=False)]
     live, counted = plans[0][2], ~plans[0][4]
     asked = live & counted[:, None]
     rests = [trusted(x, end, live, p[3]) for x, p in zip((future, cfd), plans)]
@@ -284,6 +284,14 @@ def test():
     _, daily, checks, scores = compare(future, x, end, days, skip)
     assert np.isclose(scores["checks with a missing input of their own"], 12 / len(checks)) and scores["checks resting on an older missing one"] == 0
     assert checks.cfd_side_ok.all() and not daily.cfd_exit_ok[days[50]] and not daily.usable[days[50]] and scores["same side, all checks"] == 1
+    # A day that ends early, like 31 December 2015 in the real CFD: nothing from 14:00 on, with a position open. The run goes on.
+    held = np.flatnonzero(B.plan(days, future, end, skip, average=False)[1][:, 7] != 0)
+    early = held[(held > 60) & (end[held] == FULL)][0]
+    x = future.copy()
+    x[:, early, 270:] = np.nan
+    _, daily, checks, scores = compare(future, x, end, days, skip)
+    assert np.isnan(daily.cfd[days[early]]) and daily.cfd.isna().sum() == 1 and not daily.usable[days[early]] and not daily.cfd_exit_ok[days[early]]
+    assert np.isclose(scores["checks with a missing input of their own"], (12 + 12) / len(checks))  # its own 12, and the 12 of the next day without a previous close
     x = future.copy()
     x[:, days.year == 2016, FULL : FULL + 2] = np.nan
     good, _, _, scores = compare(future, x, end, days, skip)

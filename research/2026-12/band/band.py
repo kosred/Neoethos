@@ -91,20 +91,22 @@ def plan(days, table, end, skip, average=True):
     return price / start[:, None] - 1, np.where(live & ~idle[:, None], side, 0), live, (price > upper) | (price < lower), idle
 
 
-def play(days, table, end, skip, average=True, lag=1):
-    """One row a session: result before costs over the price at the open, sides changed by one unit, and the open."""
+def play(days, table, end, skip, average=True, lag=1, need_exit=True):
+    """One row a session: result before costs over the price at the open, sides changed by one unit, and the open.
+    A position without a trade after the close stops the run, or without `need_exit` leaves that day's results empty."""
     _, side, live, _, idle = plan(days, table, end, skip, average)
     rows = np.arange(len(days))
     first = pd.DataFrame(table[0]).bfill(axis=1).to_numpy()
     start = first[:, 0]
     out = first[rows, end]
-    if np.isnan(out[side.any(1)]).any():
+    stuck = np.isnan(out) & side.any(1)
+    if need_exit and stuck.any():
         raise ValueError("an open position without a trade after the close")
     fills = np.column_stack([np.where(live, first[:, CHECKS + lag], out[:, None]), np.nan_to_num(out)])
     fills = np.where(side.any(1)[:, None], fills, 0)
-    gross = (side * np.diff(fills, axis=1)).sum(1) / start
+    gross, long = [np.where(stuck, np.nan, (x * np.diff(fills, axis=1)).sum(1) / start) for x in (side, np.maximum(side, 0))]
     units = np.abs(np.diff(np.column_stack([np.zeros(len(days)), side, np.zeros(len(days))]), axis=1)).sum(1)
-    return pd.DataFrame({"gross": gross, "units": units, "open": start, "idle": idle, "long": (np.maximum(side, 0) * np.diff(fills, axis=1)).sum(1) / start}, index=days)
+    return pd.DataFrame({"gross": gross, "units": units, "open": start, "idle": idle, "long": long}, index=days)
 
 
 def line(name, r):

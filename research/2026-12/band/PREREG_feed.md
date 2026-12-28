@@ -38,6 +38,13 @@ files served to date the contract changes:
   checks that rest on an older missing one, days without an exit.
 - **Usable day:** in both feeds every side is known, every fill and the exit are there. Only such days enter the daily numbers.
 
+- **A day whose feed ends early**, with a position open, has no result in that feed. It is not usable and its fields stay empty.
+
+**First start, 28 December 2026, at `3a73c912`: stopped without a score.** The future gave back its 2,501 rows, then the accounting
+refused a CFD day with an open position and no trade after the close. From the time stamps alone: on 31 December 2015 the CFD ends at
+14:00 New York, and on 23 March 2020 its first bar after the close is at 16:02. No side, move or result of the CFD was printed or
+looked at. The line above is the only change of the rule. The limits are the same.
+
 ## Limits, all together
 
 | Measure | Limit |
