@@ -8,7 +8,8 @@ Facts, each up, down or flat, from closes that ended a minute before the start. 
 close against their average (1-4), and the distance walked in the later half against the earlier one (5-8). The last close
 against the middle of the 00:00-07:00 London range (9), outside that range (10), against 20:00 of the weekday before (11) and
 against four hours earlier (12). A mirrored price turns 1-4 and 9-12 round and leaves 5-8 alone, so a rule and its mirror count
-as one, "with" the side the rule was written for. A flat or missing fact fits only the rules that do not ask about it.
+as one: "with" is up after the rule and down after its mirror. A rule that is its own mirror has no side and is counted once.
+A flat or missing fact fits only the rules that do not ask about it.
 """
 import ctypes
 import subprocess
@@ -147,7 +148,7 @@ def say(rule, digit):
     return " ".join(f"{names[j]}{'+' if d == 1 else '-'}" for j, d in enumerate(digit[rule]) if d)
 
 
-def run(rows, out=None, shifts=True):
+def run(rows, out=None):
     count = kernel()
     days, t, x, missing = signs(rows)
     y, gap, tie = labels(rows, t)
@@ -158,20 +159,37 @@ def run(rows, out=None, shifts=True):
     depth, mirror, digit = shape()
     pairs = np.flatnonzero((depth > 0) & (depth <= DEPTH) & (np.arange(RULES) < mirror))
     table = count(facts, *side)
+    own = mirror == np.arange(RULES)
+    table[own, 3:6] = table[own, :3]
     print("  up, down, neither", table[0, :3], f"moves {table[0, :2].sum() / table[0, :3].sum():.1%}")
     seen = best(table, pairs)
-    if shifts:
-        luck = np.array([best(count(facts, *[np.roll(s, 5 * k) for s in side], DEPTH), pairs) for k in range(8, 411)])
-        for name, value, by_luck in zip(("share", "z"), seen, luck.T):
-            print(f"  best {name}: {value + (name == 'share') / 2:.3f}, by luck up to {np.quantile(by_luck, .95) + (name == 'share') / 2:.3f} in 95% of {len(luck)} shifts, p {(1 + np.sum(by_luck >= value)) / (1 + len(luck)):.3f}")
+    luck = np.array([best(count(facts, *[np.roll(s, 5 * k) for s in side], DEPTH), pairs) for k in range(8, 411)])
+    for name, value, by_luck in zip(("share", "z"), seen, luck.T):
+        print(f"  best {name}: {value + (name == 'share') / 2:.3f}, by luck up to {np.quantile(by_luck, .975) + (name == 'share') / 2:.3f} in 97.5% of {len(luck)} shifts, p {(1 + np.sum(by_luck >= value)) / (1 + len(luck)):.3f}")
     a, b = table[pairs, 3].astype(float), table[pairs, 4]
-    share = np.maximum(a, b) / np.maximum(a + b, 1)
-    print(f"  {np.sum(a + b >= LEAST)} of {len(pairs)} pairs with {LEAST} moves. Largest shares:")
-    for i in np.argsort(-np.where(a + b >= LEAST, share, 0))[:8]:
-        r = pairs[i] if a[i] >= b[i] else mirror[pairs[i]]
-        print(f"    IF {say(r, digit):36s} THEN up {share[i]:.1%} of {int(a[i] + b[i])} moves, {table[r, 6]} days, a move in {(a[i] + b[i]) / table[r, 3:6].sum():.0%} of starts")
+    share, z = np.maximum(a, b) / np.maximum(a + b, 1), np.abs(a - b) / np.sqrt(np.maximum(a + b, 1))
+    enough = a + b >= LEAST
+    print(f"  {enough.sum()} of {len(pairs)} pairs with {LEAST} moves")
+    for name, rank in (("share", share), ("z", z)):
+        print(f"  largest {name}:")
+        for i in np.argsort(-np.where(enough, rank, 0))[:10]:
+            r = pairs[i] if a[i] >= b[i] else mirror[pairs[i]]
+            print(f"    IF {say(r, digit):36s} THEN up {share[i]:.1%}, z {z[i]:.2f}, {int(a[i] + b[i])} moves, {table[r, 6]} days, a move in {(a[i] + b[i]) / table[r, 3:6].sum():.0%} of starts")
     if out:
-        np.savez_compressed(out, table=table, x=x, missing=missing, y=y, gap=gap, tie=tie, luck=luck if shifts else 0)
+        main = np.flatnonzero((depth > 0) & (depth <= DEPTH) & (np.arange(RULES) <= mirror))
+        frame = pd.DataFrame(table[main], columns=COUNTS, index=pd.Index(main, name="id")).assign(mirror=mirror[main], rule=[say(r, digit) for r in main])
+        moves = (frame["with"] + frame["against"]).clip(lower=1)
+        for k, name, value in ((0, "p_share", (frame["with"] / moves - 0.5).abs()), (1, "p_z", (frame["with"] - frame["against"]).abs() / np.sqrt(moves))):
+            p = (1 + (luck[:, k] >= value.to_numpy()[:, None]).sum(1)) / (1 + len(luck))
+            frame[name] = np.where(own[main] | (moves < LEAST), np.nan, p.round(4))
+        for year in range(2012, 2020):
+            part = np.r_[days.year == year, np.zeros(-len(days) % 5, bool)]
+            part = count(facts, *[s * part for s in side], DEPTH)[main]
+            for k, name in ((3, "with"), (4, "against"), (5, "quiet")):
+                frame[f"{name}_{year}"] = np.where(own[main], part[:, k - 3], part[:, k])
+        assert all((frame.filter(regex=f"^{name}_2").sum(axis=1) == frame[name]).all() for name in ("with", "against", "quiet"))
+        frame.to_csv(f"{out}.csv")
+        np.savez_compressed(f"{out}.npz", table=table, x=x, missing=missing, y=y, gap=gap, tie=tie, luck=luck)
     return days, t, x, missing, y, table
 
 
@@ -223,13 +241,13 @@ def test():
     depth, mirror, digit = shape()
     assert [np.sum((depth > 0) & (depth <= DEPTH) & k) for k in (np.arange(RULES) < mirror, np.arange(RULES) == mirror)] == [992, 64]
     print("facts by hand, mirror, later prices: as they should be")
-    _, _, x, _, y, table = run(rows)
+    _, _, x, _, y, table = run(rows, Path(tempfile.mkdtemp()) / "invented")
     ok = y != 9
     for r in np.flatnonzero(depth <= 2):
         a, b = [np.logical_and.reduce([ok] + [x[:, :, j] == (1 if v == 1 else -1) for j, v in enumerate(digit[k]) if v]) for k in (r, mirror[r])]
         raw = [np.sum(a & (y == v)) for v in (1, -1, 0)]
-        with_, against = raw[0] + np.sum(b & (y == -1)), raw[1] + np.sum(b & (y == 1))
-        assert table[r].tolist() == raw + [with_, against, raw[2] + np.sum(b & (y == 0)), np.sum((a | b).any(1))]
+        other = [0, 0, 0] if r == mirror[r] else [np.sum(b & (y == v)) for v in (-1, 1, 0)]
+        assert table[r].tolist() == raw + [u + v for u, v in zip(raw, other)] + [np.sum((a | b).any(1))]
     if len(sys.argv) > 2:
         sys.path.insert(0, sys.argv[2])
         import rule_counts as A
@@ -237,12 +255,7 @@ def test():
         code, label = A.encode(x[ok]), y[ok]
         hers = A.counts(code, label)
         twin = A.family()[1]
-        own = mirror == np.arange(RULES)
-        pooled = np.array(A.pools(hers, twin))
-        mine = table[:, 3:6].T.copy()
-        # She reports a rule that is its own mirror once, mine meets it twice.
-        mine[:, own] = table[own, :3].T
-        same = [np.array_equal(np.array(hers), table[:, :3].T), np.array_equal(twin, mirror), np.array_equal(pooled, mine)]
+        same = [np.array_equal(np.array(hers), table[:, :3].T), np.array_equal(twin, mirror), np.array_equal(np.array(A.pools(hers, twin)), table[:, 3:6].T)]
         same.append(np.array_equal(A.days(code, np.repeat(np.arange(len(days)), SLOTS).reshape(y.shape)[ok], twin)[1], table[:, 6]))
         print("against Ariadne's counter, all 531,441 rows: raw, mirrors, pooled, days", same)
         assert all(same)
