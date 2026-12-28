@@ -68,9 +68,9 @@ def fills(out, *pairs):
                 for name, (stop, goal) in RULES.items():
                     good = i >= 0 and us[i] < end
                     got, other = (follow(us, bid, ask, i, end, way, stop * row.unit, goal * row.unit) if good else (np.nan, 0, 0, 0) for way in (row.side, -row.side))
-                    rows.append((pair, row.bucket, row.at, name, stop * row.unit, row.fee, (ask[i] - bid[i]) / PIP if good else np.nan, got[0], PATHS[got[3]], got[2], other[0]))
+                    rows.append((pair, row.bucket, row.at, row.side, name, stop * row.unit, row.fee, (ask[i] - bid[i]) / PIP if good else np.nan, got[1], got[0], PATHS[got[3]], got[2], other[0], PATHS[other[3]], other[2]))
             print(pair, month, len(part), flush=True)
-    pd.DataFrame(rows, columns=["pair", "bucket", "at", "rule", "stop", "fee", "spread", "pips", "path", "exit_us", "other"]).round(3).to_csv(Path(out) / "pairs_fills.csv", index=False, lineterminator="\n")
+    pd.DataFrame(rows, columns=["pair", "bucket", "at", "side", "rule", "stop", "fee", "spread", "entry_us", "pips", "path", "exit_us", "other", "other_path", "other_exit_us"]).round(3).to_csv(Path(out) / "pairs_fills.csv", index=False, lineterminator="\n")
 
 
 def report(out):
