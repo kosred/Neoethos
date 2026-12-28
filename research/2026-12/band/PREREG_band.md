@@ -19,8 +19,9 @@ licence (MIT). What the files are was established from the files, before any rul
 | Clock | UTC, a stamp is the start of its minute. The volume jump sits at 09:30 New York in winter, in summer and in the March weeks when only the US has changed its clock |
 | Rows | 3,471,161, no missing values, no impossible bar, every price on the 0.25 tick |
 | Double stamps | 224. The first row is kept |
-| Sessions | The future also trades until 13:00 on stock market holidays: those days are out. Half days end at 13:00 |
-| Contract | Front month, prices not adjusted. All 40 changes happen between sessions, `switch_days.csv`. The jump against the CFD on the same index is -24 to +129 basis points |
+| Sessions | 2,515 of the 2,516 of the New York stock market, 20 of them half days that end at 13:00. 21 July 2020 is missing. The future also trades until 13:00 on stock market holidays: those days are out |
+| Minutes | 54 are missing inside all sessions, none of them the 09:30 or the closing one |
+| Contract | Front month, prices not adjusted. All 40 changes happen between sessions, `left_out.csv`. The jump against the CFD on the same index is -24 to +129 basis points |
 | 2025 | Not downloaded |
 
 The switch days were found with the monthly files of `bunqi/OANDA_NAS100USD_US-Nas-100` to December 2024. They serve for
@@ -41,8 +42,8 @@ nothing else here.
 
 - **Fills:** the price of a check is the last trade before it. The order fills at the first trade one whole minute later.
   The close at 16:00 needs no signal and fills at the first trade from 16:00 on. Fills without the minute are shown beside.
-- **Contract switch:** the previous close belongs to another contract, so there is no trade that day. It counts as a
-  session with result zero.
+- **Contract switch:** the previous close belongs to another contract, so there is no trade that day. The same on 22 July
+  2020, whose previous session is missing. These 41 days count as sessions with result zero.
 - **Costs:** 1.0 basis point a round trip decides. Half is paid for every unit of position changed, so turning from long to
   short pays a whole round trip. 1.5 points a round trip is shown beside. It is dearer than 1 basis point below an index
   of 15,000. The micro contract exists only since May 2019, so earlier fills are hypothetical.

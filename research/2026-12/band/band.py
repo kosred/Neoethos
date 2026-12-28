@@ -91,7 +91,7 @@ def line(name, r):
 
 def run(bars, skip, out=None):
     days, table, end = sessions(bars)
-    print(f"{len(days)} sessions, {np.sum(end == HALF)} half days, {np.sum(np.isnan(table[3])[:, :HALF].any(1))} with a missing minute before 13:00, {np.isin(days, skip).sum()} contract switches left out")
+    print(f"{len(days)} sessions, {np.sum(end == HALF)} half days, {np.sum(np.isnan(table[3])[:, :HALF].any(1))} with a missing minute before 13:00, {np.isin(days, skip).sum()} sessions left out")
     years, kept = {}, {}
     for name, average, lag in (("DECIDES: band and average, 1 minute", True, 1), ("the same, at once", True, 0), ("opposite band only, 1 minute", False, 1)):
         x = play(days, table, end, skip, average, lag)
@@ -218,4 +218,4 @@ if __name__ == "__main__":
     if sys.argv[1] == "test":
         test()
     else:
-        run(load(sys.argv[2]), pd.to_datetime(pd.read_csv(HERE / "switch_days.csv").session).to_numpy(), sys.argv[3])
+        run(load(sys.argv[2]), pd.to_datetime(pd.read_csv(HERE / "left_out.csv").session).to_numpy(), sys.argv[3])
