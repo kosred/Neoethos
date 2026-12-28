@@ -38,7 +38,10 @@ def same_past_mirrored_future(original, mirrored):
     if (a.pop("suffix_probe"), b.pop("suffix_probe")) != ("none", "exact"):
         yield "the two folders are not a run on the prices as they are and one with SUFFIX_PROBE=exact"
     left, right = a.pop("bars"), b.pop("bars")
-    if a != b or list(left) != list(right):
+    if any(set(part) != {"H1", "H4", "D1"} for part in (left, right, a["csv_sha256"], b["csv_sha256"])):
+        yield "a receipt does not list H1, H4 and D1"
+        return
+    if a != b:
         yield "the two runs did not have the same program, settings, files and Stage 1"
     for tf in left:
         if left[tf]["closed_sha256"] != right[tf]["closed_sha256"]:

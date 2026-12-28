@@ -53,8 +53,9 @@
 //! seeds, all planted in the same column of one feature build, plus
 //! `planted.txt`, the digest of every planted column over Stage 1.
 //!
-//! `inputs.json` in `OUT_DIR` holds the digests of the program, the settings and
-//! the bars the run read, before and after the end of Stage 1.
+//! `OUT_DIR` must not exist yet. Its `inputs.json` holds the digests of the
+//! program, the settings and the bars the run read, before and after the end of
+//! Stage 1.
 
 use std::collections::BTreeMap;
 use std::io::BufRead;
@@ -141,6 +142,16 @@ fn mirror_from(bars: &mut Ohlcv, cut_ms: i64, pivot: f64) {
         bars.close[i] = flip(bars.close[i]);
         (bars.high[i], bars.low[i]) = (flip(bars.low[i]), flip(bars.high[i]));
     }
+}
+
+/// Every run gets a folder of its own: a second one in the same folder would put
+/// its receipt next to the results of the first.
+fn claim_out_dir(path: &std::path::Path) -> Result<()> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::create_dir(path)
+        .with_context(|| format!("OUT_DIR {} must not exist yet", path.display()))
 }
 
 /// What the run read of one timeframe, on both sides of `cut_ms`: digests of the
@@ -430,7 +441,6 @@ fn main() -> Result<()> {
 
     let csv_dir = PathBuf::from(env("CSV_DIR", "csv"));
     let out_dir = PathBuf::from(env("OUT_DIR", "target/positive-control"));
-    std::fs::create_dir_all(&out_dir)?;
     // No default: a run on real bars must not fall back to a planted column.
     let mode = std::env::var("MODE").context("set MODE; `real` replaces no column")?;
     let rho: f64 = env("RHO", "0.1").parse()?;
@@ -566,6 +576,7 @@ fn main() -> Result<()> {
         let bytes = std::fs::read(path).with_context(|| path.display().to_string())?;
         Ok(format!("{:x}", Sha256::digest(bytes)))
     };
+    claim_out_dir(&out_dir)?;
     std::fs::write(
         out_dir.join("inputs.json"),
         serde_json::to_vec_pretty(&serde_json::json!({
@@ -762,11 +773,6 @@ fn main() -> Result<()> {
 
         if std::env::var("RANKING_AUDIT").is_ok() {
             let path = out_dir.join(format!("{tag}-prefilter-ranking.json"));
-            ensure!(
-                !path.exists(),
-                "{} exists; use a fresh OUT_DIR",
-                path.display()
-            );
             // The audit ends with its own typed error to stop before the GA.
             match neoethos_search::discovery::run_prefilter_ranking_audit_v1(
                 &input, &config, &contract, &path,
@@ -783,7 +789,6 @@ fn main() -> Result<()> {
             }
         }
         let oos_path = out_dir.join(format!("{tag}-oos.json"));
-        let _ = std::fs::remove_file(&oos_path);
         let research =
         neoethos_search::discovery::run_canonical_trendbar_research_discovery_with_holdout_and_research_oos_v3(
             &input,
@@ -915,6 +920,17 @@ fn main() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_second_run_cannot_write_into_the_folder_of_the_first() {
+        let root = tempfile::tempdir().expect("tempdir");
+        let out = root.path().join("runs/first");
+        claim_out_dir(&out).expect("a new folder");
+        std::fs::write(out.join("inputs.json"), "first").expect("write");
+        assert!(claim_out_dir(&out).is_err());
+        let kept = std::fs::read_to_string(out.join("inputs.json")).expect("read");
+        assert_eq!(kept, "first");
+    }
 
     #[test]
     fn a_receipt_tells_a_mirrored_run_from_a_copy() {
