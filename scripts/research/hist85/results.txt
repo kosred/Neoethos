@@ -1,0 +1,29 @@
+9/9 fixtures, scheduled 176384 development / replay [108524  67860]
+ready, entered, unresolved, label sha256 1 1 0 de00ff0db81f21189a95ee7d9a322ddbb2baeeae2f2d56fcedd5b4f70157270e
+2012 2019
+minutes 2970850 duplicates 60
+ready, entered, unresolved, label sha256 104947 104931 0 ffa7dc3a15f74e23bd94f4396d561d89b8b780ede567cf1b58d6b6c612639298
+event vs neither: range, travel in pips at 5/15/30/60
+matched 67881 of 68550 mean paired differences [0.36819 0.42385 0.72113 1.32397 0.99059 2.41469 1.42617 4.67464]
+up vs down: move in pips, location at 5/15/30/60, same whole pip 60m range
+matched 6379 of 34093 mean paired differences [-0.18919 -0.03942 -0.32591 -0.04645 -0.25276 -0.04137 -0.34366 -0.02656]
+frozen p90 0.29471746654177117
+base events 68550 104931 signals 10494 no entry 1 all entered 10493 events 6650 right 3788 ties 29 gaps 138
+conditional accuracy 0.5696240601503759 break-even 0.6134982839778753
+diagnostic mean net -0.3616887448775374
+flat trades 9681 net total -3273.4 per trade -0.33812622662948044 per weekday -1.568471490177288 t -5.271509758228072 half totals -1495.6 -1777.8 ties, gaps 28 102 adverse total -3835.9
+feed gate False
+2020 2024
+minutes 1809479 duplicates 240
+ready, entered, unresolved, label sha256 62885 62720 0 6ad8aa5214077fed651a59e76bc2098ad91673a2a078bfe7a221a5dd1a719606
+event vs neither: range, travel in pips at 5/15/30/60
+matched 38471 of 38778 mean paired differences [0.44721 0.50152 0.83978 1.58046 1.2337  3.14959 1.76892 6.09045]
+up vs down: move in pips, location at 5/15/30/60, same whole pip 60m range
+matched 3735 of 19048 mean paired differences [-0.34599 -0.05912 -0.40439 -0.04985 -0.58066 -0.05186 -0.52976 -0.05222]
+replay max-adjusted p (8 odd inputs, score) [0.00049975 0.00849575 0.00049975 0.00049975 0.003998   0.00049975
+ 0.01949025 0.00049975 0.0089955 ]
+base events 38778 62720 signals 6208 no entry 16 all entered 6192 events 3499 right 1805 ties 7 gaps 94
+conditional accuracy 0.5158616747642184 break-even 0.6251636679267084
+diagnostic mean net -0.803310723514212
+flat trades 5404 net total -4179.2 per trade -0.7733530717986676 per weekday -3.202452107279693 t -9.182895993004607 half totals -1996.3000000000002 -2182.8999999999996 ties, gaps 7 65 adverse total -4545.800000000001
+feed gate False
