@@ -16,7 +16,7 @@ from numba import njit
 
 from evaluate import EXITS, by_week
 
-SOURCE = "https://huggingface.co/datasets/expected-value/dukascopy-ticks/resolve/main/eur_usd"
+SOURCE = "https://huggingface.co/datasets/expected-value/dukascopy-ticks/resolve/main"
 LONDON, FIRST, LAST = ZoneInfo("Europe/London"), "2020-04", "2024-12"
 SECOND = 1_000_000  # every time is a whole number of microseconds, UTC
 LATENCY, STALE = SECOND, 60 * SECOND  # an entry lies 1 to 60 seconds after its decision, both included
@@ -78,9 +78,9 @@ def closing(utc):
     return microseconds(datetime(local.year, local.month, local.day, 21, tzinfo=LONDON))
 
 
-def quotes(month):
+def quotes(month, pair="eur_usd"):
     with tempfile.NamedTemporaryFile(suffix=".parquet") as f:
-        subprocess.run(["curl", "-sSfL", "--retry", "4", "-m", "300", "-o", f.name, f"{SOURCE}/{month.year}_{month.month:02d}.parquet"], check=True)
+        subprocess.run(["curl", "-sSfL", "--retry", "4", "-m", "300", "-o", f.name, f"{SOURCE}/{pair}/{month.year}_{month.month:02d}.parquet"], check=True)
         ticks = pd.read_parquet(f.name, columns=["bid", "ask"])
     ticks = ticks[(ticks.bid > 0) & (ticks.ask >= ticks.bid)].sort_index(kind="stable")
     assert ticks.index[-1] < pd.Timestamp("2025-01-01")

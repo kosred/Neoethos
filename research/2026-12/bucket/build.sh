@@ -1,0 +1,19 @@
+#!/bin/bash
+# build.sh <engine repo with the release example built> <data dir made by pair.py> <first month searched>
+# all indicators at all moments, then the search month by month. Takes up where it stopped.
+set -e
+here=$(cd "$(dirname "$0")" && pwd); repo=$1 data=$(cd "$2" && pwd) first=$3
+cd "$data"
+sed 's/normalize_features: true/normalize_features: false/' "$repo/config.yaml" > config_raw.yaml
+[ -f scan.so ] || gcc -O3 -march=native -shared -fPIC -o scan.so "$here/scan.c" -lpthread
+if [ ! -f now.npy ]; then
+  python3 "$here/chunks.py"; mkdir -p raw
+  while read -r tf k from to; do
+    [ -f raw/${tf}_$k/names.txt ] && continue
+    rm -rf raw/${tf}_$k
+    (cd "$repo" && RUST_LOG=error CONFIG_FILE=$data/config_raw.yaml CSV_DIR=$data/csv BASE=$tf HIGHER= MODE=oracle START_MS=$from END_MS=$to \
+      EXPORT_AT=$data/at/${tf}_$k.txt OUT_DIR=$data/raw/${tf}_$k target/release/examples/positive_control < /dev/null 2>&1 | tail -1)
+  done < chunks.txt
+  python3 "$here/features.py" . "$first" && rm -r raw
+fi
+python3 "$here/bucket.py" "$data" months "$first" 2024-12

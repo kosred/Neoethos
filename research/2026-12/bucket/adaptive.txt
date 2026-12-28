@@ -1,0 +1,41 @@
+unresolved 0, no entry 4 decisions
+
+triples_dir10
+   1:2, stop 1: stop 13.7 pips in the middle (8.6 to 23.7), before commission -0.07 all, -0.37 one at a time, 1,933 trades {'stop': 1075, 'target': 481, 'time': 377}
+      after 0.30: -0.023 of the risk per trade (t -0.8); won: trades 38%, days 43%, weeks 46%, months 46%; at 1% risk -0.76% a month, below 3% 41 of 57
+      after 0.65: -0.050 of the risk per trade (t -1.7); won: trades 37%, days 42%, weeks 44%, months 39%; at 1% risk -1.64% a month, below 3% 43 of 57 -> NO
+   1:1, stop 1: stop 13.6 pips in the middle (8.6 to 24.0), before commission +0.01 all, -0.02 one at a time, 2,333 trades {'target': 1056, 'stop': 1033, 'time': 244}
+      after 0.30: -0.017 of the risk per trade (t -0.9); won: trades 50%, days 43%, weeks 46%, months 40%; at 1% risk -0.70% a month, below 3% 44 of 57
+      after 0.65: -0.043 of the risk per trade (t -2.3); won: trades 50%, days 42%, weeks 44%, months 39%; at 1% risk -1.77% a month, below 3% 47 of 57 -> NO
+   1:2, stop 0.5: stop 6.8 pips in the middle (4.2 to 11.9), before commission +0.15 all, +0.15 one at a time, 2,688 trades {'stop': 1694, 'target': 864, 'time': 130}
+      after 0.30: -0.024 of the risk per trade (t -0.9); won: trades 36%, days 43%, weeks 47%, months 39%; at 1% risk -1.07% a month, below 3% 39 of 57
+      after 0.65: -0.077 of the risk per trade (t -2.9); won: trades 36%, days 42%, weeks 41%, months 32%; at 1% risk -3.50% a month, below 3% 43 of 57 -> NO
+   1:1, stop 2: stop 27.3 pips in the middle (17.2 to 46.7), before commission +0.42 all, +0.32 one at a time, 1,553 trades {'time': 572, 'target': 520, 'stop': 461}
+      after 0.30: +0.011 of the risk per trade (t +0.5); won: trades 51%, days 47%, weeks 51%, months 58%; at 1% risk +0.33% a month, below 3% 40 of 57
+      after 0.65: -0.002 of the risk per trade (t -0.1); won: trades 50%, days 47%, weeks 50%, months 51%; at 1% risk -0.03% a month, below 3% 44 of 57 -> NO
+   trailing 1: stop 13.6 pips in the middle (8.6 to 24.0), before commission -0.06 all, -0.11 one at a time, 2,349 trades {'stop': 2115, 'time': 234}
+      after 0.30: -0.023 of the risk per trade (t -1.2); won: trades 39%, days 42%, weeks 42%, months 46%; at 1% risk -0.94% a month, below 3% 46 of 57
+      after 0.65: -0.049 of the risk per trade (t -2.6); won: trades 38%, days 41%, weeks 39%, months 30%; at 1% risk -2.00% a month, below 3% 48 of 57 -> NO
+   1:2, stop 1, to entry after 1: stop 13.6 pips in the middle (8.6 to 23.9), before commission -0.01 all, -0.26 one at a time, 2,081 trades {'stop': 1347, 'target': 415, 'time': 319}
+      after 0.30: -0.025 of the risk per trade (t -1.0); won: trades 30%, days 38%, weeks 45%, months 44%; at 1% risk -0.87% a month, below 3% 42 of 57
+      after 0.65: -0.052 of the risk per trade (t -2.0); won: trades 30%, days 38%, weeks 42%, months 35%; at 1% risk -1.82% a month, below 3% 45 of 57 -> NO
+
+pairs_dir10
+   1:2, stop 1: stop 14.2 pips in the middle (8.9 to 24.5), before commission -0.50 all, +0.02 one at a time, 2,062 trades {'stop': 1117, 'target': 498, 'time': 447}
+      after 0.30: -0.015 of the risk per trade (t -0.5); won: trades 38%, days 45%, weeks 45%, months 39%; at 1% risk -0.67% a month, below 3% 41 of 57
+      after 0.65: -0.040 of the risk per trade (t -1.4); won: trades 38%, days 44%, weeks 43%, months 37%; at 1% risk -1.57% a month, below 3% 46 of 57
+   1:1, stop 1: stop 14.4 pips in the middle (8.9 to 24.5), before commission -0.10 all, +0.11 one at a time, 2,438 trades {'target': 1091, 'stop': 1062, 'time': 285}
+      after 0.30: -0.014 of the risk per trade (t -0.8); won: trades 50%, days 44%, weeks 48%, months 42%; at 1% risk -0.69% a month, below 3% 43 of 57
+      after 0.65: -0.040 of the risk per trade (t -2.1); won: trades 50%, days 43%, weeks 46%, months 33%; at 1% risk -1.75% a month, below 3% 48 of 57
+   1:2, stop 0.5: stop 7.2 pips in the middle (4.5 to 12.3), before commission +0.10 all, +0.07 one at a time, 2,759 trades {'stop': 1750, 'target': 867, 'time': 142}
+      after 0.30: -0.038 of the risk per trade (t -1.5); won: trades 35%, days 44%, weeks 47%, months 40%; at 1% risk -1.95% a month, below 3% 41 of 57
+      after 0.65: -0.088 of the risk per trade (t -3.4); won: trades 35%, days 44%, weeks 43%, months 32%; at 1% risk -4.28% a month, below 3% 45 of 57
+   1:1, stop 2: stop 28.1 pips in the middle (17.7 to 48.4), before commission -0.49 all, +0.28 one at a time, 1,686 trades {'time': 639, 'target': 533, 'stop': 514}
+      after 0.30: -0.002 of the risk per trade (t -0.1); won: trades 50%, days 48%, weeks 49%, months 49%; at 1% risk -0.09% a month, below 3% 46 of 57
+      after 0.65: -0.015 of the risk per trade (t -0.7); won: trades 50%, days 47%, weeks 47%, months 47%; at 1% risk -0.46% a month, below 3% 48 of 57
+   trailing 1: stop 14.3 pips in the middle (8.9 to 24.4), before commission -0.17 all, +0.13 one at a time, 2,488 trades {'stop': 2202, 'time': 286}
+      after 0.30: -0.010 of the risk per trade (t -0.6); won: trades 39%, days 42%, weeks 45%, months 49%; at 1% risk -0.48% a month, below 3% 43 of 57
+      after 0.65: -0.035 of the risk per trade (t -2.0); won: trades 38%, days 41%, weeks 42%, months 39%; at 1% risk -1.57% a month, below 3% 46 of 57
+   1:2, stop 1, to entry after 1: stop 14.3 pips in the middle (8.9 to 24.4), before commission -0.25 all, +0.12 one at a time, 2,204 trades {'stop': 1396, 'target': 426, 'time': 382}
+      after 0.30: -0.016 of the risk per trade (t -0.7); won: trades 31%, days 40%, weeks 47%, months 40%; at 1% risk -0.71% a month, below 3% 46 of 57
+      after 0.65: -0.041 of the risk per trade (t -1.7); won: trades 31%, days 40%, weeks 45%, months 33%; at 1% risk -1.67% a month, below 3% 47 of 57

@@ -1,4 +1,4 @@
-"""Cache M1 bars as UTC arrays (open/high/low/close), 2012-2024 only."""
+"""Cache M1 bars as UTC arrays (open/high/low/close/volume), 2012-2024 only. python3 cache.py [pairs]"""
 import datetime as dt, collections, os, pathlib, sys
 from zoneinfo import ZoneInfo
 import numpy as np, pandas as pd, vortex
@@ -9,7 +9,7 @@ from m1_bars import athens
 UTC, NY = dt.timezone.utc, ZoneInfo("America/New_York")
 SEAL = 1735689600000
 DATA = os.environ.get("NEO_DATA", "/home/claude/data")
-SYMS = ["EURUSD", "GBPUSD", "AUDUSD", "NZDUSD", "USDJPY", "USDCHF", "USDCAD"]
+SYMS = sys.argv[1:] or ["EURUSD", "GBPUSD", "AUDUSD", "NZDUSD", "USDJPY", "USDCHF", "USDCAD"]
 
 def to_utc_if_broker(ms):
     gaps = np.nonzero(np.diff(ms) > 30 * 3600 * 1000)[0]
@@ -26,7 +26,7 @@ for sym in SYMS:
     px = {k: t[k].to_numpy().astype(np.float64) for k in ("open", "high", "low", "close")}
     keep = (ms < SEAL) & np.logical_and.reduce([v > 0 for v in px.values()])  # 2014-2017 files hold zero lows and closes
     ms = ms[keep]
-    px = {k: v[keep] for k, v in px.items()}
+    px = {k: v[keep] for k, v in px.items()} | {"volume": t["volume"].to_numpy().astype(np.float64)[keep]}
     ms, broker = to_utc_if_broker(ms)
     if broker:  # late-2014 broken weeks
         ok = ~((ms >= 1416873600000) & (ms < 1420070400000))
