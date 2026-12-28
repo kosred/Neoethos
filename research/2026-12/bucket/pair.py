@@ -13,12 +13,8 @@ import numpy as np
 from labels import SEALED, days, label, write_bars
 
 
-def main(source, out, pip, dollar_first, spread):
-    z, out, scale = np.load(source), Path(out), float(pip) / 1e-4
-    ms, first = np.unique(z["ms"], return_index=True)
-    assert ms[-1] < SEALED
-    O, H, L, C = [z[k][first] / scale for k in ("open", "high", "low", "close")]
-    write_bars(ms, O, H, L, C, z["volume"][first], out, Path(source).stem)
+def moments(ms, H, L):
+    """The full hours of every day with prices, its end, and the unit known before that day."""
     at, end, unit, ranges = [], [], [], []
     for hours, close in days():
         i, j = np.searchsorted(ms, [hours[0], close])
@@ -28,7 +24,16 @@ def main(source, out, pip, dollar_first, spread):
                 end += [close] * len(hours)
                 unit += [np.mean(ranges[-14:]) / 5] * len(hours)
             ranges.append(H[i:j].max() - L[i:j].min())
-    at, end, unit = map(np.array, (at, end, unit))
+    return map(np.array, (at, end, unit))
+
+
+def main(source, out, pip, dollar_first, spread):
+    z, out, scale = np.load(source), Path(out), float(pip) / 1e-4
+    ms, first = np.unique(z["ms"], return_index=True)
+    assert ms[-1] < SEALED
+    O, H, L, C = [z[k][first] / scale for k in ("open", "high", "low", "close")]
+    write_bars(ms, O, H, L, C, z["volume"][first], out, Path(source).stem)
+    at, end, unit = moments(ms, H, L)
     i, found = label(ms, O, H, L, C, at, end, unit)
     price = O[np.minimum(i, len(O) - 1)]
     fee = 0.65 * (price if int(dollar_first) else np.ones(len(at)))
