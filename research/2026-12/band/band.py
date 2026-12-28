@@ -4,6 +4,7 @@ python3 band.py test                         invented prices only
 python3 band.py run <folder of NQ_1min_*.parquet> <out>     the frozen run, once
 """
 import sys
+from hashlib import sha256
 from pathlib import Path
 import numpy as np
 import pandas as pd
@@ -12,33 +13,47 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "library"))
 from library import tstat
 
-OPEN, WIDTH, HALF, FULL = 570, 391, 210, 390  # minutes of the New York day; the last column is the bar that starts at 16:00
+OPEN, WIDTH, HALF, FULL = 570, 450, 210, 390  # minutes of the New York day: 09:30 to 17:00, and the closes 13:00 and 16:00
 CHECKS, DAYS, ROUND_TRIP, POINTS = np.arange(30, FULL, 30), 14, 1e-4, 1.5
 
 
 def load(folder):
-    files = sorted(Path(folder).glob("NQ_1min_*.parquet"))
-    assert [int(f.stem[-4:]) for f in files] == list(range(2015, 2025)), "one file a year, 2015 to 2024 and nothing later"
-    bars = pd.concat([pd.read_parquet(f) for f in files])
-    assert bars.timestamp.iloc[-1] < pd.Timestamp("2025-01-01")
+    parts = []
+    for row in (HERE / "files.sha256").read_text().split("\n")[:-1]:
+        wanted, name = row.split()
+        file = Path(folder) / name
+        if sha256(file.read_bytes()).hexdigest() != wanted:
+            raise ValueError(f"{name} is not the file of the protocol")
+        parts.append(pd.read_parquet(file))
+    bars = pd.concat(parts, ignore_index=True)
+    twice = bars[bars.timestamp.duplicated(keep=False)].groupby("timestamp")
+    prices = int((twice[["open", "high", "low", "close"]].nunique().max(axis=1) > 1).sum())
+    print(f"{len(parts)} files as in the protocol, {len(bars)} rows, {twice.ngroups} double stamps: {prices} with other prices, {int((twice.volume.nunique() > 1).sum())} with another volume")
+    if prices or bars.timestamp.iloc[-1] >= pd.Timestamp("2025-01-01"):
+        raise ValueError("double stamps with other prices, or a row after 2024")
     return bars.drop_duplicates("timestamp")
 
 
-def sessions(bars):
-    """Days by minutes from 09:30 to 16:00 New York for open, high, low, close and volume, and the column of the cash close.
-    The future trades until 13:00 on days when the stock market is shut, and until 13:15 on its half days."""
+def calendar():
+    """The sessions of the New York stock market, 2015 to 2024, and the column of each close. Not read from the prices."""
+    x = pd.read_csv(HERE / "sessions.csv")
+    return pd.to_datetime(x.session), np.where(x.closes == "13:00", HALF, FULL)
+
+
+def sessions(bars, days, end):
+    """Sessions by minutes from 09:30 to 17:00 New York for open, high, low, close and volume. The minutes after the close
+    are there for the fills only. A session without any bar is left out and named."""
     ny = bars.timestamp.dt.tz_localize("UTC").dt.tz_convert("America/New_York")
     minute = (ny.dt.hour * 60 + ny.dt.minute).to_numpy() - OPEN
-    kept = (minute >= 0) & (minute < WIDTH)
-    day, minute, bars = ny.dt.tz_localize(None).dt.normalize()[kept], minute[kept], bars[kept]
-    code, days = pd.factorize(day, sort=True)
+    row = pd.Index(days).get_indexer(ny.dt.tz_localize(None).dt.normalize())
+    kept = (minute >= 0) & (minute < WIDTH) & (row >= 0)
     table = np.full((5, len(days), WIDTH), np.nan)
     for k, name in enumerate(("open", "high", "low", "close", "volume")):
-        table[k, code, minute] = bars[name]
-    last = np.array([np.flatnonzero(x)[-1] for x in ~np.isnan(table[3])])
-    end = np.where(last >= FULL - 1, FULL, HALF)
-    stock = last >= HALF
-    return days[stock], table[:, stock], end[stock]
+        table[k, row[kept], minute[kept]] = bars[name].to_numpy()[kept]
+    there = ~np.isnan(table[3]).all(1)
+    if not there.all():
+        print("sessions without a bar:", [str(d.date()) for d in np.asarray(days)[~there].astype("datetime64[s]").tolist()])
+    return pd.DatetimeIndex(days)[there], table[:, there], np.asarray(end)[there]
 
 
 def positions(price, upper, lower, mean=None):
@@ -57,7 +72,7 @@ def play(days, table, end, skip, average=True, lag=1):
     o, h, l, c, v = table
     rows = np.arange(len(days))
     known = pd.DataFrame(c).ffill(axis=1).to_numpy()  # column k: the price when minute k has ended
-    first = pd.DataFrame(np.where(np.isnan(o), np.nan, o)).bfill(axis=1).to_numpy()  # the first trade from minute k on
+    first = pd.DataFrame(o).bfill(axis=1).to_numpy()  # the first trade from minute k on, also after the close
     start, closing = first[:, 0], known[rows, end - 1]
     before = np.r_[np.nan, closing[:-1]]
     price = known[:, CHECKS - 1]
@@ -74,9 +89,11 @@ def play(days, table, end, skip, average=True, lag=1):
     side = positions(price, upper, lower, mean[:, CHECKS - 1] if average else None)
     idle = np.isnan(usual[:, 0]) | np.isin(days, skip)
     side = np.where(live & ~idle[:, None], side, 0)
-    out = np.where(np.isnan(first[rows, end]), closing, first[rows, end])
-    fills = np.where(live, first[:, np.minimum(CHECKS + lag, FULL)], out[:, None])
-    fills = np.column_stack([np.where(np.isnan(fills), out[:, None], fills), out])
+    out = first[rows, end]
+    if np.isnan(out[side.any(1)]).any():
+        raise ValueError("an open position without a trade after the close")
+    fills = np.column_stack([np.where(live, first[:, CHECKS + lag], out[:, None]), np.nan_to_num(out)])
+    fills = np.where(side.any(1)[:, None], fills, 0)
     gross = (side * np.diff(fills, axis=1)).sum(1) / start
     units = np.abs(np.diff(np.column_stack([np.zeros(len(days)), side, np.zeros(len(days))]), axis=1)).sum(1)
     return pd.DataFrame({"gross": gross, "units": units, "open": start, "idle": idle, "long": (np.maximum(side, 0) * np.diff(fills, axis=1)).sum(1) / start}, index=days)
@@ -89,8 +106,8 @@ def line(name, r):
     return years
 
 
-def run(bars, skip, out=None):
-    days, table, end = sessions(bars)
+def run(bars, days, end, skip, out=None):
+    days, table, end = sessions(bars, days, end)
     print(f"{len(days)} sessions, {np.sum(end == HALF)} half days, {np.sum(np.isnan(table[3])[:, :HALF].any(1))} with a missing minute before 13:00, {np.isin(days, skip).sum()} sessions left out")
     years, kept = {}, {}
     for name, average, lag in (("DECIDES: band and average, 1 minute", True, 1), ("the same, at once", True, 0), ("opposite band only, 1 minute", False, 1)):
@@ -133,33 +150,31 @@ def invented(seed, drift=0.0):
         frame = pd.DataFrame({"timestamp": stamp, "open": x[:, 0], "high": x.max(1), "low": x.min(1), "close": x[:, 4], "volume": rng.integers(1, 900, len(minute))})
         out.append(frame[rng.random(len(frame)) > (0.05 if n % 7 == 0 else 0)])
         level = path[-1, 3]
-    return pd.concat(out, ignore_index=True), days
+    bars, shut = pd.concat(out, ignore_index=True), np.where(np.isin(np.arange(len(days)), (90, 91)), HALF, FULL)
+    return bars, days, days.delete(40), np.delete(shut, 40)
 
 
-def by_hand(bars, day, sessions_before, skip, average, lag):
+def by_hand(bars, closes, day, sessions_before, skip, average, lag):
     """One session with a dictionary of bars and a loop, the way a person would do it."""
 
     def bar(d):
-        x = bars[d]
-        shut = 780 if max(x) < 959 else 960
-        return x, shut
+        return bars[d], closes[d] + OPEN
 
     def known(x, m):  # last price before minute m
         return x[max(k for k in x if OPEN <= k < m)][3]
 
-    def trade(x, m, shut):
-        later = [k for k in x if m <= k <= shut]
-        return x[min(later)][0] if later else known(x, shut)
+    def trade(x, m):
+        return x[min(k for k in x if k >= m)][0]
 
     x, shut = bar(day)
-    start = trade(x, OPEN, shut)
+    start = trade(x, OPEN)
     side, held, gross, units, paid = 0, 0, 0.0, 0, 0.0
     if len(sessions_before) >= DAYS and day not in skip:
         y, y_shut = bar(sessions_before[-1])
         last_close = known(y, y_shut)
         for m in range(600, shut, 30):
             had = [d for d in sessions_before if bar(d)[1] > m][-DAYS:]
-            usual = np.mean([abs(known(bar(d)[0], m) / trade(bar(d)[0], OPEN, bar(d)[1]) - 1) for d in had])
+            usual = np.mean([abs(known(bar(d)[0], m) / trade(bar(d)[0], OPEN) - 1) for d in had])
             now = known(x, m)
             top, bottom = max(start, last_close) * (1 + usual), min(start, last_close) * (1 - usual)
             seen = [x[k] for k in sorted(x) if OPEN <= k < m]
@@ -169,17 +184,18 @@ def by_hand(bars, day, sessions_before, skip, average, lag):
             else:
                 side = 1 if now > top else -1 if now < bottom else side
             if side != held:
-                price = trade(x, m + lag, shut)
+                price = trade(x, m + lag)
                 gross += held * (price - paid)
                 units, held, paid = units + abs(side - held), side, price
-    gross += held * (trade(x, shut, shut) - paid)
+    if held:
+        gross += held * (trade(x, shut) - paid)
     return gross / start, units + abs(held)
 
 
 def test():
-    bars, all_days = invented(1)
+    bars, all_days, planned, shut = invented(1)
     skip = [all_days[200]]
-    days, table, end = sessions(bars)
+    days, table, end = sessions(bars, planned, shut)
     assert len(days) == len(all_days) - 1 and all_days[40] not in days and np.flatnonzero(end == HALF).tolist() == [89, 90]
     ny = bars.timestamp.dt.tz_localize("UTC").dt.tz_convert("America/New_York").dt.tz_localize(None)
     book = {}
@@ -190,7 +206,7 @@ def test():
         for lag in (1, 0):
             x = play(days, table, end, skip, average, lag)
             for n in look:
-                gross, units = by_hand(book, days[n], list(days[:n]), skip, average, lag)
+                gross, units = by_hand(book, dict(zip(days, end)), days[n], list(days[:n]), skip, average, lag)
                 assert np.isclose(x.gross.iloc[n], gross) and x.units.iloc[n] == units, (days[n], average, lag, x.iloc[n], gross, units)
             assert x[np.isin(days, skip)].units.eq(0).all() and (x.units[:14] == 0).all()
     both = play(days, table, end, skip)
@@ -198,9 +214,30 @@ def test():
     assert (both.units >= 4).any() and (turned.units >= 4).any()
     # Without the skip the switch looks like news: the band must have been moved by it.
     assert not np.isclose(play(days, table, end, [])[["gross", "units"]].to_numpy()[np.isin(days, skip)], 0).all()
-    # A later price must not reach an earlier side: raise everything after 13:00 on one day.
+    # Holes at the close: the first trade after it counts, the day stays a full one, and no trade at all stops the run.
+    late = table.copy()
+    late[0, :, FULL] += 100
+    held = np.flatnonzero((play(days, late, end, skip).gross != both.gross) & (end == FULL))[5]  # still open at the close
+    late = table.copy()
+    late[:, held, [FULL - 1, FULL, FULL + 1]] = np.nan
+    moved = play(days, late, end, skip).gross.iloc[held] - both.gross.iloc[held]
+    assert np.isclose(abs(moved), abs(table[0, held, FULL + 2] - table[0, held, FULL]) / table[0, held, 0]) and moved != 0
+    late[:, held, FULL:] = np.nan
+    try:
+        play(days, late, end, skip)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("a position without an exit was accepted")
+    # Ariadne's sums of the written rule on these prices, review 6525042232.
+    counted = both[~both.idle | np.isin(days, skip)]
+    other = turned[~turned.idle | np.isin(days, skip)]
+    assert len(counted) == 505 and (counted.units.sum(), other.units.sum()) == (1160, 774)
+    assert np.isclose((counted.gross - ROUND_TRIP / 2 * counted.units).sum(), -0.0806888279, atol=1e-10, rtol=0)
+    assert np.isclose(other.gross.sum(), 0.0709111307, atol=1e-10, rtol=0)
+    # A later price must not reach an earlier side: raise the rest of one day.
     changed = table.copy()
-    changed[:4, 150, 211:] *= 1.01
+    changed[:4, 150, 211:] *= 1.01  # after 13:00
     a, b = [play(days, x, end, skip, lag=0) for x in (table, changed)]
     assert a.iloc[:150].equals(b.iloc[:150])
     # Costs: a position turned round pays twice.
@@ -209,13 +246,13 @@ def test():
     assert positions(price, np.full((1, 3), 101.0), np.full((1, 3), 99.0)).tolist() == [[1, -1, -1]]
     print("sessions, half days, switch, fills, bands, average, turns and later prices: as they should be")
     print("#### a random walk")
-    run(bars, skip)
+    run(bars, planned, shut, skip)
     print("#### a market that goes on in the direction of its day")
-    run(invented(3, 0.08)[0], skip)
+    run(invented(3, 0.08)[0], planned, shut, skip)
 
 
 if __name__ == "__main__":
     if sys.argv[1] == "test":
         test()
     else:
-        run(load(sys.argv[2]), pd.to_datetime(pd.read_csv(HERE / "left_out.csv").session).to_numpy(), sys.argv[3])
+        run(load(sys.argv[2]), *calendar(), pd.to_datetime(pd.read_csv(HERE / "left_out.csv").session).to_numpy(), sys.argv[3])
