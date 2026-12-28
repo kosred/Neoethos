@@ -1,0 +1,30 @@
+count.py at d5cd7bcd (sha256 d409183f...), our EURUSD M1 2012-2019 (rows sha256 507694e9...), run once on 2026-12-28. Every pair: pairs_ours.csv
+100176 starts, 1981 without a price, 507 closed over a gap, 276 hit both in one minute
+  missing facts % [0.1 0.3 0.5 1.  0.1 0.3 0.5 1.  0.5 0.5 0.7 0.2] 
+  flat facts % [ 0.6  0.1  0.   0.   2.3  1.   0.7  0.4  0.1 37.1  0.1  0.2]
+  up, down, neither [33118 32391 32686] moves 66.7%
+  best share: 0.555, by luck up to 0.566 in 97.5% of 403 shifts, p 0.114
+  best z: 7.633, by luck up to 4.474 in 97.5% of 403 shifts, p 0.002
+  970 of 992 pairs with 400 moves
+  largest share:
+    IF late30- night-out+ yesterday-        THEN up 55.5%, z 2.94, 721 moves, 275 days, a move in 66% of starts
+    IF avg5- night-out+ yesterday-          THEN up 55.0%, z 2.63, 706 moves, 272 days, a move in 67% of starts
+    IF avg60- night-out+ yesterday-         THEN up 54.7%, z 2.16, 534 moves, 220 days, a move in 68% of starts
+    IF avg5- avg60- night-out+              THEN up 53.7%, z 6.82, 8671 moves, 1895 days, a move in 65% of starts
+    IF late15- night-out+ yesterday-        THEN up 53.7%, z 2.04, 779 moves, 289 days, a move in 66% of starts
+    IF avg5- avg30- night-out+              THEN up 53.6%, z 7.63, 11067 moves, 1942 days, a move in 65% of starts
+    IF avg60- late60- night-out+            THEN up 53.4%, z 6.23, 8438 moves, 1897 days, a move in 65% of starts
+    IF avg30- late30+ night-out+            THEN up 53.4%, z 5.63, 7059 moves, 1894 days, a move in 65% of starts
+    IF avg60- late30+ night-out+            THEN up 53.2%, z 5.16, 6498 moves, 1866 days, a move in 65% of starts
+    IF avg60- night-out+ 4h+                THEN up 53.2%, z 6.71, 11184 moves, 1925 days, a move in 65% of starts
+  largest z:
+    IF avg5- avg30- night-out+              THEN up 53.6%, z 7.63, 11067 moves, 1942 days, a move in 65% of starts
+    IF avg5- night-mid+ night-out+          THEN up 52.7%, z 7.42, 19141 moves, 2003 days, a move in 66% of starts
+    IF avg5- night-out+                     THEN up 52.7%, z 7.42, 19141 moves, 2003 days, a move in 66% of starts
+    IF avg5- night-out+ 4h+                 THEN up 52.8%, z 7.32, 16550 moves, 2002 days, a move in 66% of starts
+    IF avg5- avg15- night-out+              THEN up 53.1%, z 7.21, 13653 moves, 1979 days, a move in 66% of starts
+    IF avg30- night-out+ 4h+                THEN up 53.1%, z 7.21, 13615 moves, 1959 days, a move in 66% of starts
+    IF avg15- night-out+ 4h+                THEN up 52.9%, z 7.12, 15260 moves, 1988 days, a move in 66% of starts
+    IF avg5- night-out+ yesterday+          THEN up 52.6%, z 7.08, 18373 moves, 1977 days, a move in 66% of starts
+    IF avg5- avg60- night-out+              THEN up 53.7%, z 6.82, 8671 moves, 1895 days, a move in 65% of starts
+    IF avg15- night-out+                    THEN up 52.5%, z 6.76, 17978 moves, 1989 days, a move in 66% of starts
