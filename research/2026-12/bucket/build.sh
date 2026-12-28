@@ -1,5 +1,5 @@
 #!/bin/bash
-# build.sh <engine repo with the release example built> <data dir made by pair.py> <first month searched> [charts, the small one last: a pair then joins it with one of the others]
+# build.sh <engine repo with the release example built> <data dir made by pair.py> <first month searched> [charts, the small one last: a pair then joins it with one of the others] ; STATES=1 for one bucket per state of the market
 # all indicators at all moments, then the search month by month. Takes up where it stopped.
 set -e
 here=$(cd "$(dirname "$0")" && pwd); repo=$1 data=$(cd "$2" && pwd) first=$3 charts=$4
@@ -14,6 +14,6 @@ if [ ! -f now.npy ]; then
     (cd "$repo" && RUST_LOG=error CONFIG_FILE=$data/config_raw.yaml CSV_DIR=$data/csv BASE=$tf HIGHER= MODE=oracle START_MS=$from END_MS=$to \
       EXPORT_AT=$data/at/${tf}_$k.txt OUT_DIR=$data/raw/${tf}_$k target/release/examples/positive_control < /dev/null 2>&1 | tail -1)
   done < chunks.txt
-  python3 "$here/features.py" . "$first" && rm -r raw
+  python3 "$here/features.py" . "$first" ${STATES:+--here} && python3 "$here/lines.py" build . && rm -r raw
 fi
-python3 "$here/bucket.py" "$data" months "$first" 2024-12 ${charts:+--cross}
+python3 "$here/bucket.py" "$data" months "$first" 2024-12 ${charts:+--cross} ${STATES:+--states}
