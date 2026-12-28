@@ -1,0 +1,44 @@
+feed.py at ee4890d9, run once to the end on 2026-12-28. The first start at 3a73c912 stopped without a score:
+  | 10 files as in the protocol, 3471161 rows, 224 double stamps: 0 with other prices, 194 with another volume
+  | sessions without a bar: ['2020-07-21']
+  | the future gives back its 2,501 frozen rows
+  | Traceback (most recent call last):
+  |   File "/home/claude/research-wt/research/2026-12/band/feed.py", line 364, in <module>
+  |     report(B.load(sys.argv[2]), load_cfd(sys.argv[3]), *B.calendar(), left, B.HERE / "daily.csv", sys.argv[4])
+  |   File "/home/claude/research-wt/research/2026-12/band/feed.py", line 170, in report
+  |     good, daily, checks, scores = compare(future, cfd, end, days, left)
+  |   File "/home/claude/research-wt/research/2026-12/band/feed.py", line 66, in compare
+  |     plays = [B.play(days, x, end, skip, average=False) for x in (future, cfd)]
+  |   File "/home/claude/research-wt/research/2026-12/band/band.py", line 102, in play
+  |     raise ValueError("an open position without a trade after the close")
+  | ValueError: an open position without a trade after the close
+
+10 files as in the protocol, 3471161 rows, 224 double stamps: 0 with other prices, 194 with another volume
+sessions without a bar: ['2020-07-21']
+the future gives back its 2,501 frozen rows
+  median move gap, bp                            0.4438  at most 2      ok
+  99% move gap, bp                               5.8470  at most 10     ok
+  same side, all checks                          0.9902  at least 0.97  ok
+  same side, either active                       0.9799  at least 0.95  ok
+  daily correlation                              0.9820  at least 0.98  ok
+  slope of the CFD's days on the future's        0.9981  0.95 to 1.05   ok
+  yearly mean, whole period, points              1.2510  at most 1      NOT OK
+  yearly mean, worst single year, points         7.5506  at most 1      NOT OK
+  checks with a missing input of their own       0.0031  at most 0.005  ok
+  checks resting on an older missing one         0.0150  at most 0.05   ok
+  shown only: 2460 sessions, 2363 usable, 2304 of them with equal sides; 29400 checks, 28879 with both sides known, 14139 active, 13855 of those equal
+  shown only, future: units changed 2986, checks without own input 1, without a known side 54 more, days without an exit 0
+  shown only, CFD: units changed 2994, checks without own input 72, without a known side 452 more, days without an exit 2
+  shown only, usable days by year: {2015: 232, 2016: 234, 2017: 247, 2018: 232, 2019: 248, 2020: 211, 2021: 247, 2022: 220, 2023: 244, 2024: 248}
+  shown only, difference by year, points: {2015: -1.43, 2016: -0.88, 2017: -0.42, 2018: -0.73, 2019: -0.37, 2020: -0.59, 2021: 1.28, 2022: -7.55, 2023: 0.08, 2024: -2.42}
+  shown only, the same on days with equal sides: {2015: 0.03, 2016: -0.09, 2017: -0.05, 2018: -0.18, 2019: -0.02, 2020: 0.3, 2021: 0.22, 2022: 0.85, 2023: -0.59, 2024: -0.16}
+FEEDS DO NOT AGREE
+the two published files give the same scores again
+
+Looked at afterwards, from the two published files, deciding nothing:
+  59 of 2,363 usable days have other sides in the two feeds. They hold the whole difference: -11.9 points in ten years,
+  against +0.2 on the 2,304 days with equal sides. 32 of the 59 days go against the CFD, 27 for it.
+  At the first check that differs the two moves are 0.75 basis points apart in the middle case. Over all checks it is 0.44.
+  Five days in 2022 make that year's -7.6 points: 21 September -2.9, 14 July -2.1, 25 February -1.9, 1 April -0.8, 1 June +0.4.
+  With the sign of each of the 59 days drawn at random, the yearly gap lies between -1.1 and +1.2 points in 95% of draws.
+  Seen: -1.25, as far or further in 3.3% of draws.

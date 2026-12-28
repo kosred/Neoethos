@@ -1,6 +1,7 @@
-# Do two Nasdaq feeds agree? (draft, nothing has been run)
+# Do two Nasdaq feeds agree?
 
-Agreed in outline in PR #62, review 6525112757. It becomes final when both of us name the commit there.
+Frozen at `ee4890d9` by Ariadne's review 6525214082 in PR #62, and run once to the end on 28 December 2026. Result: **eight limits
+met, the two on the yearly mean missed**, see `results_feed.txt`. The text below is unchanged since the freeze.
 
 ## Question
 
