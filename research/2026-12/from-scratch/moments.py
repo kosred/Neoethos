@@ -1,13 +1,16 @@
 """Moments with a cause in one account, at real bid and ask, every trade with a stop of 25 pips. See PREREG_moments.md.
 
 Tokyo:  USDJPY on Japanese settlement days, bought at 09:00, turned one second before the fix of 09:55, closed at 11:00 (needs `pip install holidays`)
+TokyoAsked: the same with two questions first. Bought only when the price has not already risen since New York closed, sold only when it has risen
+        over the last five days or the month is in its last week
 London: EURUSD against the rush into the fix of 16:00 (fix_burst.py), two hours
 Sunday: EURUSD, GBPUSD, AUDUSD, USDJPY against the gap of the weekend (weekend_gap.py), one hour
 Morning: the same four against a rush into 07:50 London, ten minutes before London opens, when it goes where Asia went, one hour
 
 python3 moments.py fills <fills.csv>
-python3 moments.py account <fills.csv> [first year] [last year] [moments, Tokyo,London,Sunday when not said]
-python3 moments.py judge <fills.csv> <moment> <first year> <last year>"""
+python3 moments.py account <fills.csv> [first year] [last year] [moments, TokyoAsked,London,Sunday when not said]
+python3 moments.py judge <fills.csv> <moment> <first year> <last year>
+python3 moments.py old <usdjpy/ticks.parquet of huggingface.co/datasets/elthariel/histdata_fx_1m>   the two questions of Tokyo in 2003 to June 2015, minute prices"""
 import datetime as dt
 import sys
 
@@ -20,6 +23,7 @@ from fix_quotes import collect
 from weekend_gap import FOUR, PIPS, SPREADS, early
 
 STOP, RISK = 25, 0.01
+OLD = "2003-01-01", "2015-06-30"  # the years of `old`
 
 
 def settlement_days(first, last):
@@ -49,7 +53,7 @@ def fills(target, first="2016-01", last="2024-12"):
             i = np.searchsorted(sec, t, side="right") - 1
             return (bid[i] + ask[i]) / 2 if i >= 0 and t - sec[i] <= 3600 else np.nan
 
-        def trade(what, day, side, start, end, size=0.0, asia=True):
+        def trade(what, day, side, start, end, size=0.0, asia=True, night=np.nan):
             i, j = np.searchsorted(sec, (start, end))
             if side == 0 or not np.isfinite(size) or j >= len(sec) or sec[i] - start > 60 or sec[j] - end > 60:
                 return
@@ -57,7 +61,7 @@ def fills(target, first="2016-01", last="2024-12"):
             way = side * (way - into) / pip
             hit = np.flatnonzero(way <= -STOP)
             rows.append({"what": what, "pair": pair, "day": day.date(), "start": start, "side": side, "size": size, "spread": (ask[i] - bid[i]) / pip, "price": into,
-                         "pips": way[hit[0]] if len(hit) else way[-1], "stopped": len(hit) > 0, "asia": asia})
+                         "pips": way[hit[0]] if len(hit) else way[-1], "stopped": len(hit) > 0, "asia": asia, "night": night})
 
         for day in pd.date_range(month.start_time, month.end_time.normalize()):
             if day.dayofweek == 6:
@@ -73,29 +77,83 @@ def fills(target, first="2016-01", last="2024-12"):
                 fix = at(day, "16:00", "Europe/London")
                 rush = (known(fix) - known(fix - BEFORE * 60)) / pip
                 trade("London", day, -np.sign(rush), fix + 1, fix + 7201, abs(rush))
+            if pair == "usd_jpy" and day.dayofweek < 5:
+                rows.append({"what": "Close", "pair": pair, "day": day.date(), "start": at(day, "17:00", "America/New_York"), "price": known(at(day, "17:00", "America/New_York"))})
             if pair == "usd_jpy" and day.date() in bank:
                 opening, turn, close = (at(day, clock, "Asia/Tokyo") for clock in ("09:00:01", "09:54:59", "11:00:01"))
-                trade("Tokyo", day, 1, opening, turn)
-                trade("Tokyo", day, -1, turn, close)
+                night = (known(opening) - known(at(day - pd.offsets.BDay(1), "16:45", "America/New_York"))) / pip
+                trade("Tokyo", day, 1, opening, turn, night=night)
+                trade("Tokyo", day, -1, turn, close, night=night)
 
     early(also, first, last)
     collect("/dev/null", also)
     pd.DataFrame(rows).to_csv(target, index=False)
 
 
+def asked(side, night, five, day):
+    """The two questions of Tokyo, for a purchase before the fix and for a sale after it."""
+    return np.where(side > 0, night <= 0, (five > 0) | (day.dt.day >= 25))
+
+
+def old(source, cost=1.1):
+    """Trades that the questions allow beside those they cut, in years that had never been looked at. The end of the file is never read."""
+    import pyarrow.parquet as pq
+
+    end = pd.Timestamp(OLD[1], tz="UTC") + pd.Timedelta(days=1)
+    z = pq.read_table(source, columns=["ts", "open", "close"], filters=[("ts", "<", end.to_pydatetime())]).to_pandas().sort_values("ts")
+    # The file takes New York's clock for winter time all year: without this the payroll minute of every summer sits at 09:30
+    clock = (z["ts"].dt.tz_localize(None) - pd.Timedelta(hours=5)).dt.tz_localize("America/New_York", ambiguous="NaT", nonexistent="NaT")
+    z, sec = z[clock.notna()], clock.dropna().dt.tz_convert("UTC").dt.as_unit("s").astype("int64").to_numpy()
+    opened, closed = z["open"].to_numpy() * 100, z["close"].to_numpy() * 100
+    days = pd.bdate_range(*OLD)
+    at = lambda day, hhmm, zone: pd.DatetimeIndex([pd.Timestamp(f"{d:%Y-%m-%d} {hhmm}", tz=zone) for d in day]).as_unit("s").asi8
+
+    def known(t, late):
+        i = np.searchsorted(sec, t) - 1  # the last minute that has closed
+        return np.where((i >= 0) & (t - sec[i] <= late), closed[i], np.nan)
+
+    def price(t):
+        i = np.minimum(np.searchsorted(sec, t), len(sec) - 1)
+        return np.where((sec[i] >= t) & (sec[i] - t <= 180), opened[i], np.nan)
+
+    close = pd.Series(known(at(days, "17:00", "America/New_York"), 3600), days)
+    bank = settlement_days(days[0].year, days[-1].year)
+    d = pd.DataFrame({"day": [x for x in days if x.date() in bank]})
+    opening, turn, out = (at(d["day"], hhmm, "Asia/Tokyo") for hhmm in ("09:00", "09:55", "11:00"))
+    d["night"] = price(opening) - known(at(d["day"] - pd.offsets.BDay(1), "16:45", "America/New_York"), 3600)
+    d["five"] = d["day"].map((close - close.shift(5)).shift(1))
+    fix = known(turn, 180)
+    r = pd.concat([d.assign(side=1, pips=fix - price(opening) - cost), d.assign(side=-1, pips=fix - price(out) - cost)]).dropna()
+    r["yes"] = asked(r["side"], r["night"], r["five"], r["day"])
+    print(f"Tokyo, settlement days {OLD[0]} to {OLD[1]}, minute prices, {cost} pips of costs per trade, no stop")
+    late = r["day"] >= days[len(days) // 2]
+    for name, g in [("both", r), ("purchase before the fix", r[r["side"] > 0]), ("sale after the fix", r[r["side"] < 0]), ("both, first half", r[~late]), ("both, second half", r[late])]:
+        yes, no = g[g["yes"]], g[~g["yes"]]
+        gap = yes["pips"].mean() - no["pips"].mean()
+        part = np.where(g["yes"], (g["pips"] - yes["pips"].mean()) / len(yes), -(g["pips"] - no["pips"].mean()) / len(no))
+        t = gap / np.sqrt((pd.Series(part).groupby(g["day"].to_numpy()).sum() ** 2).sum())
+        print(f"   {name}: allowed {len(yes)}, {text(yes['pips'], yes['day'])}, won {(yes['pips'] > 0).mean():.0%} | cut {len(no)}, {text(no['pips'], no['day'])}, won {(no['pips'] > 0).mean():.0%} | difference {gap:+.2f} (t {t:+.1f})")
+        if name == "both":
+            verdict = "DOES NOT HOLD" if gap <= 0 else "HOLDS" if t >= 2 else "WEAK"
+    print(f"   -> {verdict}")
+
+
 def chosen(source, first, last, moments):
     """The trades that the rules ask for, in pips after spread and commission."""
     r = pd.read_csv(source, parse_dates=["day"]).sort_values("start", kind="stable")
-    r = r[r["what"].isin(moments) & (r["day"].dt.year <= int(last))]
+    close = r[r["what"] == "Close"].set_index("day")["price"]
+    r["five"] = r["day"].map((close - close.shift(5)).shift(1))  # the five days before today
+    r["good"] = asked(r["side"], r["night"], r["five"], r["day"]) | ("TokyoAsked" not in moments)
+    r = r[r["what"].isin([m.replace("Asked", "") for m in moments]) & (r["day"].dt.year <= int(last))]
     r["usual"] = r.groupby(["what", "pair"])["size"].transform(lambda size: usual(size.to_numpy()))
     rush = r["size"] > OVER * r["usual"]
-    r = r[(r["what"] == "Tokyo") | ((r["what"] == "London") & rush) | ((r["what"] == "Morning") & rush & r["asia"])
+    r = r[((r["what"] == "Tokyo") & r["good"]) | ((r["what"] == "London") & rush) | ((r["what"] == "Morning") & rush & r["asia"])
           | ((r["what"] == "Sunday") & (r["size"] > PIPS) & (r["size"] > SPREADS * r["spread"]))]
     r = r.assign(pips=r["pips"] - np.where(r["pair"] == "usd_jpy", LOT_FEE * r["price"] / 100, LOT_FEE), year=r["day"].dt.year)
     return r[r["year"] >= int(first)]
 
 
-def account(source, first=2016, last=2024, moments="Tokyo,London,Sunday"):
+def account(source, first=2016, last=2024, moments="TokyoAsked,London,Sunday"):
     r = chosen(source, first, last, moments.split(","))
 
     def show(name, g, a, b):
@@ -127,4 +185,4 @@ def judge(source, moment, first, last):
 
 
 if __name__ == "__main__":
-    {"fills": fills, "account": account, "judge": judge}[sys.argv[1]](*sys.argv[2:])
+    {"fills": fills, "account": account, "judge": judge, "old": old}[sys.argv[1]](*sys.argv[2:])
