@@ -52,8 +52,14 @@ def spoken(run, members):
     return np.unpackbits(out, axis=1)[:, : len(run["rows"])]
 
 
-def decide(way, name, runs, z):
-    """The vote at every moment: above 0 for a rise."""
+def decide(way, name, runs, z, *, observe=None, rolling_proven=False):
+    """Positive votes indicate a rise. Preserve the frozen first-pick clock by default.
+
+    rolling_proven is an unscored reference fix for the EURUSD pairs cross-check.
+    An eligible record starts at its earliest pick still in the previous 24 months.
+    """
+    if rolling_proven and (name, way) != ("pairs_dir10", "proven"):
+        raise ValueError("Rolling history is only defined for pairs_dir10/proven")
     votes = [np.zeros(len(r["rows"])) for r in runs]
     if way == "all":
         return [r[f"{name}_votes"] for r in runs]
@@ -68,9 +74,17 @@ def decide(way, name, runs, z):
         return votes
     targets = [target(name, z, r["rows"]) for r in runs]
     for s, sign in enumerate((1, -1)):
+        picks = {}  # reference mode only, per sign and canonical membership
         record = {}  # members -> [month it was first picked, moments and wins above the usual, each month since]
         for m, r in enumerate(runs):
             for key in [k for k, v in record.items() if m - v[0] > 24]:
+                if rolling_proven:
+                    recent = [j for j in picks.pop(key) if j >= m - 24]
+                    if recent:
+                        first, history = record[key]
+                        record[key] = [recent[0], history[recent[0] - first:]]
+                        picks[key] = recent
+                        continue
                 del record[key]
             if record:
                 keys = np.array(list(record), np.int64)
@@ -80,12 +94,18 @@ def decide(way, name, runs, z):
                 z_later = past[:, 1] / np.sqrt(np.maximum(past[:, 0], 1) * usual * (1 - usual))
                 good = (past[:, 0] >= 40) & (z_later >= 1)
                 votes[m] += sign * (past[good, 1] / (past[good, 0] + 300)) @ on[good]
+                if observe is not None:
+                    observe(m, sign, keys[good], sign * past[good, 1] / (past[good, 0] + 300), on[good])
                 base, hit = targets[m][s]
                 n = on @ base.astype(float)
                 gain = on @ hit.astype(float) - n * hit.sum() / max(base.sum(), 1)
                 for v, a, b in zip(record.values(), n, gain):
                     v[1].append((a, b))
-            fresh = [k for k in same(r[f"{name}_{sign}_members"]) if k not in record]
+            selected = same(r[f"{name}_{sign}_members"])
+            if rolling_proven:
+                for k in set(selected):
+                    picks.setdefault(k, []).append(m)
+            fresh = [k for k in selected if k not in record]
             if fresh:
                 on = spoken(r, np.array(fresh, np.int64))
                 base, hit = targets[m][s]
