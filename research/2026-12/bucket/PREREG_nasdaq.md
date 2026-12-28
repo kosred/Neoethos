@@ -28,3 +28,8 @@ EURUSD pays 10%.
 - **Known weakness, stated before:** six years give about 3,300 high-confidence moments. An effect as small as on EURUSD would be
   worth about half a basis point net and would most likely not reach t 2.5. A FAIL here does not separate "nothing" from
   "small". A PASS goes to a second price source before anyone speaks of an edge.
+
+**Corrected before any result (Ariadne's review 6527654233):** the cost uses the opening price of the entry minute, as the fill
+does (it moved by at most 2%). A target counts only when it was touched. Only files up to 2024 are opened. `switch.csv` and
+`switch.py` show how the contract steps were measured: a step is known two traded hours after its switch. In two of the 40
+switches (12 December 2016 and 14 December 2021, both during the session) a few moments of that afternoon use it earlier.

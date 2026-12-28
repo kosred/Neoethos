@@ -1,6 +1,10 @@
 """The same moments, labels and bars for the Nasdaq future, so that the rest of the folder runs unchanged on it.
 
-python3 nasdaq.py <dir with the yearly parquet files> <switch.csv> <sessions.csv> <data dir>
+python3 nasdaq.py <dir with the yearly parquet files> switch.csv ../band/sessions.csv <data dir>
+
+switch.csv (from switch.py): for each contract switch its minute and its step, how far the future moved away from the CFD on
+the same index, median of the 120 common minutes after the switch against the 120 before. So the size of a step is known
+two traded hours after it. The minute itself was found afterwards. A trader knows it from the exchange's calendar.
 
 Prices are chained at the contract switches (later prices are divided by the measured step, so nothing earlier changes)
 and handed to the engine as logarithms: a difference of 0.0001 is one basis point at any index level. A bar is left out
@@ -30,7 +34,7 @@ def stamp(day, clock):
 
 def main(raw, switches, sessions, out):
     out = Path(out)
-    bars = pd.concat([pd.read_parquet(f) for f in sorted(Path(raw).glob("NQ_1min_*.parquet"))])
+    bars = pd.concat([pd.read_parquet(f) for f in [Path(raw) / f"NQ_1min_{y}.parquet" for y in range(2015, 2025)] if f.exists()])
     bars = bars.sort_values("timestamp", kind="stable").drop_duplicates("timestamp")
     ms = bars["timestamp"].to_numpy().astype("datetime64[ms]").astype(np.int64)
     assert ms[-1] < 1_735_689_600_000 and (np.diff(ms) > 0).all()
@@ -38,7 +42,7 @@ def main(raw, switches, sessions, out):
     for _, s in pd.read_csv(switches).iterrows():
         day, clock = s["switch_ny"].split()[1:]
         chain[ms >= stamp(day, clock)] /= 1 + s["step_bp"] / 1e4
-    index = bars["close"].to_numpy()
+    index = bars["open"].to_numpy()  # what a trade at the start of the minute pays
     O, H, L, C = [np.log(bars[k].to_numpy() * chain) for k in ("open", "high", "low", "close")]
     volume = bars["volume"].to_numpy().astype(float)
     (out / "csv").mkdir(parents=True, exist_ok=True)
@@ -81,9 +85,10 @@ def main(raw, switches, sessions, out):
         y["y10"][k], y["y20"][k] = first(*one, unit[k])[0], first(*one, 2 * unit[k])[0]
         for e, (stop, goal) in enumerate(EXITS):
             stop, goal = stop / 10 * unit[k] * 1e4, goal / 10 * unit[k] * 1e4
-            pay[e, :, k] = trades(*one, C, stop, goal)[:, 0]
+            result, reached = trades(*one, C, stop, goal)
+            pay[e, :, k] = result[:, 0]
             if e == 1:
-                twice[:, k] = ok[k] & (pay[1, :, k] >= np.float32(goal) - 1e-3)
+                twice[:, k] = reached[:, 0]
     cost = POINTS / index[np.minimum(i, len(index) - 1)] * 1e4
     np.savez(out / "labels.npz", at=at, ok=ok, last=last, pay=pay, twice=twice, cost=cost, unit=unit, **y)
     decided = {k: np.mean(np.abs(v[ok]) == 1).round(3) for k, v in y.items()}

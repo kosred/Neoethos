@@ -33,7 +33,7 @@ def first(i, j, ok, O, H, L, d):
 
 @njit
 def trades(i, j, ok, O, H, L, C, stop, target):
-    out = np.zeros((2, len(i)), np.float32)
+    out, reached = np.zeros((2, len(i)), np.float32), np.zeros((2, len(i)), np.bool_)
     for k in range(len(i)):
         if not ok[k]:
             continue
@@ -47,10 +47,10 @@ def trades(i, j, ok, O, H, L, C, stop, target):
                     result = -stop
                     break
                 if sign * (best - p) >= target * 1e-4 - 1e-9:
-                    result = target
+                    result, reached[side, k] = target, True
                     break
             out[side, k] = result
-    return out
+    return out, reached
 
 
 def main(source, out):
@@ -71,7 +71,7 @@ def main(source, out):
     # last price known at the decision, whatever comes after it
     before = np.maximum(i, 1) - 1
     last = np.where((i > 0) & (at - ms[before] < 60 * 60_000), C[before], np.nan)
-    pay = np.stack([trades(i, j, ok, O, H, L, C, float(s), float(t)) for s, t in EXITS])
+    pay = np.stack([trades(i, j, ok, O, H, L, C, float(s), float(t))[0] for s, t in EXITS])
     np.savez(f"{out}/labels.npz", at=at, ok=ok, last=last, pay=pay, **{f"y{d}": first(i, j, ok, O, H, L, d * 1e-4) for d in (10, 20)})
 
 
