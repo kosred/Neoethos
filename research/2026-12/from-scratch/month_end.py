@@ -13,10 +13,10 @@ COST = {"EURUSD": 1.0, "GBPUSD": 1.4, "AUDUSD": 1.2, "NZDUSD": 1.6, "USDJPY": 1.
 stamp = lambda y, m, d: int(dt.datetime(y, m, d, tzinfo=UTC).timestamp())
 
 
-def closes(cache, symbol):
-    target = cache / f"{symbol.strip('^')}.json"
+def closes(cache, symbol, first=dt.date(2011, 12, 1), last=dt.date(2024, 12, 31)):
+    target = cache / f"{symbol.strip('^')}{'' if first.year == 2011 else f'_{first.year}'}.json"
     if not target.exists():
-        url = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(symbol)}?period1={stamp(2011, 12, 1)}&period2={stamp(2024, 12, 31)}&interval=1d"
+        url = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(symbol)}?period1={stamp(*first.timetuple()[:3])}&period2={stamp(*last.timetuple()[:3])}&interval=1d"
         body = urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=60).read()
         r = json.loads(body)["chart"]["result"][0]
         zone = ZoneInfo(r["meta"]["exchangeTimezoneName"])

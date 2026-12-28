@@ -6,10 +6,12 @@ TokyoAsked: the same with two questions first. Bought only when the price has no
 London: EURUSD against the rush into the fix of 16:00 (fix_burst.py), two hours
 Sunday: EURUSD, GBPUSD, AUDUSD, USDJPY against the gap of the weekend (weekend_gap.py), one hour
 Morning: the same four against a rush into 07:50 London, ten minutes before London opens, when it goes where Asia went, one hour
+MonthIn, MonthBack: EURUSD, GBPUSD, AUDUSD on the last open day of the month, bought at 15:00 London when US stocks rose at least 1% in the month, sold when they
+        fell, turned at 16:02 when the window of the fix has closed, closed at 18:00 (month_hour.py)
 
-python3 moments.py fills <fills.csv>
+python3 moments.py fills <fills.csv> [index cache of month_end.py, for the month end]
 python3 moments.py account <fills.csv> [first year] [last year] [moments, TokyoAsked,London,Sunday when not said]
-python3 moments.py judge <fills.csv> <moment> <first year> <last year>
+python3 moments.py judge <fills.csv> <moment, or some with commas> <first year> <last year>
 python3 moments.py old <usdjpy/ticks.parquet of huggingface.co/datasets/elthariel/histdata_fx_1m>   the two questions of Tokyo in 2003 to June 2015, minute prices"""
 import datetime as dt
 import sys
@@ -20,6 +22,7 @@ import pandas as pd
 
 from fix_burst import BEFORE, LOT_FEE, OVER, by_week, text, usual
 from fix_quotes import collect
+from month_hour import LEAST, month_ends, open_days, stocks
 from weekend_gap import FOUR, PIPS, SPREADS, early
 
 STOP, RISK = 25, 0.01
@@ -39,8 +42,12 @@ def settlement_days(first, last):
     return days
 
 
-def fills(target, first="2016-01", last="2024-12"):
-    rows, seen, bank = [], set(), settlement_days(int(first[:4]), int(last[:4]))
+def fills(target, cache=None, first="2016-01", last="2024-12"):
+    rows, seen, bank, pushed = [], set(), settlement_days(int(first[:4]), int(last[:4])), {}
+    if cache:
+        days = open_days(int(first[:4]) - 1, int(last[:4]))
+        ends = month_ends(days)[1:]
+        pushed = dict(zip(ends.date, stocks(cache, days, ends)))
     at = lambda day, clock, zone: pd.Timestamp(f"{day:%Y-%m-%d} {clock}", tz=zone).timestamp()
 
     def also(pair, month, sec, bid, ask):
@@ -77,6 +84,11 @@ def fills(target, first="2016-01", last="2024-12"):
                 fix = at(day, "16:00", "Europe/London")
                 rush = (known(fix) - known(fix - BEFORE * 60)) / pip
                 trade("London", day, -np.sign(rush), fix + 1, fix + 7201, abs(rush))
+            if pair != "usd_jpy" and day.date() in pushed:
+                month = pushed[day.date()]
+                before, fixed, over = (at(day, clock, "Europe/London") for clock in ("15:00:01", "16:02", "18:00:01"))
+                trade("MonthIn", day, np.sign(month), before, fixed, abs(month))
+                trade("MonthBack", day, -np.sign(month), fixed, over, abs(month))
             if pair == "usd_jpy" and day.dayofweek < 5:
                 rows.append({"what": "Close", "pair": pair, "day": day.date(), "start": at(day, "17:00", "America/New_York"), "price": known(at(day, "17:00", "America/New_York"))})
             if pair == "usd_jpy" and day.date() in bank:
@@ -148,7 +160,7 @@ def chosen(source, first, last, moments):
     r = r[r["what"].isin([m.replace("Asked", "") for m in moments]) & (r["day"].dt.year <= int(last))]
     r["usual"] = r.groupby(["what", "pair"])["size"].transform(lambda size: usual(size.to_numpy()))
     rush = r["size"] > OVER * r["usual"]
-    r = r[((r["what"] == "Tokyo") & r["good"]) | ((r["what"] == "London") & rush) | ((r["what"] == "Morning") & rush & r["asia"])
+    r = r[((r["what"] == "Tokyo") & r["good"]) | (r["what"].str.startswith("Month") & (r["size"] >= LEAST)) | ((r["what"] == "London") & rush) | ((r["what"] == "Morning") & rush & r["asia"])
           | ((r["what"] == "Sunday") & (r["size"] > PIPS) & (r["size"] > SPREADS * r["spread"]))]
     r = r.assign(pips=r["pips"] - np.where(r["pair"] == "usd_jpy", LOT_FEE * r["price"] / 100, LOT_FEE), year=r["day"].dt.year)
     return r[r["year"] >= int(first)]
@@ -174,15 +186,16 @@ def account(source, first=2016, last=2024, moments="TokyoAsked,London,Sunday"):
 
 
 def judge(source, moment, first, last):
-    r = chosen(source, first, last, [moment])
+    r = chosen(source, first, last, moment.split(","))
     line = lambda g: f"{len(g)} trades, net {text(g['pips'], g['day'])}, won {(g['pips'] > 0).mean():.0%}, stopped {g['stopped'].mean():.0%}, spread {g['spread'].median():.1f}"
     print(f"{moment} {first} to {last}, real bid and ask, commission {LOT_FEE} pip, stop {STOP} pips: {line(r)}")
-    by_year, by_pair = list(r.groupby("year")), list(r.groupby("pair"))
-    for k, g in by_year + by_pair:
+    by_year, by_pair, by_moment = (list(r.groupby(k)) for k in ("year", "pair", "what"))
+    for k, g in by_year + by_pair + by_moment * (len(by_moment) > 1):
         print(f"   {k}: {line(g)}")
     m, t = by_week(r["pips"].to_numpy(), r["day"].to_numpy())
     good = sum(g["pips"].mean() > 0 for _, g in by_year), sum(g["pips"].mean() > 0 for _, g in by_pair)
-    print(f"   -> {'PASS' if m > 0 and t >= 2 and good[0] >= len(by_year) - 1 and good[1] >= 3 else 'NOT PROVEN' if m > 0 else 'DOES NOT PAY'} (mean {m:+.2f}, t {t:.2f}, years up {good[0]} of {len(by_year)}, pairs up {good[1]} of {len(by_pair)})")
+    whole = all(g["pips"].mean() > 0 for _, g in by_moment)
+    print(f"   -> {'PASS' if m > 0 and t >= 2 and good[0] >= len(by_year) - 1 and good[1] >= len(by_pair) - 1 and whole else 'NOT PROVEN' if m > 0 else 'DOES NOT PAY'} (mean {m:+.2f}, t {t:.2f}, years up {good[0]} of {len(by_year)}, pairs up {good[1]} of {len(by_pair)})")
 
 
 if __name__ == "__main__":
