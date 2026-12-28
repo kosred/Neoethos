@@ -42,3 +42,6 @@ equals an RSI of our own from the last closed bar. With H1 columns only and one 
 is right 60% of the time in 15% of the moments, 2016 to 2018: 54 to 56% in the highest fifth, 50% in the lowest. That trial
 used real prices, so 36 months of H1 results mixed with the invented column were seen, and nothing was changed after them.
 EURUSD 2016 to 2024 has been used by earlier tests of other ideas.
+
+**Flaw found later by Ariadne (review 6530699770), not repaired here:** for `proven`, a strategy that is picked again while its record is open does
+not renew it. When the first pick is 24 months old the record disappears, the second pick included. It touches only the `proven` votes.

@@ -26,3 +26,13 @@ have been asked on five pairs, and no further search of indicators for the next 
 
 **Checked before:** with the border the C search returns exactly the pairs of the full search that cross it, without it the same as
 before (four borders, invented data). Bars of H4 and D1 begin at 17:00 New York and count only when closed.
+
+**Result, 28 December 2026**, one run each at `2a8401db`, `charts_judge.txt`, `charts_report.txt`, `charts_fills.csv`.
+
+1. **DOES NOT REPEAT.** `triples_dir10`, top 20%: 51.1% of 8,521 (t 1.3). AUDUSD 50.9% (t 0.9), USDCAD 51.3% (t 0.9). Without the choice by
+   confidence 50.1% of 41,933. The nine years of AUDUSD run from 45 to 60%.
+2. **DOES NOT PAY**, on AUDUSD alone: the source of the quotes has no USDCAD. 2:2 after all costs -0.053 of the risk (976 trades, t -1.9), 1:1
+   -0.159 (t -6.6). The spread there is 1.1 pips on average, not the 0.4 assumed. On minute prices USDCAD at 2:2 ends at 0.000.
+
+As written before the run: all charts from M3 to D1 with all indicators have now been asked on five pairs. **No further search of
+indicators for the next hours of a forex pair is justified.**

@@ -1,0 +1,19 @@
+no entry 5, unresolved 0
+pairs_dir10 1:1, chosen against opposite side, in units of the risk: AUDUSD +0.016 (t +0.7, 3,248)  ALL +0.016 (t +0.7, 3,248)
+pairs_dir10 1:2, chosen against opposite side, in units of the risk: AUDUSD +0.027 (t +0.8, 3,248)  ALL +0.027 (t +0.8, 3,248)
+pairs_dir10 2:2, chosen against opposite side, in units of the risk: AUDUSD +0.026 (t +0.9, 3,248)  ALL +0.026 (t +0.9, 3,248)
+triples_dir10 1:1, chosen against opposite side, in units of the risk: AUDUSD +0.023 (t +1.0, 3,245)  ALL +0.023 (t +1.0, 3,245)
+triples_dir10 1:2, chosen against opposite side, in units of the risk: AUDUSD +0.035 (t +1.1, 3,245)  ALL +0.035 (t +1.1, 3,245)
+triples_dir10 2:2, chosen against opposite side, in units of the risk: AUDUSD +0.032 (t +1.1, 3,245)  ALL +0.032 (t +1.1, 3,245)
+triples_dir10 1:1 AUDUSD: 1,764 trades, won 44.7%, stop 11 pips, spread 1.08, commission 0.65, before commission -1.09 pips, after all -0.159 of the risk (t -6.6); at 1% risk -4.72% a month, months up 11, below 3% 50 of 57
+triples_dir10 1:1 ALL: 1,764 trades, won 44.7%, stop 11 pips, spread 1.08, commission 0.65, before commission -1.09 pips, after all -0.159 of the risk (t -6.6); at 1% risk -4.72% a month, months up 11, below 3% 50 of 57
+triples_dir10 1:2 AUDUSD: 1,350 trades, won 33.2%, stop 11 pips, spread 1.09, commission 0.65, before commission -1.07 pips, after all -0.162 of the risk (t -4.8); at 1% risk -3.72% a month, months up 13, below 3% 48 of 57
+triples_dir10 1:2 ALL: 1,350 trades, won 33.2%, stop 11 pips, spread 1.09, commission 0.65, before commission -1.07 pips, after all -0.162 of the risk (t -4.8); at 1% risk -3.72% a month, months up 13, below 3% 48 of 57
+triples_dir10 2:2 AUDUSD: 976 trades, won 48.0%, stop 22 pips, spread 1.07, commission 0.65, before commission -0.59 pips, after all -0.053 of the risk (t -1.9); at 1% risk -0.91% a month, months up 19, below 3% 49 of 57
+triples_dir10 2:2 ALL: 976 trades, won 48.0%, stop 22 pips, spread 1.07, commission 0.65, before commission -0.59 pips, after all -0.053 of the risk (t -1.9); at 1% risk -0.91% a month, months up 19, below 3% 49 of 57 -> DOES NOT PAY
+pairs_dir10 1:1 AUDUSD: 1,839 trades, won 45.6%, stop 11 pips, spread 1.06, commission 0.65, before commission -0.96 pips, after all -0.151 of the risk (t -6.7); at 1% risk -4.68% a month, months up 10, below 3% 52 of 57
+pairs_dir10 1:1 ALL: 1,839 trades, won 45.6%, stop 11 pips, spread 1.06, commission 0.65, before commission -0.96 pips, after all -0.151 of the risk (t -6.7); at 1% risk -4.68% a month, months up 10, below 3% 52 of 57
+pairs_dir10 1:2 AUDUSD: 1,404 trades, won 35.0%, stop 11 pips, spread 1.06, commission 0.65, before commission -0.79 pips, after all -0.138 of the risk (t -4.3); at 1% risk -3.36% a month, months up 13, below 3% 52 of 57
+pairs_dir10 1:2 ALL: 1,404 trades, won 35.0%, stop 11 pips, spread 1.06, commission 0.65, before commission -0.79 pips, after all -0.138 of the risk (t -4.3); at 1% risk -3.36% a month, months up 13, below 3% 52 of 57
+pairs_dir10 2:2 AUDUSD: 1,024 trades, won 48.1%, stop 23 pips, spread 1.06, commission 0.65, before commission -0.87 pips, after all -0.067 of the risk (t -2.6); at 1% risk -1.22% a month, months up 17, below 3% 52 of 57
+pairs_dir10 2:2 ALL: 1,024 trades, won 48.1%, stop 23 pips, spread 1.06, commission 0.65, before commission -0.87 pips, after all -0.067 of the risk (t -2.6); at 1% risk -1.22% a month, months up 17, below 3% 52 of 57
