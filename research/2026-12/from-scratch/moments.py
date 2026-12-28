@@ -126,6 +126,7 @@ def old(source, cost=1.1):
     r = pd.concat([d.assign(side=1, pips=fix - price(opening) - cost), d.assign(side=-1, pips=fix - price(out) - cost)]).dropna()
     r["yes"] = asked(r["side"], r["night"], r["five"], r["day"])
     print(f"Tokyo, settlement days {OLD[0]} to {OLD[1]}, minute prices, {cost} pips of costs per trade, no stop")
+    print(f"   every trade, before any question: {len(r)}, {text(r['pips'], r['day'])}, won {(r['pips'] > 0).mean():.0%}, years up {(r.groupby(r['day'].dt.year)['pips'].mean() > 0).sum()} of {r['day'].dt.year.nunique()}")
     late = r["day"] >= days[len(days) // 2]
     for name, g in [("both", r), ("purchase before the fix", r[r["side"] > 0]), ("sale after the fix", r[r["side"] < 0]), ("both, first half", r[~late]), ("both, second half", r[late])]:
         yes, no = g[g["yes"]], g[~g["yes"]]

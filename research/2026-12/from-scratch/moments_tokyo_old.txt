@@ -1,0 +1,8 @@
+Tokyo, settlement days 2003-01-01 to 2015-06-30, minute prices, 1.1 pips of costs per trade, no stop
+   every trade, before any question: 1712, +1.43 (t +4.1), won 54%, years up 11 of 13
+   both: allowed 913, +1.99 (t +4.5), won 56% | cut 799, +0.79 (t +1.5), won 52% | difference +1.20 (t +1.7)
+   purchase before the fix: allowed 357, +2.31 (t +3.0), won 57% | cut 501, +0.14 (t +0.2), won 50% | difference +2.17 (t +2.1)
+   sale after the fix: allowed 556, +1.78 (t +3.3), won 55% | cut 298, +1.90 (t +2.2), won 57% | difference -0.11 (t -0.1)
+   both, first half: allowed 465, +3.36 (t +4.9), won 61% | cut 375, +1.65 (t +2.3), won 55% | difference +1.71 (t +1.7)
+   both, second half: allowed 448, +0.56 (t +1.0), won 51% | cut 424, +0.03 (t +0.0), won 50% | difference +0.53 (t +0.6)
+   -> WEAK
