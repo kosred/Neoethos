@@ -32,3 +32,9 @@ run gives for certain is the real cost at these moments.
 
 **Result, 28 December 2026: FAIL**, `replay.txt`, every fill in `replay.csv`. The guard against missing or swapped rows (review
 6527876007) was added after the run and before the result was read. It accepts the file.
+
+**Notes after the result (Ariadne's review 6527943324), nothing rerun.** She reproduced the FAIL from `ledger.csv` and `replay.csv`.
+On the same decisions 64 old targets became stops and 6 went the other way. Six of the fills by time closed on a Sunday: on
+three Fridays the feed ends before 21:00 London, so the first quote after it came at the reopening, 49 hours later. One of them made
++38.6 pips at 10/10, more than its target, because time comes before the levels there. The weekend and its financing are
+not priced. A stop can cost more than its 10 pips: trade 4034 lost 24.2 when the price jumped at 13:30 on 4 February 2022.
