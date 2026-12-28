@@ -29,3 +29,18 @@ clock of the quotes, the two early entries know something they could not know. S
 **Expected, written before:** CLOSED. For a price without direction every pair of stop and target loses exactly the spread, 0.31 pip
 here. The signal was worth 0.42 at the old prices, so about 0.1 is the most that speed can leave before commission. The replay had
 -0.04.
+
+**Result, 28 December 2026: CLOSED**, one run of `49729a3b`, `latency.txt`, every fill in `latency.csv`. The check held: all 6,230
+decisions at both exits reproduced `replay.csv`.
+
+| `triples_dir10`, same 3,136 decisions | 1 second | 0.1 s, kindest | 0.1 s, strict |
+|---|---|---|---|
+| 10/10 before commission | -0.05 | +0.08 | +0.05 |
+| 10/20 before commission | +0.27 | +0.31 | +0.30 |
+| 10/10 one at a time after 0.65 | -0.64 | **-0.50 (t -2.7)** | -0.53 |
+| 10/10 one at a time after 0.30 | -0.29 | -0.15 | -0.18 |
+| complete months below 3%, of 57, 10/10 and 10/20 | 49, 38 | 47, 36 | 48, 37 |
+
+The second does cost something: 0.10 to 0.13 pip at 10/10 (t 2.3 to 2.9), 0.03 at 10/20. That is a fifth of the commission. After
++10 the trades of 10/20 behave alike in all three: 60% go on to +20, 24 to 25% turn to the stop, the rest ends by time.
+`pairs_dir10` says the same.

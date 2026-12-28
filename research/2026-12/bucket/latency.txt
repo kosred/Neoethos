@@ -1,0 +1,47 @@
+
+triples_dir10 10/10: 3,136 decisions priced in all three, left out 2: [('no entry', 'no entry', 'no entry'), ('no entry', 'no entry', 'no entry')]
+   frozen: -0.049 pip before commission, against frozen +0.000 (t +nan), entry quote at 1.16 s (p95 3.33), paths {'stop': 1460, 'target': 1459, 'time': 217}
+      one at a time, 2,655 trades, after commission 0.30: -0.292 (t -1.5)   0.45: -0.442 (t -2.3)   0.65: -0.642 (t -3.3); months below 3% 49, below 0 38, idle 0, mean -2.78%
+   standing: +0.080 pip before commission, against frozen +0.129 (t +2.9), entry quote at 0.12 s (p95 1.29), paths {'target': 1477, 'stop': 1440, 'time': 219}
+      from frozen: stop to target 30, stop to time 3, target to stop 12, target to time 1, time to stop 1, time to target 1
+      one at a time, 2,651 trades, after commission 0.30: -0.154 (t -0.8)   0.45: -0.304 (t -1.6)   0.65: -0.504 (t -2.7); months below 3% 47, below 0 37, idle 0, mean -2.18%
+      DECIDES: -0.504 pips, t -2.66 -> CLOSED
+   next: +0.049 pip before commission, against frozen +0.099 (t +2.3), entry quote at 0.28 s (p95 2.41), paths {'target': 1472, 'stop': 1445, 'time': 219}
+      from frozen: stop to target 27, stop to time 3, target to stop 14, target to time 2, time to stop 1, time to target 2
+      one at a time, 2,648 trades, after commission 0.30: -0.175 (t -0.9)   0.45: -0.325 (t -1.7)   0.65: -0.525 (t -2.8); months below 3% 48, below 0 35, idle 0, mean -2.27%
+
+triples_dir10 10/20: 3,136 decisions priced in all three, left out 2: [('no entry', 'no entry', 'no entry'), ('no entry', 'no entry', 'no entry')]
+   frozen: +0.272 pip before commission, against frozen +0.000 (t +nan), entry quote at 1.16 s (p95 3.33), paths {'stop': 1809, 'target': 882, 'time': 445}
+      reached +10: 1,459, and then {'target': 882, 'stop': 349, 'time': 228}
+      one at a time, 2,310 trades, after commission 0.30: -0.062 (t -0.2)   0.45: -0.212 (t -0.7)   0.65: -0.412 (t -1.4); months below 3% 38, below 0 33, idle 0, mean -1.51%
+   standing: +0.307 pip before commission, against frozen +0.034 (t +0.6), entry quote at 0.12 s (p95 1.29), paths {'stop': 1807, 'target': 885, 'time': 444}
+      from frozen: stop to target 15, stop to time 5, target to stop 13, target to time 3, time to stop 5, time to target 4
+      reached +10: 1,477, and then {'target': 885, 'stop': 367, 'time': 225}
+      one at a time, 2,312 trades, after commission 0.30: +0.028 (t +0.1)   0.45: -0.122 (t -0.4)   0.65: -0.322 (t -1.1); months below 3% 36, below 0 30, idle 0, mean -1.16%
+   next: +0.303 pip before commission, against frozen +0.031 (t +0.6), entry quote at 0.28 s (p95 2.41), paths {'stop': 1806, 'target': 886, 'time': 444}
+      from frozen: stop to target 12, stop to time 6, target to stop 10, target to time 2, time to stop 5, time to target 4
+      reached +10: 1,472, and then {'target': 886, 'stop': 361, 'time': 225}
+      one at a time, 2,310 trades, after commission 0.30: -0.004 (t -0.0)   0.45: -0.154 (t -0.5)   0.65: -0.354 (t -1.2); months below 3% 37, below 0 30, idle 0, mean -1.27%
+
+pairs_dir10 10/10: 3,089 decisions priced in all three, left out 3: [('no entry', 'no entry', 'no entry'), ('target', 'target', 'no entry'), ('no entry', 'no entry', 'no entry')]
+   frozen: -0.095 pip before commission, against frozen +0.000 (t +nan), entry quote at 1.15 s (p95 3.03), paths {'stop': 1454, 'target': 1446, 'time': 189}
+      one at a time, 2,791 trades, after commission 0.30: -0.388 (t -2.1)   0.45: -0.538 (t -2.9)   0.65: -0.738 (t -3.9); months below 3% 49, below 0 42, idle 0, mean -3.32%
+   standing: +0.015 pip before commission, against frozen +0.110 (t +2.6), entry quote at 0.11 s (p95 1.16), paths {'target': 1463, 'stop': 1437, 'time': 189}
+      from frozen: stop to target 29, stop to time 3, target to stop 13, target to time 1, time to stop 2, time to target 2
+      one at a time, 2,796 trades, after commission 0.30: -0.259 (t -1.4)   0.45: -0.409 (t -2.1)   0.65: -0.609 (t -3.2); months below 3% 47, below 0 39, idle 0, mean -2.74%
+   next: -0.000 pip before commission, against frozen +0.095 (t +2.3), entry quote at 0.26 s (p95 2.06), paths {'target': 1460, 'stop': 1439, 'time': 190}
+      from frozen: stop to target 26, stop to time 4, target to stop 13, target to time 2, time to stop 2, time to target 3
+      one at a time, 2,797 trades, after commission 0.30: -0.276 (t -1.5)   0.45: -0.426 (t -2.2)   0.65: -0.626 (t -3.3); months below 3% 46, below 0 40, idle 0, mean -2.82%
+
+pairs_dir10 10/20: 3,089 decisions priced in all three, left out 3: [('no entry', 'no entry', 'no entry'), ('time', 'time', 'no entry'), ('no entry', 'no entry', 'no entry')]
+   frozen: -0.109 pip before commission, against frozen +0.000 (t +nan), entry quote at 1.15 s (p95 3.03), paths {'stop': 1834, 'target': 834, 'time': 421}
+      reached +10: 1,446, and then {'target': 834, 'stop': 380, 'time': 232}
+      one at a time, 2,500 trades, after commission 0.30: -0.238 (t -0.8)   0.45: -0.388 (t -1.4)   0.65: -0.588 (t -2.1); months below 3% 41, below 0 36, idle 0, mean -2.42%
+   standing: -0.036 pip before commission, against frozen +0.073 (t +1.5), entry quote at 0.11 s (p95 1.16), paths {'stop': 1827, 'target': 841, 'time': 421}
+      from frozen: stop to target 15, stop to time 7, target to stop 10, target to time 2, time to stop 5, time to target 4
+      reached +10: 1,463, and then {'target': 841, 'stop': 390, 'time': 232}
+      one at a time, 2,502 trades, after commission 0.30: -0.162 (t -0.6)   0.45: -0.312 (t -1.1)   0.65: -0.512 (t -1.8); months below 3% 40, below 0 36, idle 0, mean -2.09%
+   next: -0.035 pip before commission, against frozen +0.073 (t +1.6), entry quote at 0.26 s (p95 2.06), paths {'stop': 1825, 'target': 842, 'time': 422}
+      from frozen: stop to target 12, stop to time 9, target to stop 7, target to time 1, time to stop 5, time to target 4
+      reached +10: 1,460, and then {'target': 842, 'stop': 386, 'time': 232}
+      one at a time, 2,503 trades, after commission 0.30: -0.172 (t -0.6)   0.45: -0.322 (t -1.2)   0.65: -0.522 (t -1.9); months below 3% 41, below 0 36, idle 0, mean -2.12%
