@@ -8,9 +8,11 @@ from hashlib import sha256
 from pathlib import Path
 import numpy as np
 
-sys.path[:0] = [sys.argv[1], str(Path(__file__).resolve().parent)]
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [sys.argv[1], str(HERE), str(HERE.parents[0] / "common")]
 import path_screen as A
 import order as B
+from invented import rough
 
 
 def mine(rows):
@@ -50,22 +52,7 @@ if __name__ == "__main__":
     rows = np.array(rows, np.int64)
     print("invented", sha256(rows.astype("<i8").tobytes()).hexdigest(), np.array_equal(rows, A.invented()))
     compare("three days", rows, [0])
-    # Eight years of prices from a random walk with quiet spells, holes of a minute and of hours, days off, and jumps.
-    rng = np.random.default_rng(20)
-    t = np.arange(t0 - 480, int(np.datetime64("2019-12-31T20:59", "m").astype(int)) + 1)
-    t = t[((t // 1440 + 3) % 7 < 5)]
-    n = len(t)
-    keep = rng.random(n) > 0.002
-    for a in rng.integers(0, n, 300):
-        keep[a : a + rng.integers(5, 900)] = False
-    for a in rng.integers(0, n // 1440, 20):
-        keep[a * 1440 : (a + 1) * 1440] = False
-    busy = np.repeat(rng.choice([0.0, 2.0, 6.0, 15.0], n // 30 + 1, p=[0.05, 0.35, 0.4, 0.2]), 30)[:n]
-    step = np.rint(rng.normal(size=(n, 4)) * busy[:, None]).astype(np.int64)
-    step[rng.integers(0, n, 400), 0] += rng.integers(-150, 150, 400)
-    path = 125000 + np.cumsum(step.ravel()).reshape(n, 4)
-    path = 80000 + np.abs((path - 80000) % 120000 - 60000)  # folded into a believable range
-    rows = np.column_stack([t, path[:, 0], path.max(1), path.min(1), path[:, 3]])[keep]
-    rows = rows[(rows[:, 0] >= t0 - 480)]
+    rows = rough(20, "2011-12-26")
+    rows = rows[rows[:, 0] >= t0 - 480]
     compare("eight years", rows, [0] + A.offsets()[:2].tolist())
     print("same shifts", np.array_equal(A.offsets(), B.shifts(418)))
