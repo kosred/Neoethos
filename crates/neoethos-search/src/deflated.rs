@@ -661,6 +661,25 @@ impl LuckBenchmark {
         })
     }
 
+    /// The same bar for a search that found nothing: the spread of the trials is
+    /// the sampling error of a Sharpe of zero over `periods` separate months.
+    /// [`Self::from_trials`] measures the spread instead, so good candidates in
+    /// the pool raise its bar. Reported beside it, no gate reads it.
+    pub fn without_skill(trials_n: usize, periods: usize) -> Result<Self, String> {
+        if periods < MIN_PERIODS_FOR_DSR {
+            return Err(format!(
+                "REFUSED: {periods} months, at least {MIN_PERIODS_FOR_DSR} are needed."
+            ));
+        }
+        Ok(Self {
+            expected_max_sharpe_per_period: expected_max_sharpe(
+                1.0 / (periods as f64 - 1.0),
+                trials_n,
+            )?,
+            trials_n,
+        })
+    }
+
     /// `P(true Sharpe > SR*)` for one member. `None` when the statistic is
     /// undefined for this series, which is never a pass.
     pub fn probability(&self, returns: &[f64]) -> Option<f64> {
@@ -1620,6 +1639,40 @@ mod tests {
             None,
             "a flat series never passes"
         );
+    }
+
+    /// Half the pool with a real edge: the measured bar rises above all of them,
+    /// the bar without skill stays where pure noise puts it.
+    #[test]
+    fn good_candidates_raise_the_measured_bar_and_not_the_one_without_skill() {
+        use rand::{Rng, SeedableRng, rngs::StdRng};
+        let mut rng = StdRng::seed_from_u64(11);
+        let mut pool = |edge: f64| -> Vec<Vec<f64>> {
+            let mut month = || (0..12).map(|_| rng.random::<f64>()).sum::<f64>() - 6.0;
+            (0..300)
+                .map(|_| (0..43).map(|_| edge + month()).collect())
+                .collect()
+        };
+        let (noise, good) = (pool(0.0), pool(1.0));
+        let measured = |rows: &[&Vec<Vec<f64>>]| {
+            let series = rows.iter().flat_map(|pool| pool.iter().map(Vec::as_slice));
+            LuckBenchmark::from_trials(series, 40_000).expect("benchmark")
+        };
+        let plain = LuckBenchmark::without_skill(40_000, 43).expect("benchmark");
+        let passed = |bar: LuckBenchmark, rows: &[Vec<f64>]| {
+            let sure = |r: &&Vec<f64>| bar.probability(r).is_some_and(|p| p >= 0.95);
+            rows.iter().filter(sure).count()
+        };
+        let (alone, mixed) = (measured(&[&noise]), measured(&[&noise, &good]));
+        assert!(
+            (alone.expected_max_sharpe_per_period / plain.expected_max_sharpe_per_period - 1.0)
+                .abs()
+                < 0.1
+        );
+        assert!(mixed.expected_max_sharpe_per_period > 2.0 * plain.expected_max_sharpe_per_period);
+        assert_eq!((passed(plain, &noise), passed(mixed, &good)), (0, 0));
+        assert!(passed(plain, &good) > 50, "{}", passed(plain, &good));
+        assert!(LuckBenchmark::without_skill(40_000, 3).is_err());
     }
 
     #[test]

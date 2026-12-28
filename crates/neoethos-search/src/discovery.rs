@@ -17097,6 +17097,19 @@ where
                     })
                     .map(|(candidate_idx, _)| *candidate_idx)
                     .collect();
+                // Beside it, never instead of it: how many would pass a bar that
+                // good candidates cannot raise.
+                let without_skill =
+                    crate::deflated::LuckBenchmark::without_skill(luck.trials_n, unseen.len()).ok();
+                let would_pass = without_skill.map(|bar| {
+                    trials
+                        .iter()
+                        .filter(|(_, returns)| {
+                            bar.probability(returns)
+                                .is_some_and(|p| p >= config.min_deflated_sharpe)
+                        })
+                        .count()
+                });
                 filtered.retain(|(candidate_idx, _)| passed.contains(candidate_idx));
                 tracing::info!(
                     target: "neoethos_search::funnel",
@@ -17113,6 +17126,8 @@ where
                     bar_pool = bars.pooled.expected_max_sharpe_per_period,
                     bar_screen = ?height(bars.screen),
                     bar_ga = ?height(bars.ga),
+                    bar_without_skill = ?height(without_skill),
+                    would_pass_without_skill = ?would_pass,
                     min_deflated_sharpe = config.min_deflated_sharpe,
                     "luck test — candidates that beat the best Sharpe luck alone would produce"
                 );
