@@ -18,16 +18,14 @@ LAST, ENDS, NAMES = 36, (15, 30, 60, 120, 240), ("15m", "30m", "60m", "120m", "2
 
 
 def changes(rows, t, night):
-    """Pips from the open at `t` to the six closes, missing together, and whether a minute is missing on the way to each."""
+    """Pips from the open at `t` to the six closes, each on its own, and whether a minute is missing on the way to it."""
     base, size = night[0], int(max(rows[-1, 0], night[-1] + 1440)) - night[0] + 2
     kept = rows[rows[:, 0] >= base]
     opened, closed, there = np.full(size, np.nan), np.full(size, np.nan), np.zeros(size + 1, int)
     opened[kept[:, 0] - base], closed[kept[:, 0] - base], there[kept[:, 0] - base + 1] = kept[:, 1], kept[:, 4], 1
     there = np.cumsum(there)
     ends = np.stack([t + h - 1 for h in ENDS] + [np.broadcast_to(night[:, None] + 1199, t.shape)], 2) - base
-    out = (closed[ends] - opened[t - base][:, :, None]) / 10
-    out[np.isnan(out).any(2)] = np.nan
-    return out, there[ends + 1] - there[t - base][:, :, None] < ends - (t - base)[:, :, None] + 1
+    return (closed[ends] - opened[t - base][:, :, None]) / 10, there[ends + 1] - there[t - base][:, :, None] < ends - (t - base)[:, :, None] + 1
 
 
 def old_side(rows, night, t):
@@ -70,7 +68,8 @@ def prepare(rows):
     days, t, x, missing = C.signs(rows)
     night = C.grid()[1]
     t, x, missing = t[:, :LAST], x[:, :LAST], missing[:, :LAST]
-    far, holes = changes(rows, t, night)
+    own, holes = changes(rows, t, night)
+    far = np.where(np.isnan(own).any(2, keepdims=True), np.nan, own)  # all six or none
     dip = np.where(x[:, :, 0] == x[:, :, 2], -x[:, :, 0], 0).astype(int)
     old, known = old_side(rows, night, t)
     now, both = x[:, :, 9], known & ~missing[:, :, 9]
@@ -82,11 +81,11 @@ def prepare(rows):
         "outside the old range only": np.where(both & (old == dip) & (now != dip), dip, 0),
         "outside today's range only": np.where(both & (old != dip) & (now == dip), dip, 0),
     }
-    return days, t, far, holes, sets
+    return days, t, own, far, holes, sets
 
 
 def run(rows, out=None):
-    days, t, far, holes, sets = prepare(rows)
+    days, t, own, far, holes, sets = prepare(rows)
     y, _, _ = C.labels(rows, t)
     moved = [shifted(far, k) for k in range(8, 411)]
     table = []
@@ -100,8 +99,9 @@ def run(rows, out=None):
             labels = [int(np.sum((s != 0) & (y == v * s) & (y != 9))) if v else int(np.sum((s != 0) & (y == 0))) for v in (1, -1, 0)]
             halves = [ratio(np.where(s == v, s, 0), far)[1] for v in (1, -1)]
             years = [ratio(s * (days.year == v)[:, None], far)[1] for v in range(2012, 2020)]
+            alone = np.where((s != 0)[:, :, None], s[:, :, None] * own, np.nan)
             for h, end in enumerate(NAMES):
-                table.append(dict(starts=name, part=part, end=end, chosen=int(np.sum(s != 0)), used=int(n), over_a_hole=int(np.sum(took & holes[:, :, h])),
+                table.append(dict(starts=name, part=part, end=end, chosen=int(np.sum(s != 0)), used=int(n), over_a_hole=int(np.sum(took & holes[:, :, h])), own_used=int(np.sum(~np.isnan(alone[:, :, h]))), own_mean=np.nanmean(alone[:, :, h]),
                                   mean=mean[h], z=z[h], p=(1 + np.sum(luck >= z[h])) / (1 + len(luck)), luck=np.quantile(luck, 0.975),
                                   after_up=halves[0][h], after_down=halves[1][h], **{str(2012 + k): v[h] for k, v in enumerate(years)},
                                   won=labels[0], lost=labels[1], neither=labels[2]))
@@ -121,7 +121,7 @@ def run(rows, out=None):
 
 def test():
     rows = C.rough(41)
-    days, t, far, holes, sets = prepare(rows)
+    days, t, own, far, holes, sets = prepare(rows)
     bars, picked = {int(r[0]): r[1:].tolist() for r in rows}, {k: first(v) for k, v in sets.items()}
 
     def minute(day, clock):
@@ -171,7 +171,7 @@ def test():
     # The mirror, and a drift put in by hand.
     turned = rows.copy()
     turned[:, 1:] = 250000 - rows[:, [1, 3, 2, 4]]
-    _, _, far2, _, sets2 = prepare(turned)
+    _, _, _, far2, _, sets2 = prepare(turned)
     assert all(np.array_equal(sets[k], -sets2[k]) for k in sets) and np.array_equal(far, -far2, equal_nan=True)
     side = picked["dip outside the night range"]
     n, mean, z = ratio(side, far)
@@ -183,7 +183,8 @@ def test():
     back = shifted(far, 8)
     assert np.isnan(back[37:40]).all() and np.array_equal(back[40:], far[:-40], equal_nan=True) and np.array_equal(back[:37], far[len(far) - 37 :], equal_nan=True)
     print("mirror, error by day, added drift, week shifts: as they should be")
-    run(rows)
+    table = run(rows).iloc[0]
+    assert (table.own_used, round(table.own_mean, 6)) == (1187, -0.134372)  # Ariadne's count of the same starts
 
 
 if __name__ == "__main__":
