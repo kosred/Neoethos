@@ -38,5 +38,9 @@ Looked at afterwards, from daily.csv, deciding nothing (published rule, 1 minute
   break-even cost 5.4 basis points a round trip
   without the best and the worst 10 days: t 4.0. Without 2018: +6.2% a year, t 2.9. Halves: t 2.5 and 3.3
   120 months: 62% positive, mean +0.75%, median +0.42%, worst -3.3%, 16% above +3%
-  May to December 2024, after the authors' sample: 169 sessions, +1.9%, t 0.4
+  May to December 2024, after the authors' SPY sample: 169 sessions, +1.9%, t 0.4
+  October to December 2024, after their Nasdaq sample: 64 sessions, +0.2%, t 0.1
+Correction, found by Ariadne: question Q13 of the paper also runs the rule on futures, Nasdaq included by name, January 2007 to
+September 2024: Sharpe 1.23 with their volatility sizing. Ours is 1.16 without it. So this run repeats their own result.
+Her audit (scripts/research/band_daily.py at 367a1da4) rebuilds all numbers of the three versions from daily.csv.
   days with a trade: 44% win, +57 against -33 basis points

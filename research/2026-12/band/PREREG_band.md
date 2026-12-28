@@ -3,6 +3,9 @@
 Frozen at `baf86735` by Ariadne's review 6525058895 in PR #62, and run once on 28 December 2026. Result: **PASS**, see
 `results.txt`. The text below is unchanged since the freeze.
 
+**Correction after the run:** the authors' question Q13 names the Nasdaq future too, January 2007 to September 2024. Only 64 of
+our sessions lie after it. What is said below about a sister market outside their sample is wrong in that respect.
+
 ## Question
 
 Does the published rule of Zarattini, Aziz and Barbon ("Beat the Market", 2024, SPY) earn money after our costs on a
