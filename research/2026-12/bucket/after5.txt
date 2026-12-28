@@ -1,0 +1,24 @@
+
+triples_dir10 10/10: 3,136 decisions, 0 without a range, 2,046 reached +5
+   narrow: 618, from +5 on +0.87 pips (t +2.6); target 75.2% stop 17.5% time 7.3%
+   middle: 661, from +5 on -0.19 pips (t -0.5); target 69.6% stop 23.1% time 7.3%
+   wide: 767, from +5 on -0.15 pips (t -0.4); target 72.0% stop 24.0% time 4.0%
+   wide minus narrow -1.02 pips, t -2.2 -> DROP
+
+triples_dir10 10/20: 3,136 decisions, 0 without a range, 2,046 reached +5
+   narrow: 618, from +5 on +0.93 pips (t +1.5); target 43.5% stop 36.6% time 19.9%
+   middle: 661, from +5 on +0.34 pips (t +0.6); target 41.9% stop 39.9% time 18.2%
+   wide: 767, from +5 on +0.26 pips (t +0.5); target 44.2% stop 42.0% time 13.8%
+   wide minus narrow -0.67 pips, t -0.8
+
+pairs_dir10 10/10: 3,090 decisions, 0 without a range, 2,031 reached +5
+   narrow: 564, from +5 on +0.32 pips (t +0.9); target 73.2% stop 20.7% time 6.0%
+   middle: 667, from +5 on -0.06 pips (t -0.2); target 70.9% stop 22.6% time 6.4%
+   wide: 800, from +5 on -0.16 pips (t -0.5); target 72.2% stop 24.1% time 3.6%
+   wide minus narrow -0.48 pips, t -1.0
+
+pairs_dir10 10/20: 3,090 decisions, 0 without a range, 2,031 reached +5
+   narrow: 564, from +5 on +0.06 pips (t +0.1); target 40.4% stop 39.9% time 19.7%
+   middle: 667, from +5 on -0.33 pips (t -0.6); stop 42.1% target 39.7% time 18.1%
+   wide: 800, from +5 on +0.05 pips (t +0.1); target 43.5% stop 43.1% time 13.4%
+   wide minus narrow -0.01 pips, t -0.0

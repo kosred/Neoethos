@@ -11,3 +11,7 @@ Ariadne's question (review 6528822648). One diagnostic on fills that exist (`lat
 
 **Decision:** KEEP the range as an idea for a target only if wide minus narrow is above 0 with t of at least 2. Else DROP. Seen months, so KEEP
 would prove nothing. **Expected:** DROP.
+
+**Result, 28 December 2026: DROP**, one run of `e33721b1`, `after5.txt`. Wide minus narrow -1.02 pips (t -2.2): the difference
+has the other sign. After a narrow hour the trades ran on by +0.87 pips (t 2.6, 618 trades), and `pairs_dir10` does not confirm it
+(+0.32, t 0.9). Turning the rule round after seeing this would be a new idea on read months, so it is noted and not followed.
