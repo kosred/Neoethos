@@ -4957,6 +4957,24 @@ impl CpcvFolds {
     }
 }
 
+/// The repeated census decides nothing, so when it cannot be measured that is
+/// said and the run goes on. A cancel and a broken execution authority still
+/// stop the run.
+fn census_unavailable(error: anyhow::Error) -> Result<()> {
+    crate::post_ga::check_cancel()?;
+    if error.is::<crate::population_execution_evidence_v1::ExactPopulationExecutionErrorV1>()
+        || format!("{error:#}").contains("__DISCOVERY_CANCELLED__")
+    {
+        return Err(error);
+    }
+    tracing::warn!(
+        target: "neoethos_search::funnel",
+        error = %format!("{error:#}"),
+        "CPCV fold census unavailable on the rows after the GA's training; no gate reads it"
+    );
+    Ok(())
+}
+
 /// Which rows of a fold do not follow the row before them in the series.
 fn cuts_between(rows: &[usize]) -> std::sync::Arc<[bool]> {
     let follows = rows.windows(2).map(|pair| pair[1] != pair[0] + 1);
@@ -5349,7 +5367,10 @@ fn evaluate_cpcv_gate(
             let base = training.end.max(offset);
             let later_splits = cv.split(n.saturating_sub(base));
             if !later_splits.is_empty() {
-                measure(base, &later_splits)?.log("rows_after_ga_training", base..n);
+                match measure(base, &later_splits) {
+                    Ok(folds) => folds.log("rows_after_ga_training", base..n),
+                    Err(error) => census_unavailable(error)?,
+                }
             }
         }
     }

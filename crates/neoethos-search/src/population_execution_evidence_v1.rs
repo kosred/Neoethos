@@ -59,6 +59,11 @@ pub(crate) struct ExactPopulationExecutionErrorV1 {
 
 impl ExactPopulationExecutionErrorV1 {
     #[cfg(test)]
+    pub(crate) fn authority_for_tests() -> Self {
+        error(ExactPopulationExecutionErrorCodeV1::Authority, "test")
+    }
+
+    #[cfg(test)]
     pub(crate) const fn code(&self) -> ExactPopulationExecutionErrorCodeV1 {
         self.code
     }

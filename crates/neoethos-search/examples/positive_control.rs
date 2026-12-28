@@ -240,6 +240,31 @@ fn forward_return_z(ohlcv: &Ohlcv, horizon: usize) -> Vec<Option<f64>> {
         .collect()
 }
 
+/// `z` in units of its own mean and spread, both taken only from targets that
+/// lie wholly inside the rows the search learns on. Taken over the whole input,
+/// a wild later year would change the strength of the planted signal earlier. A
+/// target that crosses one of `borders` has no value: it would carry prices
+/// from one side to the other.
+fn standardize(
+    z: &[Option<f64>],
+    horizon: usize,
+    fit: &std::ops::Range<usize>,
+    borders: &[usize],
+) -> Result<Vec<Option<f64>>> {
+    let inside: Vec<f64> = (fit.start..fit.end.min(z.len()).saturating_sub(horizon))
+        .filter_map(|row| z[row])
+        .collect();
+    ensure!(inside.len() > 1, "no whole target inside {fit:?}");
+    let mean = inside.iter().sum::<f64>() / inside.len() as f64;
+    let sd = (inside.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / inside.len() as f64).sqrt();
+    ensure!(sd > 0.0, "the targets inside {fit:?} never change");
+    let crosses = |row: usize| borders.iter().any(|&b| row < b && row + horizon >= b);
+    Ok(z.iter()
+        .enumerate()
+        .map(|(row, v)| v.filter(|_| !crosses(row)).map(|v| (v - mean) / sd))
+        .collect())
+}
+
 /// Sign of the latest candle body of at least 12 pips printed 1 to 6 bars
 /// before `row`, else 0.
 fn marked_candle_rule(ohlcv: &Ohlcv, row: usize) -> f64 {
@@ -261,6 +286,7 @@ fn replace_column(
     mode: &str,
     rho: f64,
     horizon: usize,
+    fit: &std::ops::Range<usize>,
 ) -> Result<Option<String>> {
     if mode == "real" {
         return Ok(None);
@@ -271,10 +297,16 @@ fn replace_column(
         .iter()
         .position(|name| name.to_ascii_lowercase().starts_with(&prefix))
         .with_context(|| format!("no base column starting with {prefix} to replace"))?;
-    let z = forward_return_z(ohlcv, horizon);
-    let valid: Vec<f64> = z.iter().flatten().copied().collect();
-    let mean = valid.iter().sum::<f64>() / valid.len() as f64;
-    let sd = (valid.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / valid.len() as f64).sqrt();
+    // The search never sees the rows after its own window until the reserved
+    // tail is opened, so that border counts as much as the end of Stage 1.
+    let search_end =
+        neoethos_search::canonical_discovery_normalization_training_rows(ohlcv.close.len())?.end;
+    let z = standardize(
+        &forward_return_z(ohlcv, horizon),
+        horizon,
+        fit,
+        &[fit.start, fit.end, search_end],
+    )?;
     let mut rng = StdRng::seed_from_u64(20261226);
     let values: Vec<Option<f64>> = z
         .iter()
@@ -290,8 +322,8 @@ fn replace_column(
                     .high
                     .get(row + 1)
                     .map(|high| high - ohlcv.low[row + 1]),
-                "oracle" => item.map(|v| (v - mean) / sd),
-                "noisy" => item.map(|v| rho * (v - mean) / sd + (1.0 - rho * rho).sqrt() * noise),
+                "oracle" => *item,
+                "noisy" => item.map(|v| rho * v + (1.0 - rho * rho).sqrt() * noise),
                 _ => None,
             }
         })
@@ -512,7 +544,7 @@ fn main() -> Result<()> {
     )?;
     let mut features =
         prepare_multitimeframe_features_with_options(&dataset, &base, &feature_options)?;
-    let replaced = replace_column(&mut features, base_frame.ohlcv(), &mode, rho, horizon)?;
+    let replaced = replace_column(&mut features, base_frame.ohlcv(), &mode, rho, horizon, &fit)?;
     // `row_window` deep-clones an in-memory parent on every call. Turning the
     // frame into one full-range view first makes later windows cheap.
     features = features.row_window(0, features.n_samples())?;
@@ -776,6 +808,33 @@ mod tests {
             stage1_rows(&settings, "H1", &times).expect("rows"),
             2_639..2_939
         );
+    }
+
+    #[test]
+    fn a_planted_signal_does_not_know_what_comes_after_its_window() {
+        let z: Vec<Option<f64>> = (0..200)
+            .map(|row| (row >= 14).then(|| ((row * 37) % 101) as f64 / 25.0 - 2.0))
+            .collect();
+        let mut wild = z.clone();
+        for v in wild.iter_mut().skip(96).flatten() {
+            *v *= 50.0;
+        }
+        let (fit, horizon) = (0..100, 4);
+        let plant = |z: &[Option<f64>]| standardize(z, horizon, &fit, &[0, 100, 160]).expect("z");
+        let (calm, later_wild) = (plant(&z), plant(&wild));
+        // Rows 96 to 99 look past the window, rows 156 to 159 past the search.
+        assert_eq!(calm[..96], later_wild[..96]);
+        for row in [13, 96, 99, 156, 159] {
+            assert_eq!(calm[row], None, "row {row}");
+        }
+        for row in [14, 95, 100, 155, 160] {
+            assert!(calm[row].is_some(), "row {row}");
+        }
+        let inside: Vec<f64> = calm[..96].iter().flatten().copied().collect();
+        let mean = inside.iter().sum::<f64>() / inside.len() as f64;
+        let square = inside.iter().map(|v| v * v).sum::<f64>() / inside.len() as f64;
+        assert!(mean.abs() < 1e-12 && (square - 1.0).abs() < 1e-12);
+        assert!(standardize(&z, 90, &(0..100), &[]).is_err());
     }
 
     #[test]

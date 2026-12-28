@@ -1445,6 +1445,17 @@ fn validation_v2_refuses_role_config_and_strategy_substitution() {
 }
 
 #[test]
+fn a_failed_census_does_not_stop_the_run_but_a_cancel_does() {
+    use crate::population_execution_evidence_v1::ExactPopulationExecutionErrorV1 as Execution;
+    let ordinary = anyhow::anyhow!("too few rows").context("fold census");
+    assert!(super::census_unavailable(ordinary).is_ok());
+    let cancel = anyhow::anyhow!("__DISCOVERY_CANCELLED__ in a fold");
+    assert!(super::census_unavailable(cancel).is_err());
+    let broken = anyhow::Error::new(Execution::authority_for_tests()).context("fold census");
+    assert!(super::census_unavailable(broken).is_err());
+}
+
+#[test]
 fn an_unmeasured_pbo_is_not_shown_as_passed() {
     let mut gates = DiscoveryValidationGates::pending();
     (gates.pbo_candidates, gates.trials_tested) = (7, 100);
