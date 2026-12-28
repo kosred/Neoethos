@@ -4923,6 +4923,40 @@ fn walkforward_rejection_reasons(
     reasons
 }
 
+/// What one CPCV layout measured: its test folds, how many of them each
+/// portfolio gene and each PBO candidate ended in profit within the drawdown
+/// limit, and the PBO of the pool.
+struct CpcvFolds {
+    test_folds: usize,
+    gene_passes: Vec<usize>,
+    candidate_passes: Vec<usize>,
+    pbo: Option<f64>,
+    pbo_splits: usize,
+}
+
+impl CpcvFolds {
+    /// Share of test folds passed, per gene, in hundredths.
+    fn shares(&self, passes: &[usize]) -> Vec<u32> {
+        passes
+            .iter()
+            .map(|&p| ((100 * p) as f64 / self.test_folds.max(1) as f64).round() as u32)
+            .collect()
+    }
+
+    fn log(&self, layout: &str, rows: std::ops::Range<usize>) {
+        tracing::debug!(
+            target: "neoethos_search::funnel",
+            layout,
+            rows = ?rows,
+            test_folds = self.test_folds,
+            portfolio_fold_pct = ?self.shares(&self.gene_passes),
+            candidate_fold_pct = ?self.shares(&self.candidate_passes),
+            pbo = ?self.pbo,
+            "CPCV fold census"
+        );
+    }
+}
+
 /// Which rows of a fold do not follow the row before them in the series.
 fn cuts_between(rows: &[usize]) -> std::sync::Arc<[bool]> {
     let follows = rows.windows(2).map(|pair| pair[1] != pair[0] + 1);
@@ -4966,6 +5000,8 @@ fn evaluate_cpcv_gate(
     months: &[i64],
     days: &[i64],
     pbo_candidates: &[Gene],
+    // Selection rows the GA trained on; only the fold census reads them.
+    training_rows: Option<std::ops::Range<usize>>,
     population_execution_run: &crate::population_execution_evidence_v1::ExactPopulationExecutionRunV1<'_>,
 ) -> Result<(bool, usize, f64, Option<f64>, bool)> {
     if portfolio.is_empty() {
@@ -5077,8 +5113,6 @@ fn evaluate_cpcv_gate(
         );
     }
 
-    let mut fold_count = 0usize;
-    let mut profitable_folds = 0usize;
     let eval_config = config
         .evaluation_config_with_smc_gate(ohlcv.close.last().copied(), effective_smc_gate_threshold);
 
@@ -5145,8 +5179,8 @@ fn evaluate_cpcv_gate(
     // launch behind GPU_LAUNCH_LOCK so the (possible) outer parallelism never
     // spins up N GPU clients → VRAM × N → OOM. The CPU-fallback inside the
     // helper still parallelises across genes.
-    let evaluate_fold = |genes: &[Gene], fold: &[usize]| -> Result<Vec<[f64; 11]>> {
-        let rows: Vec<usize> = fold.iter().map(|row| offset + row).collect();
+    let evaluate_fold = |genes: &[Gene], base: usize, fold: &[usize]| -> Result<Vec<[f64; 11]>> {
+        let rows: Vec<usize> = fold.iter().map(|row| base + row).collect();
         let prices = |series: &[f64]| -> Vec<f64> { rows.iter().map(|&row| series[row]).collect() };
         let labels = |series: &[i64]| -> Vec<i64> { rows.iter().map(|&row| series[row]).collect() };
         let mut settings = settings_template.clone();
@@ -5179,38 +5213,16 @@ fn evaluate_cpcv_gate(
         )
     };
 
-    for (_, test_idx) in &splits {
-        if test_idx.is_empty() {
-            continue;
-        }
-        let metrics_per_gene = evaluate_fold(portfolio, test_idx)?;
-        if metrics_per_gene.len() != portfolio.len() {
-            anyhow::bail!(
-                "CPCV fold eval returned {} metric rows for {} genes — internal bug",
-                metrics_per_gene.len(),
-                portfolio.len()
-            );
-        }
-
-        for m in metrics_per_gene {
-            // EXACT fold-pass criteria of the original serial loop — routed through
-            // `BacktestMetrics` so net_profit/max_drawdown/trade_count (incl. the
-            // trade-count rounding) are read identically.
-            let metrics = BacktestMetrics::from_metric_array(m);
-            fold_count += 1;
-            let drawdown_ok =
-                config.filtering.max_dd <= 0.0 || metrics.max_drawdown <= config.filtering.max_dd;
-            if metrics.trade_count > 0 && metrics.net_profit > 0.0 && drawdown_ok {
-                profitable_folds += 1;
-            }
-        }
-    }
-
-    if fold_count == 0 {
-        return Ok((false, 0, 0.0, None, true));
-    }
-    let ratio = profitable_folds as f64 / fold_count as f64;
-
+    // The fold-pass test, the same for the portfolio and the PBO pool: a trade,
+    // a profit and a drawdown within the limit.
+    let fold_passes = |m: &[f64; 11]| {
+        // Routed through `BacktestMetrics` so net_profit/max_drawdown/trade_count
+        // (incl. the trade-count rounding) are read identically everywhere.
+        let metrics = BacktestMetrics::from_metric_array(*m);
+        let drawdown_ok =
+            config.filtering.max_dd <= 0.0 || metrics.max_drawdown <= config.filtering.max_dd;
+        metrics.trade_count > 0 && metrics.net_profit > 0.0 && drawdown_ok
+    };
     // ── PBO — Probability of Backtest Overfitting (CSCV, López de Prado) ────
     // For each CPCV split: crown the IN-SAMPLE champion of the candidate pool
     // on the TRAIN side, then ask where that champion ranks OUT-of-sample on
@@ -5219,29 +5231,55 @@ fn evaluate_cpcv_gate(
     // luck" — the survivors' metrics were bought with trials, not edge.
     // Reuses the exact fold gather + population evaluator of the gate above,
     // so IS/OOS are measured with the same engine (costs, sizing, SMC).
-    let mut pbo: Option<f64> = None;
-    let mut pbo_passed = true;
-    if config.max_pbo > 0.0 && pbo_candidates.len() >= 8 {
-        let cands: Vec<Gene> = pbo_candidates.iter().take(64).cloned().collect();
-        let eval_pool = |idx: &[usize]| -> Result<Vec<f64>> {
-            let metrics = evaluate_fold(&cands, idx)?;
-            Ok(metrics
-                .into_iter()
-                .map(|arr| BacktestMetrics::from_metric_array(arr).net_profit)
-                .collect())
+    let cands: Vec<Gene> = if config.max_pbo > 0.0 && pbo_candidates.len() >= 8 {
+        pbo_candidates.iter().take(64).cloned().collect()
+    } else {
+        Vec::new()
+    };
+    let measure = |base: usize, splits: &[(Vec<usize>, Vec<usize>)]| -> Result<CpcvFolds> {
+        let mut folds = CpcvFolds {
+            test_folds: 0,
+            gene_passes: vec![0; portfolio.len()],
+            candidate_passes: vec![0; cands.len()],
+            pbo: None,
+            pbo_splits: 0,
         };
-
-        let mut splits_evaluated = 0usize;
+        for (_, test_idx) in splits {
+            if test_idx.is_empty() {
+                continue;
+            }
+            let metrics_per_gene = evaluate_fold(portfolio, base, test_idx)?;
+            if metrics_per_gene.len() != portfolio.len() {
+                anyhow::bail!(
+                    "CPCV fold eval returned {} metric rows for {} genes — internal bug",
+                    metrics_per_gene.len(),
+                    portfolio.len()
+                );
+            }
+            folds.test_folds += 1;
+            for (passes, m) in folds.gene_passes.iter_mut().zip(&metrics_per_gene) {
+                *passes += usize::from(fold_passes(m));
+            }
+        }
+        if cands.is_empty() {
+            return Ok(folds);
+        }
         let mut champion_below_median = 0usize;
-        for (train_idx, test_idx) in &splits {
+        for (train_idx, test_idx) in splits {
             if train_idx.is_empty() || test_idx.is_empty() {
                 continue;
             }
-            let is_perf = eval_pool(train_idx)?;
-            let oos_perf = eval_pool(test_idx)?;
-            if is_perf.len() != cands.len() || oos_perf.len() != cands.len() {
+            let is_metrics = evaluate_fold(&cands, base, train_idx)?;
+            let oos_metrics = evaluate_fold(&cands, base, test_idx)?;
+            if is_metrics.len() != cands.len() || oos_metrics.len() != cands.len() {
                 anyhow::bail!("PBO: evaluator returned wrong candidate count — internal bug");
             }
+            for (passes, m) in folds.candidate_passes.iter_mut().zip(&oos_metrics) {
+                *passes += usize::from(fold_passes(m));
+            }
+            let net = |m: &[f64; 11]| BacktestMetrics::from_metric_array(*m).net_profit;
+            let is_perf: Vec<f64> = is_metrics.iter().map(net).collect();
+            let oos_perf: Vec<f64> = oos_metrics.iter().map(net).collect();
             let Some(champion) = is_perf
                 .iter()
                 .enumerate()
@@ -5255,40 +5293,65 @@ fn evaluate_cpcv_gate(
             // Lower-middle median; ties count AGAINST the champion — the
             // conservative direction (slightly overestimates PBO).
             let median = oos_sorted[(oos_sorted.len() - 1) / 2];
-            splits_evaluated += 1;
+            folds.pbo_splits += 1;
             if oos_perf[champion] <= median {
                 champion_below_median += 1;
             }
         }
-        if splits_evaluated > 0 {
-            let p = champion_below_median as f64 / splits_evaluated as f64;
-            pbo = Some(p);
-            pbo_passed = p <= config.max_pbo;
-            tracing::info!(
-                target: "neoethos_search::discovery",
-                pbo = format!("{p:.2}"),
-                max_pbo = config.max_pbo,
-                candidates = cands.len(),
-                splits = splits_evaluated,
-                passed = pbo_passed,
-                "PBO gate — probability the in-sample champion is luck"
-            );
-            if !pbo_passed {
-                tracing::warn!(
-                    target: "neoethos_search::discovery",
-                    "PBO {p:.2} exceeds the {:.2} ceiling — the selection looks like \
-                     overfitting; export will be BLOCKED for this unit",
-                    config.max_pbo
-                );
-            }
+        if folds.pbo_splits > 0 {
+            folds.pbo = Some(champion_below_median as f64 / folds.pbo_splits as f64);
         }
-    } else if config.max_pbo > 0.0 {
+        Ok(folds)
+    };
+
+    let selection = measure(offset, &splits)?;
+    let fold_count = selection.test_folds * portfolio.len();
+    if fold_count == 0 {
+        return Ok((false, 0, 0.0, None, true));
+    }
+    let profitable_folds: usize = selection.gene_passes.iter().sum();
+    let ratio = profitable_folds as f64 / fold_count as f64;
+    let pbo = selection.pbo;
+    let pbo_passed = pbo.is_none_or(|p| p <= config.max_pbo);
+    if let Some(p) = pbo {
+        tracing::info!(
+            target: "neoethos_search::discovery",
+            pbo = format!("{p:.2}"),
+            max_pbo = config.max_pbo,
+            candidates = cands.len(),
+            splits = selection.pbo_splits,
+            passed = pbo_passed,
+            "PBO gate — probability the in-sample champion is luck"
+        );
+        if !pbo_passed {
+            tracing::warn!(
+                target: "neoethos_search::discovery",
+                "PBO {p:.2} exceeds the {:.2} ceiling — the selection looks like \
+                 overfitting; export will be BLOCKED for this unit",
+                config.max_pbo
+            );
+        }
+    } else if config.max_pbo > 0.0 && cands.is_empty() {
         tracing::info!(
             target: "neoethos_search::discovery",
             candidates = pbo_candidates.len(),
             "PBO not computed — needs ≥8 candidates in the selection pool \
              (gate does not block)"
         );
+    }
+
+    // Census at debug level, read by no gate. The folds above contain the GA's
+    // training rows, so it repeats them on the later rows alone. The repeat
+    // costs as much as the gate, hence only on request.
+    if tracing::enabled!(target: "neoethos_search::funnel", tracing::Level::DEBUG) {
+        selection.log("selection_rows", offset..n);
+        if let Some(training) = training_rows {
+            let base = training.end.max(offset);
+            let later_splits = cv.split(n.saturating_sub(base));
+            if !later_splits.is_empty() {
+                measure(base, &later_splits)?.log("rows_after_ga_training", base..n);
+            }
+        }
     }
 
     Ok((
@@ -6396,6 +6459,7 @@ fn build_discovery_validation_artifacts(
     effective_smc_gate_threshold: f64,
     pbo_candidates: &[Gene],
     trials_tested: usize,
+    training_rows: Option<std::ops::Range<usize>>,
     population_execution_run: &crate::population_execution_evidence_v1::ExactPopulationExecutionRunV1<'_>,
 ) -> Result<(
     DiscoveryValidationGates,
@@ -6520,6 +6584,7 @@ fn build_discovery_validation_artifacts(
             &months,
             &days,
             pbo_candidates,
+            training_rows,
             population_execution_run,
         )?;
 
@@ -17902,6 +17967,10 @@ where
             effective_smc_gate_threshold,
             &pbo_candidates,
             ga_returned_candidates,
+            funnel
+                .stage1_evaluation_window
+                .as_ref()
+                .map(|window| window.start_row..window.end_row_exclusive),
             population_execution_run,
         )?;
     }
