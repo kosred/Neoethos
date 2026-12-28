@@ -1,0 +1,17 @@
+
+triples_dir10, top 20% of confidence
+   found on EURUSD, GBPUSD, USDJPY: with the trend, lively 52.8 (952, t +1.6); with the trend, quiet 51.4 (1,330, t +0.9); against it, lively 51.9 (2,652, t +1.5); against it, quiet 51.0 (2,938, t +0.8); sideways, lively 52.6 (2,598, t +2.2); sideways, quiet 50.8 (2,959, t +0.7)
+   judged on AUDUSD, USDCAD: with the trend, lively 51.5 (942, t +0.6); with the trend, quiet 51.6 (1,485, t +0.9); against it, lively 51.3 (1,186, t +0.6); against it, quiet 48.4 (1,505, t -0.9); sideways, lively 53.1 (1,485, t +1.7); sideways, quiet 50.7 (1,918, t +0.4)
+   the best state of the first pairs is "sideways, lively", on the others 53.1% (t +1.7) -> DOES NOT HOLD
+
+triples_dir10, every vote
+   found on EURUSD, GBPUSD, USDJPY: with the trend, lively 50.5 (5,848, t +0.6); with the trend, quiet 51.0 (7,796, t +1.3); against it, lively 51.1 (9,434, t +1.4); against it, quiet 50.7 (11,618, t +1.2); sideways, lively 50.7 (13,884, t +1.5); sideways, quiet 50.6 (17,474, t +1.2)
+   judged on AUDUSD, USDCAD: with the trend, lively 50.2 (4,460, t +0.2); with the trend, quiet 51.0 (6,263, t +1.1); against it, lively 50.6 (5,046, t +0.6); against it, quiet 49.7 (6,938, t -0.3); sideways, lively 50.1 (8,305, t +0.1); sideways, quiet 49.3 (10,921, t -1.0)
+
+pairs_dir10, top 20% of confidence
+   found on EURUSD, GBPUSD, USDJPY: with the trend, lively 54.0 (1,141, t +2.7); with the trend, quiet 51.0 (1,377, t +0.7); against it, lively 51.0 (2,774, t +0.8); against it, quiet 51.3 (3,142, t +1.2); sideways, lively 52.6 (2,531, t +2.3); sideways, quiet 52.7 (3,086, t +2.8)
+   judged on AUDUSD, USDCAD: with the trend, lively 50.0 (1,031, t +0.0); with the trend, quiet 52.0 (1,701, t +1.2); against it, lively 50.2 (1,328, t +0.1); against it, quiet 48.8 (1,515, t -0.7); sideways, lively 50.3 (1,478, t +0.2); sideways, quiet 49.5 (1,760, t -0.3)
+
+pairs_dir10, every vote
+   found on EURUSD, GBPUSD, USDJPY: with the trend, lively 49.7 (6,111, t -0.3); with the trend, quiet 51.0 (8,312, t +1.5); against it, lively 50.9 (9,613, t +1.1); against it, quiet 50.7 (11,740, t +1.1); sideways, lively 50.7 (14,425, t +1.5); sideways, quiet 50.6 (18,258, t +1.2)
+   judged on AUDUSD, USDCAD: with the trend, lively 49.6 (4,557, t -0.4); with the trend, quiet 50.4 (6,815, t +0.5); against it, lively 50.4 (5,173, t +0.4); against it, quiet 49.1 (6,708, t -1.0); sideways, lively 50.5 (8,512, t +0.6); sideways, quiet 49.5 (11,244, t -0.8)
