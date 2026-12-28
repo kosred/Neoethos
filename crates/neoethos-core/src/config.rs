@@ -1434,7 +1434,10 @@ impl Default for SearchRuntimeConfig {
             seed: None,
             novelty_weight: 0.0,
             novelty_neighbors: 15,
-            stagnation_patience: 2,
+            // After this many generations without a better gene, half of every
+            // generation is drawn at random. A new best is rare: a low value
+            // turns nearly the whole run into random search.
+            stagnation_patience: 50,
             tournament_size_override: None,
             archive_cap_override: None,
             seen_retry_attempts: 16,

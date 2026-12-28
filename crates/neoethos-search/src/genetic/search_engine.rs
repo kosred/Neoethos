@@ -5852,6 +5852,80 @@ mod exact_search_sizing_policy_tests {
         }
     }
 
+    /// Invented market: every column is as good as its luck in training, one is
+    /// clearly better. A search that evolves must hand over many genes with it.
+    /// When survivors were drawn by lot and two flat generations were enough to
+    /// fill half the population with random genes, they were as rare as in a
+    /// random draw.
+    #[test]
+    fn a_column_that_pays_spreads_through_the_search() {
+        use rand::{Rng, SeedableRng};
+        const COLUMNS: usize = 320;
+        const PAYS: usize = 7;
+        let names: Vec<String> = (0..COLUMNS).map(|i| format!("feature_{i}")).collect();
+        let policy = ExactSearchSizingPolicyV1::new(false, 12).expect("policy");
+        let uses_it = |g: &Gene| {
+            let mut terms = g.indices.iter().zip(&g.weights);
+            terms.any(|(index, weight)| *index == PAYS && *weight > 0.0)
+        };
+        let share = |genes: &[Gene]| {
+            genes.iter().filter(|g| uses_it(g)).count() as f64 / genes.len() as f64
+        };
+        let (mut first, mut handed_over) = (0.0, 0.0);
+        const MARKETS: u64 = 4;
+        for market in 0..MARKETS {
+            let mut rng = StdRng::seed_from_u64(market);
+            // About normal, mean 0, deviation 1.
+            let mut luck = || (0..12).map(|_| rng.random::<f64>()).sum::<f64>() - 6.0;
+            let mut worth: Vec<f64> = (0..COLUMNS).map(|_| luck()).collect();
+            worth[PAYS] = 8.0;
+            let mut generation = 0;
+            let result = evolve_search_with_overrides(
+                &names,
+                0.0,
+                200,
+                80,
+                12,
+                None,
+                Some(EvaluationConfig {
+                    growth_objective: true,
+                    ..EvaluationConfig::default()
+                }),
+                &policy,
+                super::super::runtime_overrides::GeneticSearchRuntimeOverrides::from_settings(
+                    &neoethos_core::Settings::default(),
+                ),
+                |genes: &[Gene], _: &EvaluationConfig| {
+                    if generation == 0 {
+                        first += share(genes) / MARKETS as f64;
+                    }
+                    generation += 1;
+                    let row = |g: &Gene| {
+                        let terms = || g.indices.iter().zip(&g.weights);
+                        let size = terms().map(|(_, w)| w * w).sum::<f64>().sqrt().max(1e-9);
+                        let score = terms().map(|(i, w)| w * worth[*i]).sum::<f64>() / size;
+                        // Some never trade: -100 among fitnesses below 1.
+                        let trades = if g.indices[0] % 10 == 0 { 0.0 } else { 100.0 };
+                        let factor = (1.05 + 0.05 * score).max(0.1);
+                        let edge = factor - 1.0;
+                        [
+                            edge, 1.0, 0.0, 0.05, 0.5, factor, edge, 0.5, trades, 0.5, 0.01,
+                        ]
+                    };
+                    Ok(genes.iter().map(row).collect::<Vec<[f64; 11]>>())
+                },
+                |_, _, _, _, _| {},
+                || false,
+            )
+            .expect("search");
+            handed_over += share(&result.genes) / MARKETS as f64;
+        }
+        assert!(
+            handed_over > 0.35 && handed_over > 5.0 * first,
+            "in the first generation {first:.3} of the genes use the column, handed over {handed_over:.3}"
+        );
+    }
+
     #[test]
     fn generation_zero_accepts_a_resident_evaluator_without_host_frames() {
         let policy = ExactSearchSizingPolicyV1::new(false, 1).expect("one-term exact policy");

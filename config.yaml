@@ -166,8 +166,6 @@ models:
   - 256
   - 256
   rl_timesteps: 100000
-  search_runtime:
-    novelty_weight: 0.2
   statistical_device: gpu:0
   transformer_dropout: 0.1
   tree_device_preference: gpu
