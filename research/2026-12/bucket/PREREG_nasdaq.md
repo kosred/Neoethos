@@ -33,3 +33,6 @@ EURUSD pays 10%.
 does (it moved by at most 2%). A target counts only when it was touched. Only files up to 2024 are opened. `switch.csv` and
 `switch.py` show how the contract steps were measured: a step is known two traded hours after its switch. In two of the 40
 switches (12 December 2016 and 14 December 2021, both during the session) a few moments of that afternoon use it earlier.
+
+**Paused on 28 December, unread.** The search had reached 2018-07 when Ariadne relayed that the owner wants EURUSD only for now.
+The seven finished months are kept, nothing was judged.
