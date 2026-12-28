@@ -2206,6 +2206,7 @@ fn discovery_runtime_overrides_clamp_invalid_values() {
         // as the explicit "skip" sentinel (see ensure_sufficient_history).
         min_history_years: 0,
         prefilter_direction_only_ranking: false,
+        prefilter_over_error_ranking: false,
         prefilter_purge_prefixes: Vec::new(),
         label_cost_symmetric: false,
     };
@@ -2228,6 +2229,7 @@ fn discovery_runtime_overrides_clamp_invalid_values() {
         stage1_window: Stage1Window::Earliest,
         min_history_years: 0,
         prefilter_direction_only_ranking: false,
+        prefilter_over_error_ranking: false,
         prefilter_purge_prefixes: Vec::new(),
         label_cost_symmetric: false,
     };
@@ -2282,6 +2284,7 @@ fn discovery_profile_exports_runtime_override_resolution() {
         // Tests opt-out of the 10y minimum (synthetic fixtures, no real data).
         min_history_years: 0,
         prefilter_direction_only_ranking: false,
+        prefilter_over_error_ranking: false,
         prefilter_purge_prefixes: Vec::new(),
         label_cost_symmetric: false,
     };

@@ -134,6 +134,11 @@ pub struct DiscoveryRuntimeOverrides {
     /// into the search runtime.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub prefilter_direction_only_ranking: bool,
+    /// Rank the columns by |correlation| over its error
+    /// (`PrefilterScoreV1::OverError`). No setting switches it on: until its
+    /// full control runs pass, only a control does.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub prefilter_over_error_ranking: bool,
     /// Family prefixes purged from the prefilter ranking; rationale and
     /// matching rules live on `DiscoveryRuntimeConfig::prefilter_purge_prefixes`.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -188,6 +193,7 @@ impl Default for DiscoveryRuntimeOverrides {
             stage1_window: Stage1Window::Earliest,
             min_history_years: 0,
             prefilter_direction_only_ranking: false,
+            prefilter_over_error_ranking: false,
             prefilter_purge_prefixes: Vec::new(),
             label_cost_symmetric: false,
         }
@@ -195,6 +201,20 @@ impl Default for DiscoveryRuntimeOverrides {
 }
 
 impl DiscoveryRuntimeOverrides {
+    fn prefilter_score(&self) -> Result<PrefilterScoreV1> {
+        Ok(
+            match (
+                self.prefilter_direction_only_ranking,
+                self.prefilter_over_error_ranking,
+            ) {
+                (false, false) => PrefilterScoreV1::Correlation,
+                (true, false) => PrefilterScoreV1::DirectionOnly,
+                (false, true) => PrefilterScoreV1::OverError,
+                (true, true) => anyhow::bail!("two prefilter scores are switched on, pick one"),
+            },
+        )
+    }
+
     /// The ONE constructor that reads operator input: `models.discovery_runtime`.
     ///
     /// There is no env reader. An out-of-range value keeps the default, and
@@ -2823,6 +2843,9 @@ pub struct DiscoveryRunProfile {
     /// per field indicates that artifact kind was not produced for
     /// this run.
     pub validation_evidence_hashes: DiscoveryPerKindEvidenceHashes,
+    /// The columns were ranked by |correlation| over its error (controls only).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub prefilter_over_error_ranking: bool,
     pub validation_evidence_complete: bool,
     pub validation_evidence_missing_kinds: Vec<String>,
     /// Weekly Risky cadence was measured as validation evidence only.
@@ -12289,11 +12312,7 @@ where
             sl_atr_mult: financial_geometry.stop_atr_multiplier,
             rr: financial_geometry.reward_risk_ratio,
             round_trip_cost_px: financial_geometry.round_trip_cost_price,
-            score: if config.runtime_overrides.prefilter_direction_only_ranking {
-                PrefilterScoreV1::DirectionOnly
-            } else {
-                PrefilterScoreV1::Correlation
-            },
+            score: config.runtime_overrides.prefilter_score()?,
             purge_prefixes: config.runtime_overrides.prefilter_purge_prefixes.clone(),
             audit_ranking: false,
             cost_symmetric: config.runtime_overrides.label_cost_symmetric,
@@ -19738,6 +19757,7 @@ pub fn build_discovery_profile(
         risky_weekly_entries_report_only,
         risky_lot_constraints,
         prefilter_direction_only_ranking,
+        prefilter_over_error_ranking,
         prefilter_purge_prefixes,
         label_cost_symmetric,
     } = runtime_overrides;
@@ -19751,6 +19771,7 @@ pub fn build_discovery_profile(
         risky_lot_constraints: risky_lot_constraints.clone(),
         weekly_cadence: *weekly_cadence,
         prefilter_direction_only_ranking: *prefilter_direction_only_ranking,
+        prefilter_over_error_ranking: *prefilter_over_error_ranking,
         prefilter_purge_prefixes: prefilter_purge_prefixes.clone(),
         label_cost_symmetric: *label_cost_symmetric,
         population_eval_engines,

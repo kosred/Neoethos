@@ -292,6 +292,7 @@ fn encode_runtime_overrides_v1(
         risky_weekly_entries_report_only,
         risky_lot_constraints,
         prefilter_direction_only_ranking,
+        prefilter_over_error_ranking,
         prefilter_purge_prefixes,
         label_cost_symmetric,
     } = runtime;
@@ -340,6 +341,9 @@ fn encode_runtime_overrides_v1(
     // artifacts stay comparable.
     if *prefilter_direction_only_ranking {
         encoder.boolean("prefilter_direction_only_ranking_v1", true)?;
+    }
+    if *prefilter_over_error_ranking {
+        encoder.boolean("prefilter_over_error_ranking_v1", true)?;
     }
     if !prefilter_purge_prefixes.is_empty() {
         encoder.record_start("prefilter_purge_prefixes_v1")?;

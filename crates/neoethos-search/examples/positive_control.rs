@@ -48,10 +48,13 @@
 //! `LEDGER=1` to keep the per-trial return matrix,
 //! `RANKING_AUDIT=1` to write the prefilter score table and stop before the GA,
 //! `NOISE_SEED` 20261226 for the noise of `noisy` and `random`,
+//! `GA_SEED` to repeat a search exactly,
+//! `OVER_ERROR=1` to rank the columns by |correlation| over its error,
 //! `RANKING_SEEDS=0-19` (with `RANKING_AUDIT`) to write one score table for
 //! `oracle` and then for `noisy` at 0.1 and 0.05 and `random` with each of these
 //! seeds, all planted in the same column of one feature build, plus
-//! `planted.txt`, the digest of every planted column over Stage 1.
+//! `planted.txt`, the digest of every planted column over Stage 1. With a `MODE`
+//! other than `oracle` only that one, at `RHO`, with each seed.
 //!
 //! `OUT_DIR` must not exist yet. Its `inputs.json` holds the digests of the
 //! program, the settings and the bars the run read, before and after the end of
@@ -142,6 +145,18 @@ fn mirror_from(bars: &mut Ohlcv, cut_ms: i64, pivot: f64) {
         bars.close[i] = flip(bars.close[i]);
         (bars.high[i], bars.low[i]) = (flip(bars.low[i]), flip(bars.high[i]));
     }
+}
+
+/// The columns a strategy really reads: a term without weight says nothing.
+fn active_terms<'a>(gene: &neoethos_search::genetic::Gene, names: &'a [String]) -> Vec<&'a str> {
+    let mut sums = BTreeMap::new();
+    for (&index, weight) in gene.indices.iter().zip(&gene.weights) {
+        *sums.entry(index).or_insert(0.0) += weight;
+    }
+    sums.into_iter()
+        .filter(|(_, weight)| weight.abs() > 1e-6)
+        .filter_map(|(index, _)| names.get(index).map(String::as_str))
+        .collect()
 }
 
 /// Every run gets a folder of its own: a second one in the same folder would put
@@ -338,7 +353,7 @@ struct Planted {
 }
 
 /// `RANKING_SEEDS`, first and last seed: `0-19`.
-fn ranking_controls(seeds: &str) -> Result<Vec<Planted>> {
+fn ranking_controls(seeds: &str, mode: &str, rho: f64) -> Result<Vec<Planted>> {
     let (first, last) = seeds
         .split_once('-')
         .context("RANKING_SEEDS is like 0-19")?;
@@ -350,6 +365,9 @@ fn ranking_controls(seeds: &str) -> Result<Vec<Planted>> {
         seed,
         tag: format!("{mode}-{rho}-s{seed}"),
     };
+    if mode != "oracle" {
+        return Ok(seeds.map(|seed| plant(mode, rho, seed)).collect());
+    }
     let mut controls = vec![plant("oracle", 1.0, *seeds.start())];
     for (mode, rho) in [("noisy", 0.1), ("noisy", 0.05), ("random", 0.0)] {
         controls.extend(seeds.clone().map(|seed| plant(mode, rho, seed)));
@@ -457,6 +475,9 @@ fn main() -> Result<()> {
     if let Ok(mode_name) = std::env::var("DISCOVERY_MODE") {
         settings.models.discovery_mode = mode_name.clone();
         settings.system.trading_mode = mode_name;
+    }
+    if let Ok(seed) = std::env::var("GA_SEED") {
+        settings.models.search_runtime.seed = Some(seed.parse()?);
     }
     // Set before anything reads the settings: the normalizer and Stage 1 must
     // see the same share.
@@ -589,6 +610,8 @@ fn main() -> Result<()> {
                 .map(|tf| (tf.to_string(), manifest["files"][*tf]["csv_sha256"].clone()))
                 .collect::<serde_json::Map<_, _>>(),
             "bars": receipts,
+            // As resolved, so with every default.
+            "ga": neoethos_search::genetic::current_genetic_search_runtime_overrides(),
         }))?,
     )?;
     for (tf, bars) in &loaded {
@@ -651,7 +674,7 @@ fn main() -> Result<()> {
                 std::env::var("RANKING_AUDIT").is_ok() && mode != "real",
                 "RANKING_SEEDS only ranks planted columns: set RANKING_AUDIT and a planted MODE"
             );
-            ranking_controls(&seeds)?
+            ranking_controls(&seeds, &mode, rho)?
         }
         Err(_) => vec![Planted {
             mode: mode.clone(),
@@ -753,6 +776,7 @@ fn main() -> Result<()> {
             other => anyhow::bail!("FILL={other}: use next_close or next_open"),
         };
         config.cpcv_cut_folds = env("CPCV_CUTS", "0") == "1";
+        config.runtime_overrides.prefilter_over_error_ranking = env("OVER_ERROR", "0") == "1";
         let config = config.apply_mode_overrides();
         println!(
             "config: fill_at_next_open={} mode={:?} pop={} gens={} candidates={} portfolio={} risk={}..{} stage1={} wf={} cpcv={} max_pbo={} prop_min_pass={}",
@@ -829,6 +853,52 @@ fn main() -> Result<()> {
             "replaced_column_survived_prefilter={}",
             replaced_index.is_some()
         );
+        let active: BTreeMap<&str, Vec<&str>> = result
+            .candidates
+            .iter()
+            .chain(&result.portfolio)
+            .map(|gene| {
+                (
+                    gene.strategy_id.as_str(),
+                    active_terms(gene, &result.effective_feature_names),
+                )
+            })
+            .collect();
+        // The last list before the luck test.
+        let pool: Vec<&str> = result
+            .quality_metrics
+            .iter()
+            .map(|metrics| metrics.strategy_id.as_str())
+            .collect();
+        for (label, ids) in [
+            ("candidates", active.keys().copied().collect()),
+            ("pool", pool.clone()),
+        ] {
+            let rows: Vec<_> = ids.iter().filter_map(|id| active.get(id)).collect();
+            let terms: usize = rows.iter().map(|names| names.len()).sum();
+            let uses = |names: &&&Vec<&str>| {
+                replaced
+                    .as_deref()
+                    .is_some_and(|planted| names.contains(&planted))
+            };
+            println!(
+                "{label}: {} strategies, planted column active in {}, by chance {:.1}",
+                rows.len(),
+                rows.iter().filter(uses).count(),
+                terms as f64 / result.effective_feature_names.len().max(1) as f64
+            );
+        }
+        std::fs::write(
+            out_dir.join(format!("{tag}-pool.json")),
+            serde_json::to_vec(&serde_json::json!({
+                "planted": replaced,
+                "ga_seed": settings.models.search_runtime.seed,
+                "search_config": result.search_config_hash,
+                "vocabulary": result.effective_feature_names,
+                "pool": pool.iter().map(|id| (*id, active.get(id))).collect::<Vec<_>>(),
+                "exported": result.portfolio.iter().map(|gene| gene.strategy_id.as_str()).collect::<Vec<_>>(),
+            }))?,
+        )?;
         let show = |label: &str, genes: &[neoethos_search::genetic::Gene]| -> Result<()> {
             for (rank, gene) in genes.iter().take(5).enumerate() {
                 let uses = replaced_index.is_some_and(|index| gene.indices.contains(&index));
@@ -843,15 +913,6 @@ fn main() -> Result<()> {
         };
         show("portfolio", &result.portfolio)?;
         show("candidate", &result.candidates)?;
-        let users = result
-            .candidates
-            .iter()
-            .filter(|gene| replaced_index.is_some_and(|index| gene.indices.contains(&index)))
-            .count();
-        println!(
-            "candidates_using_replaced={users}/{}",
-            result.candidates.len()
-        );
         println!("oos_written={}", oos_path.exists());
         let dump = |genes: &[neoethos_search::genetic::Gene]| -> Result<Vec<serde_json::Value>> {
             genes
@@ -922,6 +983,17 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_term_without_weight_is_not_a_use() {
+        let names = ["a", "b", "c"].map(String::from);
+        let gene = neoethos_search::genetic::Gene {
+            indices: vec![2, 0, 1, 0],
+            weights: vec![-0.5, 0.4, 1.0, -0.4],
+            ..Default::default()
+        };
+        assert_eq!(active_terms(&gene, &names), ["b", "c"]);
+    }
+
+    #[test]
     fn a_second_run_cannot_write_into_the_folder_of_the_first() {
         let root = tempfile::tempdir().expect("tempdir");
         let out = root.path().join("runs/first");
@@ -986,7 +1058,7 @@ mod tests {
 
     #[test]
     fn every_seed_gives_one_noise_to_all_modes() {
-        let controls = ranking_controls("0-19").expect("controls");
+        let controls = ranking_controls("0-19", "oracle", 0.1).expect("controls");
         assert_eq!(controls.len(), 61);
         let tags: std::collections::BTreeSet<&str> =
             controls.iter().map(|c| c.tag.as_str()).collect();
@@ -999,7 +1071,7 @@ mod tests {
         assert_eq!(seeds("noisy", 0.1), (0..20).collect::<Vec<_>>());
         assert_eq!(seeds("random", 0.0), seeds("noisy", 0.05));
         for bad in ["", "3", "5-2", "a-b"] {
-            assert!(ranking_controls(bad).is_err(), "{bad:?}");
+            assert!(ranking_controls(bad, "oracle", 0.1).is_err(), "{bad:?}");
         }
     }
 

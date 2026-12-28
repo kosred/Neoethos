@@ -34,9 +34,13 @@ use profitable_archive::{ArchiveOffer, BoundedProfitableArchive};
 /// OS-derived seed (the latter is the legacy "no seed configured"
 /// behavior). The GPU path in `cubecl_eval` consumes the same seed so
 /// CPU/GPU runs produce identical genomes for identical inputs.
-fn build_search_rng() -> StdRng {
+///
+/// The caller passes the overrides of ITS run. The installed ones are
+/// process-wide and the first install wins, so a run that asked for a seed of
+/// its own used to get another one, or none.
+fn build_search_rng(overrides: &super::runtime_overrides::GeneticSearchRuntimeOverrides) -> StdRng {
     use neoethos_core::contracts::DeterminismPolicy;
-    let seed = match current_genetic_search_runtime_overrides().determinism_policy() {
+    let seed = match overrides.determinism_policy() {
         DeterminismPolicy::Deterministic { seed } => seed,
         DeterminismPolicy::BestEffort | DeterminismPolicy::NonDeterministicAllowed => {
             rand::rng().random::<u64>()
@@ -2656,7 +2660,7 @@ pub fn random_search(
 ) -> Result<SearchResult> {
     let n_indicators = features.n_features();
     let smc_cfg = SmcSearchConfig::current();
-    let mut rng = build_search_rng();
+    let mut rng = build_search_rng(&current_genetic_search_runtime_overrides());
     let mut genes =
         generate_random_genes(n_genes, n_indicators, max_indicators, 0, &smc_cfg, &mut rng);
     enforce_population_smc_ratio(&mut genes, &smc_cfg, &mut rng);
@@ -4057,7 +4061,7 @@ where
 
     let seen_retry_attempts = genetic_runtime_overrides.effective_seen_retry_attempts();
     let mut seen_memory = SeenSignatureMemory::current();
-    let mut rng = build_search_rng();
+    let mut rng = build_search_rng(&genetic_runtime_overrides);
 
     // **GA Fix C (2026-05-26, taskdoc #275)** — seed ~10% of the
     // initial population with hand-crafted multi-TF professional
@@ -5871,15 +5875,15 @@ mod exact_search_sizing_policy_tests {
         let share = |genes: &[Gene]| {
             genes.iter().filter(|g| uses_it(g)).count() as f64 / genes.len() as f64
         };
-        let (mut first, mut handed_over) = (0.0, 0.0);
-        const MARKETS: u64 = 4;
-        for market in 0..MARKETS {
+        let genomes =
+            |genes: &[Gene]| generation_digest(&names, genes, &vec![[0.0; 11]; genes.len()]);
+        let search = |market: u64| {
             let mut rng = StdRng::seed_from_u64(market);
             // About normal, mean 0, deviation 1.
             let mut luck = || (0..12).map(|_| rng.random::<f64>()).sum::<f64>() - 6.0;
             let mut worth: Vec<f64> = (0..COLUMNS).map(|_| luck()).collect();
             worth[PAYS] = 8.0;
-            let mut generation = 0;
+            let (mut first, mut start) = (0.0, None);
             let result = evolve_search_with_overrides(
                 &names,
                 0.0,
@@ -5892,14 +5896,16 @@ mod exact_search_sizing_policy_tests {
                     ..EvaluationConfig::default()
                 }),
                 &policy,
-                super::super::runtime_overrides::GeneticSearchRuntimeOverrides::from_settings(
-                    &neoethos_core::Settings::default(),
-                ),
+                super::super::runtime_overrides::GeneticSearchRuntimeOverrides {
+                    seed: Some(market),
+                    ..super::super::runtime_overrides::GeneticSearchRuntimeOverrides::from_settings(
+                        &neoethos_core::Settings::default(),
+                    )
+                },
                 |genes: &[Gene], _: &EvaluationConfig| {
-                    if generation == 0 {
-                        first += share(genes) / MARKETS as f64;
+                    if start.is_none() {
+                        (first, start) = (share(genes), Some(genomes(genes)));
                     }
-                    generation += 1;
                     let row = |g: &Gene| {
                         let terms = || g.indices.iter().zip(&g.weights);
                         let size = terms().map(|(_, w)| w * w).sum::<f64>().sqrt().max(1e-9);
@@ -5918,8 +5924,15 @@ mod exact_search_sizing_policy_tests {
                 || false,
             )
             .expect("search");
-            handed_over += share(&result.genes) / MARKETS as f64;
-        }
+            let digests = (start.expect("a generation"), genomes(&result.genes));
+            (first, share(&result.genes), digests)
+        };
+        const MARKETS: u64 = 4;
+        let runs: Vec<_> = (0..MARKETS).map(search).collect();
+        assert_eq!(search(0), runs[0], "the seed of a run repeats it");
+        assert_ne!(runs[1].2, runs[0].2);
+        let first = runs.iter().map(|run| run.0).sum::<f64>() / MARKETS as f64;
+        let handed_over = runs.iter().map(|run| run.1).sum::<f64>() / MARKETS as f64;
         assert!(
             handed_over > 0.35 && handed_over > 5.0 * first,
             "in the first generation {first:.3} of the genes use the column, handed over {handed_over:.3}"
