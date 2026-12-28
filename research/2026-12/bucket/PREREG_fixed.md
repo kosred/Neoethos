@@ -25,5 +25,15 @@ other pairs. So PERSISTS would not make a bot. **Expected:** 50 to 51%, and the 
 | `triples_dir10` right | 53.1% | 52.7% | 52.1% | 51.4% | 50.7% | 50.0% | 50.1% |
 | `pairs_dir10` right | 52.5% | 52.8% | 52.8% | 51.8% | 51.1% | 50.2% | 50.3% |
 
-What the search finds on EURUSD wears off within about a year. The steady fall also says that it was not only luck: a lucky rule would
-stand at 50% from its first month on. But it never reached the 53 to 54% that the costs ask for.
+**Corrected after Ariadne's review 6533718845:**
+
+- The table mixes calendars: old buckets exist only late in the ten years, and one moment counts many times. On the same moments of 2020 to
+  2024, each once per age (`fixed_same.txt`), `triples_dir10` still falls: 52.8, 52.1, 51.2, 51.4, 49.8, 50.2%. But where a young and an
+  old bucket speak at the same moment, the young one is better by only 0.9 points (t 1.3), for `pairs_dir10` by 0.2 (t 0.2). I had written
+  that the steady fall shows more than luck. **That is not shown.**
+- 62 of 107 months has a chance of 6.1% with a fair coin, 63 of 4.1%. So 63, not 62, is the line for 5%.
+- "Exactly" meant votes equal to 1e-9. For January 2016 the export now also finds the same activations of all 200 strategies and the same 50
+  high-confidence decisions in the 273 hours of that month. For the other 107 buckets only the votes were compared.
+- It fails the older line of t 3.5 as well.
+
+`fixed_2016_01_rules.csv` and `fixed_2016_01_hours.csv`: the constants of that bucket and what it said at every moment to the end of 2024, without prices.
