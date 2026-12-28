@@ -36,6 +36,12 @@ def target(name, z, rows):
     return [(np.abs(y) == 1, y == sign) for sign in (1, -1)]
 
 
+def same(members):
+    """One spelling for a combination: sorted, repeats at the end, so that a b c and c a b share one record."""
+    keys = [sorted(set(m)) for m in members.tolist()]
+    return [tuple(k + [k[-1]] * (members.shape[1] - len(k))) for k in keys]
+
+
 def spoken(run, members):
     """When each strategy is active in the month of `run`."""
     every = run["every"]
@@ -78,7 +84,7 @@ def decide(way, name, runs, z):
                 gain = on @ hit.astype(float) - n * hit.sum() / max(base.sum(), 1)
                 for v, a, b in zip(record.values(), n, gain):
                     v[1].append((a, b))
-            fresh = [tuple(k) for k in r[f"{name}_{sign}_members"].tolist() if tuple(k) not in record]
+            fresh = [k for k in same(r[f"{name}_{sign}_members"]) if k not in record]
             if fresh:
                 on = spoken(r, np.array(fresh, np.int64))
                 base, hit = targets[m][s]

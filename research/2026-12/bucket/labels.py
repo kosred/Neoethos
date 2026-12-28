@@ -68,7 +68,9 @@ def main(source, out):
     i, j = np.searchsorted(ms, at), np.searchsorted(ms, end)
     ok = (i < len(ms)) & (j > i)
     ok[ok] &= ms[i[ok]] - at[ok] < 5 * 60_000
-    last = np.where(ok, C[np.maximum(i, 1) - 1], np.nan)  # last price known at the decision
+    # last price known at the decision, whatever comes after it
+    before = np.maximum(i, 1) - 1
+    last = np.where((i > 0) & (at - ms[before] < 60 * 60_000), C[before], np.nan)
     pay = np.stack([trades(i, j, ok, O, H, L, C, float(s), float(t)) for s, t in EXITS])
     np.savez(f"{out}/labels.npz", at=at, ok=ok, last=last, pay=pay, **{f"y{d}": first(i, j, ok, O, H, L, d * 1e-4) for d in (10, 20)})
 

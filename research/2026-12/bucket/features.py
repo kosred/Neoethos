@@ -2,7 +2,8 @@
 
 python3 features.py <dir with chunks.txt and raw/TF_k> . Writes now.f32 (columns x moments) and rise.i1 (against the bar
 before), columns.txt. A column that lives at the price level (averages, bands, stops) becomes last price minus column,
-in pips: above or below it is what a trader reads, not 1.12."""
+in pips: above or below it is what a trader reads, not 1.12. Which ones do is decided on 2012 to 2014 alone, before the
+first month that is searched for, and a column that some export lacks stops the script."""
 import sys
 from pathlib import Path
 
@@ -17,7 +18,8 @@ def main(root):
     names = {}
     for tf, k, *_ in chunks:
         names.setdefault(tf, []).append((root / f"raw/{tf}_{k}/names.txt").read_text().split("\n"))
-    keep = {tf: [n for n in lists[0] if all(n in set(other) for other in lists)] for tf, lists in names.items()}
+    keep = {tf: lists[0] for tf, lists in names.items()}
+    assert all(sorted(other) == sorted(lists[0]) for lists in names.values() for other in lists), "columns differ"
     columns = [f"{tf}|{n}" for tf in keep for n in keep[tf]]
     now = np.lib.format.open_memmap(root / "now.npy", "w+", np.float32, (len(columns), len(at)))
     rise = np.lib.format.open_memmap(root / "rise.npy", "w+", np.int8, (len(columns), len(at)))
@@ -35,10 +37,10 @@ def main(root):
                 rise[offset + c, where] = np.sign(np.nan_to_num(x - before)).astype(np.int8)
             done += len(moments)
         offset += len(keep[tf])
-    levels = 0
+    levels, early = 0, at < 1_420_070_400_000  # 2015-01-01
     for c in range(len(columns)):
         x = now[c]
-        good = np.isfinite(x) & np.isfinite(last)
+        good = np.isfinite(x) & np.isfinite(last) & early
         if good.sum() > 1000 and np.mean(np.abs(x[good] / last[good] - 1) < 0.05) > 0.9:
             now[c] = (last - x) / 1e-4
             levels += 1

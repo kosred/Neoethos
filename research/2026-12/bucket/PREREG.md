@@ -33,6 +33,10 @@ Costs 1.0 pip per round trip (measured spread 0.3 to 0.4 plus commission 0.65). 
   closed for EURUSD by the hour, and the table is published as it is.
 - One run. No change of limits, hours, costs or exits afterwards.
 
+**Corrected before any result (Ariadne's review 6526893748):** which columns live at the price level is decided on 2012 to 2014
+alone, the last known price no longer depends on whether a price follows, and a combination written in another order shares
+one record. `check_later.py` replaces everything after a month with noise and finds the months up to it unchanged.
+
 **Checks before the run.** The C search equals a slow one on invented data to the seventh digit. The engine's RSI at a moment
 equals an RSI of our own from the last closed bar. With H1 columns only and one of them replaced by an invented indicator that
 is right 60% of the time in 15% of the moments, 2016 to 2018: 54 to 56% in the highest fifth, 50% in the lowest. That trial
