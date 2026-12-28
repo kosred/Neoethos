@@ -1,0 +1,10 @@
+stop 25 pips, real bid and ask, commission 0.65 pip
+   all 2016-2020: 267 trades a year, +1.63 pip each (t +4.4), won 58%, stopped 7%, +435 pips a year; 1% of the account on a stop: +1.46% a month, months up 67%, worst -4.3%, deepest fall 11%, yearly Sharpe 1.94
+   all 2021-2024: 217 trades a year, +1.33 pip each (t +2.3), won 54%, stopped 12%, +289 pips a year; 1% of the account on a stop: +0.97% a month, months up 62%, worst -7.0%, deepest fall 11%, yearly Sharpe 1.15
+   London 2016-2020: 58 trades a year, +0.73 pip each (t +0.8), won 54%, stopped 13%, +43 pips a year; 1% of the account on a stop: +0.15% a month, months up 55%, worst -7.7%, deepest fall 9%, yearly Sharpe 0.34
+   London 2021-2024: 55 trades a year, +2.47 pip each (t +2.1), won 54%, stopped 10%, +136 pips a year; 1% of the account on a stop: +0.45% a month, months up 58%, worst -2.1%, deepest fall 6%, yearly Sharpe 1.02
+   Sunday 2016-2020: 67 trades a year, +3.07 pip each (t +6.2), won 69%, stopped 2%, +207 pips a year; 1% of the account on a stop: +0.69% a month, months up 78%, worst -1.9%, deepest fall 2%, yearly Sharpe 2.42
+   Sunday 2021-2024: 20 trades a year, +0.79 pip each (t +0.5), won 52%, stopped 6%, +16 pips a year; 1% of the account on a stop: +0.05% a month, months up 40%, worst -3.1%, deepest fall 5%, yearly Sharpe 0.25
+   Tokyo 2016-2020: 141 trades a year, +1.31 pip each (t +2.5), won 55%, stopped 7%, +186 pips a year; 1% of the account on a stop: +0.62% a month, months up 63%, worst -3.3%, deepest fall 7%, yearly Sharpe 1.11
+   Tokyo 2021-2024: 142 trades a year, +0.97 pip each (t +1.3), won 54%, stopped 14%, +137 pips a year; 1% of the account on a stop: +0.46% a month, months up 54%, worst -6.6%, deepest fall 11%, yearly Sharpe 0.66
+   pips by year: 2016 +450, 2017 +867, 2018 +310, 2019 +295, 2020 +252, 2021 +301, 2022 +372, 2023 +117, 2024 +366
