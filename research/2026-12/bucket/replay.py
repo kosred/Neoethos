@@ -26,26 +26,33 @@ PATHS = ("no entry", "target", "stop", "time", "unresolved")
 
 
 @njit
-def fill(us, bid, ask, decision, end, side, stop, target):
-    """Entry on the first quote at least LATENCY after the decision, at the side that pays. The target fills at its price
-    once the quote we would get reaches it, the stop at the quote that broke it, everything else at the first quote from
-    `end` on. Returns pips, times of entry and exit, the path as in PATHS and the longest hole in the quotes in seconds.
+def follow(us, bid, ask, i, end, side, stop, target):
+    """The trade opened at quote i, at the side that pays. The target fills at its price once the quote we would get
+    reaches it, the stop at the quote that broke it, everything else at the first quote from `end` on. Returns pips, times
+    of entry and exit, the path as in PATHS, the longest hole in the quotes in seconds and the best gain before the exit.
     Without a later quote the trade stays open: unresolved, which is not the same as no entry."""
-    i = np.searchsorted(us, decision + LATENCY)
-    if i >= len(us) or us[i] - decision > STALE or us[i] >= end:
-        return np.nan, 0, 0, 0, 0.0
-    price, hole = (ask[i] if side > 0 else bid[i]), 0.0
+    price, hole, best = (ask[i] if side > 0 else bid[i]), 0.0, -np.inf
     for k in range(i, len(us)):
         gain = side * ((bid[k] if side > 0 else ask[k]) - price) / PIP
         if k > i:
             hole = max(hole, (us[k] - us[k - 1]) / SECOND)
         if us[k] >= end:
-            return gain, us[i], us[k], 3, hole
+            return gain, us[i], us[k], 3, hole, best
         if gain <= -stop + 1e-6:
-            return gain, us[i], us[k], 2, hole
+            return gain, us[i], us[k], 2, hole, best
         if gain >= target - 1e-6:
-            return target, us[i], us[k], 1, hole
-    return np.nan, us[i], 0, 4, hole
+            return target, us[i], us[k], 1, hole, target
+        best = max(best, gain)
+    return np.nan, us[i], 0, 4, hole, best
+
+
+@njit
+def fill(us, bid, ask, decision, end, side, stop, target):
+    """Entry on the first quote at least LATENCY after the decision."""
+    i = np.searchsorted(us, decision + LATENCY)
+    if i >= len(us) or us[i] - decision > STALE or us[i] >= end:
+        return np.nan, 0, 0, 0, 0.0
+    return follow(us, bid, ask, i, end, side, stop, target)[:5]
 
 
 def one_at_a_time(decision, exit):
