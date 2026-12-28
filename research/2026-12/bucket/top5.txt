@@ -1,3 +1,4 @@
-triples_dir10: chosen 1561, without a price 2, both or neither 115, clear 1444: 54.8% right; the rest of the top fifth 3967: 52.5%; difference +2.3 points (t +1.5)
-pairs_dir10: chosen 1597, without a price 0, both or neither 109, clear 1488: 55.8% right; the rest of the top fifth 4054: 51.3%; difference +4.6 points (t +3.0)
+triples_dir10/all: chosen 1561, without a price 2, both or neither 115, clear 1444: 54.8% right; the rest of the top fifth 3967: 52.5%; difference +2.3 points (t +1.5)
+pairs_dir10/all: chosen 1597, without a price 0, both or neither 109, clear 1488: 55.8% right; the rest of the top fifth 4054: 51.3%; difference +4.6 points (t +3.0)
+pairs_dir10/proven: chosen 1901, without a price 0, both or neither 138, clear 1763: 53.0% right; the rest of the top fifth 4024: 52.7%; difference +0.3 points (t +0.2)
 not in the ledger: 321
