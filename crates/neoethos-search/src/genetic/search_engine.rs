@@ -4370,6 +4370,18 @@ where
         });
     }
 
+    // The population before it is scored: the same in two runs that differ only
+    // in what a column holds, while every later digest includes the metrics.
+    if tracing::enabled!(target: "neoethos_search::generation_digest", tracing::Level::TRACE) {
+        let unscored = vec![[0.0; 11]; genes.len()];
+        tracing::trace!(
+            target: "neoethos_search::generation_digest",
+            genes = genes.len(),
+            sha256 = %generation_digest(feature_names, &genes, &unscored),
+            "the starting population, unscored"
+        );
+    }
+
     for generation in 0..generations {
         // A cancelled run must not return the unevaluated next generation with
         // the previous generation's metrics. The driver retains its cancellation

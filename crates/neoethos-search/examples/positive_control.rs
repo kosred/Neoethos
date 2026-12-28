@@ -660,6 +660,20 @@ fn main() -> Result<()> {
                 .map(|tf| (tf.to_string(), manifest["files"][*tf]["csv_sha256"].clone()))
                 .collect::<serde_json::Map<_, _>>(),
             "bars": receipts,
+            // What the variables ask for on top of the settings file.
+            "run": {
+                "mode": mode,
+                "rho": rho,
+                "noise_seed": env("NOISE_SEED", "20261226"),
+                "ranking_seeds": std::env::var("RANKING_SEEDS").ok(),
+                "target": env("TARGET", "rsi"),
+                "horizon": horizon,
+                "population": env("POP", "200"),
+                "generations": env("GENS", "1000"),
+                "fill": env("FILL", "next_close"),
+                "over_error_ranking": env("OVER_ERROR", "0") == "1",
+                "cpcv_cuts": env("CPCV_CUTS", "0") == "1",
+            },
             // As resolved, so with every default.
             "ga": neoethos_search::genetic::current_genetic_search_runtime_overrides(),
         }))?,
@@ -947,6 +961,8 @@ fn main() -> Result<()> {
                 "planted": replaced,
                 "ga_seed": settings.models.search_runtime.seed,
                 "search_config": result.search_config_hash,
+                "over_error_ranking": config.runtime_overrides.prefilter_over_error_ranking,
+                "costs_sha256": source_sha,
                 "vocabulary": result.effective_feature_names,
                 "pool": pool.iter().map(|id| (*id, active.get(id))).collect::<Vec<_>>(),
                 "exported": result.portfolio.iter().map(|gene| gene.strategy_id.as_str()).collect::<Vec<_>>(),
