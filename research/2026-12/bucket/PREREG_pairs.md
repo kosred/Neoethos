@@ -33,3 +33,8 @@ and USDJPY were used in other tests of this folder with other rules.
 unit on GBPUSD and 6 to 11% on USDJPY, so 53% at one unit would be about zero and 55% would pay. About 1,300 trades at real
 quotes cannot prove a gain of a few hundredths of the risk, so NOT PROVEN is the likely good outcome. If 1 fails, the rise on
 EURUSD was the best of many rows and this road is closed.
+
+**Added on 28 December before any vote of the two pairs was read** (Ariadne's review 6529809524): at real quotes every moment is also
+filled on the opposite side. Half the difference is what the choice of the side is worth against a fair coin, with the costs
+cancelled. It is shown and decides nothing. On the read months of EURUSD the surest 5% is worth +0.109 of the risk at 1:1 (t 3.2,
+839 moments), 1.1 pips against 0.96 of costs.

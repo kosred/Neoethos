@@ -67,16 +67,23 @@ def fills(out, *pairs):
                 i = entries(us, decision)[1]
                 for name, (stop, goal) in RULES.items():
                     good = i >= 0 and us[i] < end
-                    got = follow(us, bid, ask, i, end, row.side, stop * row.unit, goal * row.unit) if good else (np.nan, 0, 0, 0)
-                    rows.append((pair, row.bucket, row.at, name, stop * row.unit, row.fee, (ask[i] - bid[i]) / PIP if good else np.nan, got[0], PATHS[got[3]], got[2]))
+                    got, other = (follow(us, bid, ask, i, end, way, stop * row.unit, goal * row.unit) if good else (np.nan, 0, 0, 0) for way in (row.side, -row.side))
+                    rows.append((pair, row.bucket, row.at, name, stop * row.unit, row.fee, (ask[i] - bid[i]) / PIP if good else np.nan, got[0], PATHS[got[3]], got[2], other[0]))
             print(pair, month, len(part), flush=True)
-    pd.DataFrame(rows, columns=["pair", "bucket", "at", "rule", "stop", "fee", "spread", "pips", "path", "exit_us"]).round(3).to_csv(Path(out) / "pairs_fills.csv", index=False, lineterminator="\n")
+    pd.DataFrame(rows, columns=["pair", "bucket", "at", "rule", "stop", "fee", "spread", "pips", "path", "exit_us", "other"]).round(3).to_csv(Path(out) / "pairs_fills.csv", index=False, lineterminator="\n")
 
 
 def report(out):
     r = pd.read_csv(Path(out) / "pairs_fills.csv")
     print(f"no entry {(r['path'] == 'no entry').sum() // len(RULES)}, unresolved {(r['path'] == 'unresolved').sum()}")
     r = r[r["path"].isin(("target", "stop", "time"))].sort_values(["pair", "at"])
+    r["choice"] = (r["pips"] - r["other"]) / 2 / r["stop"]  # what the chosen side is worth against a fair coin, costs cancel (Ariadne)
+    for (bucket, name), g in r.groupby(["bucket", "rule"], sort=False):
+        cells = []
+        for label, p in [*g.groupby("pair"), ("ALL", g)]:
+            m, t = by_week(p["choice"].to_numpy(), ((p["at"] * 1000) // DAY + 3).to_numpy() // 7)
+            cells.append(f"{label} {m:+.3f} (t {t:+.1f}, {len(p):,})")
+        print(f"{bucket} {name}, chosen against opposite side, in units of the risk: " + "  ".join(cells))
     for bucket in BUCKETS:
         for name in RULES:
             parts = []
