@@ -1,0 +1,13 @@
+2021-01-01 to 2024-12-31, real bid and ask, commission 0.65 pip, median spread 0.70
+   all: 1,151 trades, before costs 5 min +0.58 (t +3.0), 30 min +0.26 (t +0.5), 60 min +0.88 (t +1.1), two hours +0.73 (t +0.8); net -0.77 (t -0.8), won 46.0%; with the stop -0.72 (t -0.8)
+   2021: 273 trades, before costs 5 min +0.14 (t +0.4), 30 min +0.65 (t +0.9), 60 min +0.96 (t +1.2), two hours +1.14 (t +1.0); net -0.23 (t -0.2), won 50.2%; with the stop -0.40 (t -0.4)
+   2022: 289 trades, before costs 5 min +0.86 (t +1.8), 30 min +1.74 (t +1.2), 60 min +2.78 (t +1.1), two hours +3.32 (t +1.2); net +1.71 (t +0.6), won 44.3%; with the stop +1.55 (t +0.6)
+   2023: 290 trades, before costs 5 min +0.78 (t +2.3), 30 min -0.67 (t -0.8), 60 min -0.30 (t -0.3), two hours -2.15 (t -1.4); net -3.72 (t -2.4), won 44.1%; with the stop -2.98 (t -2.2)
+   2024: 299 trades, before costs 5 min +0.52 (t +1.5), 30 min -0.64 (t -0.8), 60 min +0.10 (t +0.1), two hours +0.64 (t +0.4); net -0.79 (t -0.5), won 45.8%; with the stop -1.03 (t -0.7)
+   aud_usd: 234 trades, before costs 5 min +0.61 (t +2.5), 30 min +0.17 (t +0.3), 60 min +0.79 (t +1.0), two hours +0.10 (t +0.1); net -1.59 (t -1.6), won 46.2%; with the stop -1.65 (t -1.8)
+   eur_usd: 223 trades, before costs 5 min +1.06 (t +4.0), 30 min +1.17 (t +1.7), 60 min +1.99 (t +2.2), two hours +3.19 (t +2.6); net +2.27 (t +1.8), won 54.7%; with the stop +2.58 (t +2.2)
+   gbp_usd: 229 trades, before costs 5 min -0.01 (t -0.0), 30 min +0.05 (t +0.1), 60 min -0.31 (t -0.2), two hours -0.39 (t -0.2); net -1.84 (t -1.1), won 43.7%; with the stop -1.23 (t -0.8)
+   nzd_usd: 228 trades, before costs 5 min +0.37 (t +1.6), 30 min -0.22 (t -0.4), 60 min +0.13 (t +0.2), two hours +0.19 (t +0.2); net -1.84 (t -2.0), won 41.7%; with the stop -1.73 (t -2.1)
+   usd_jpy: 237 trades, before costs 5 min +0.86 (t +2.0), 30 min +0.15 (t +0.1), 60 min +1.78 (t +0.9), two hours +0.64 (t +0.3); net -0.75 (t -0.4), won 44.3%; with the stop -1.47 (t -0.7)
+   1% of the account a day, shared by the pairs of the day, with the stop: -0.56% a month, months up 40%, deepest fall 27%, yearly Sharpe -0.73
+   -> DOES NOT PAY (mean -0.77, t -0.83, years up 1 of 4, pairs up 1 of 5)

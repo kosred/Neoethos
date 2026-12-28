@@ -1,0 +1,19 @@
+2016-01-01 to 2020-12-31, real bid and ask, commission 0.65 pip. The price an hour later, before costs, by the size of the gap:
+   0-3 pips: 236 gaps, +1.14 (t +3.2) closed, spread 3.2
+   3-6 pips: 196 gaps, +1.92 (t +4.6) closed, spread 3.3
+   6-10 pips: 173 gaps, +3.75 (t +7.1) closed, spread 3.3
+   10-15 pips: 117 gaps, +4.66 (t +6.9) closed, spread 3.5
+   15-25 pips: 101 gaps, +6.30 (t +9.4) closed, spread 3.5
+   25-999 pips: 100 gaps, +8.37 (t +6.7) closed, spread 3.7
+   four pairs: 333 trades, spread 2.3, before costs +5.90 (t +11.9), net +3.18 (t +6.7), won 69%, after two hours +3.80 (t +4.3), worst point on the way -18 pips in one of twenty
+   2016: 82 trades, spread 2.8, before costs +6.71 (t +5.3), net +3.56 (t +2.9), won 70%, after two hours +4.54 (t +2.3), worst point on the way -24 pips in one of twenty
+   2017: 64 trades, spread 2.9, before costs +7.20 (t +6.9), net +4.34 (t +4.4), won 70%, after two hours +2.33 (t +1.1), worst point on the way -15 pips in one of twenty
+   2018: 68 trades, spread 2.2, before costs +4.64 (t +5.5), net +2.18 (t +2.6), won 71%, after two hours +4.10 (t +4.1), worst point on the way -14 pips in one of twenty
+   2019: 60 trades, spread 1.7, before costs +5.83 (t +5.6), net +3.59 (t +3.5), won 73%, after two hours +5.16 (t +3.6), worst point on the way -14 pips in one of twenty
+   2020: 59 trades, spread 2.1, before costs +4.89 (t +4.8), net +2.14 (t +2.3), won 63%, after two hours +2.61 (t +1.0), worst point on the way -20 pips in one of twenty
+   aud_usd: 46 trades, spread 3.0, before costs +6.43 (t +5.6), net +3.55 (t +3.2), won 70%, after two hours +4.68 (t +3.9), worst point on the way -15 pips in one of twenty
+   eur_usd: 95 trades, spread 1.7, before costs +3.36 (t +3.5), net +1.30 (t +1.3), won 64%, after two hours +1.87 (t +1.7), worst point on the way -14 pips in one of twenty
+   gbp_usd: 83 trades, spread 3.6, before costs +10.06 (t +6.4), net +6.19 (t +4.1), won 76%, after two hours +6.59 (t +3.0), worst point on the way -18 pips in one of twenty
+   usd_jpy: 109 trades, spread 1.8, before costs +4.72 (t +5.3), net +2.37 (t +2.7), won 69%, after two hours +2.97 (t +1.8), worst point on the way -21 pips in one of twenty
+   yearly Sharpe 2.83, 35 weekends a year
+   -> PASS (mean +3.18, t 6.75, years up 5 of 5, pairs up 4 of 4)
