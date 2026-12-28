@@ -48,14 +48,15 @@ files served to date the contract changes:
 | Correlation of the daily results before costs | at least 0.98 |
 | Slope of the CFD's daily results on the future's | 0.95 to 1.05, both ends included |
 | Difference of the yearly mean, whole period, all usable days | at most 1 percentage point |
-| The same **in every single year**, on days when both took equal sides | at most 1 |
-| Checks with a missing input of their own, in either feed | at most 0.5% |
+| The same **in every single year**, all usable days. A scheduled year without a usable day fails | at most 1 |
+| Checks with a missing input of their own, in either feed. A missing exit counts against every check of its day | at most 0.5% |
 | Checks resting on an older missing one, in either feed | at most 5% |
 
-Shown, deciding nothing: the difference of each year on all usable days, turnover, active checks and how many of them agree.
+Shown, deciding nothing: the difference of each year on days when both took equal sides, turnover, usable days by year, active
+checks and how many of them agree.
 
-**Why the yearly limit looks at days with equal sides.** 60 copies of one invented market, two years each, noise of 0.4 points
-on 10,000 in every price (`python3 feed.py copies`):
+**What to expect of the yearly limit.** 60 copies of one invented market, two years each, noise of 0.4 points on 10,000, one draw
+a minute for all four prices (`python3 feed.py copies`, reproduced by Ariadne):
 
 | | Values | Middle | 95% | Most | Above 1 point | Above 3 |
 |---|---|---|---|---|---|---|
@@ -63,22 +64,25 @@ on 10,000 in every price (`python3 feed.py copies`):
 | daily correlation | 60 | 0.9917 | | least 0.9808 | | |
 | yearly gap, equal sides | 120 | 0.0521 | 0.1302 | 0.2151 | 0 | 0 |
 
-One check just inside or outside the band moves a whole year by a point or more. That is the band's sharp edge, and the two
-limits on sides already judge it. A fault of the prices themselves shows on the days with equal sides, where honest copies stay
-far below 1 point. A copy is not identical to its original, and years of one feed are not independent: the 60 copies only
-show the size of the effect.
+One check just inside or outside the band moves a whole year by a point or more, so this limit can fail with nothing wrong in
+the prices. It stays, at Ariadne's request, because a feed that trades differently is a different test, whatever the reason. The
+gap on days with equal sides shows which of the two it was. **My forecast: all other limits hold, this one more likely fails.**
 
 ## Outcome
 
-- **Agree:** the CFD files of this uploader may be proposed for other markets, for the version without volume only.
-- **Do not agree:** we look for the reason before any other use, and the PASS on the future stays unconfirmed by a second feed.
+- **All limits met:** the CFD files of this uploader may be proposed for other markets, for the version without volume only.
+- **Any limit missed:** they may not, until the reason is known. If only the yearly limit is missed and the gap on days with equal
+  sides is small, the reason is the edge of the band, and that alone does not show faulty prices. The PASS on the future then
+  stays unconfirmed by a second feed, neither better nor worse than before.
 
 One run. Published without prices: `feed_daily.csv`, relative results of both feeds, and `feed_checks.csv`, for every check the two
-sides, the distance of the moves and what was missing in which feed.
+sides, the distance of the moves and what was missing in which feed. The run reads both files back and stops if they do not give
+the printed scores again.
 
 ## Checked on invented prices
 
 A good copy passes. Six faults fail: five minutes late, every move halved, prices that stand still, quarters of an hour without
 a quote, prices that never move, a false gap every other day. A missing 10:00 price is followed by hand through the same day
 and the next 14 sessions, on 40 days. The run with files is played on invented prices: it gives back its frozen rows and refuses a
-lost row, two rows changed round, a changed number and a lost CFD day.
+lost row, two rows changed round, a changed number and a lost CFD day. The published sides are compared with the plans of both
+feeds, longs, shorts and flat checks. A long written as a short, flags written over the sides, a turned flag and a rounded gap are refused.

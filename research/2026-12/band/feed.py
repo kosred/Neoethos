@@ -80,7 +80,10 @@ def compare(future, cfd, end, days, skip):
     calm = whole & (equal | ~live).all(1)  # usable days on which both feeds took the same sides at every check
     year = lambda use: (y - x)[use].groupby(days.year[use]).mean() * YEAR * 100
     n, ask, act = int(sides.sum()), int(asked.sum()), int(active.sum())
-    lost, carried = ask - int(own.sum()), int((own & ~sides).sum())
+    left = own & both("exit")[:, None]  # a missing exit counts against every check of its day, but leaves the sides alone
+    lost, carried = ask - int(left.sum()), int((left & ~sides).sum())
+    every = sorted(set(days.year[counted]))
+    worst = max((abs(year(whole).get(k, np.inf)) for k in every), default=np.inf)  # a year without a usable day fails
     out = {
         "median move gap, bp": (np.median(moves), "at most 2", np.median(moves) <= 2),
         "99% move gap, bp": (np.quantile(moves, 0.99), "at most 10", np.quantile(moves, 0.99) <= 10),
@@ -89,7 +92,7 @@ def compare(future, cfd, end, days, skip):
         "daily correlation": (np.corrcoef(a, b)[0, 1] if moving else 0.0, "at least 0.98", moving and np.corrcoef(a, b)[0, 1] >= 0.98),
         "slope of the CFD's days on the future's": (np.cov(a, b)[0, 1] / a.var(ddof=1) if moving else 0.0, "0.95 to 1.05", moving and 0.95 <= np.cov(a, b)[0, 1] / a.var(ddof=1) <= 1.05),
         "yearly mean, whole period, points": (abs((b - a).mean() * YEAR * 100), "at most 1", abs((b - a).mean() * YEAR * 100) <= 1),
-        "worst year, days with equal sides, points": (year(calm).abs().max(), "at most 1", year(calm).abs().max() <= 1),
+        "yearly mean, worst single year, points": (worst, "at most 1", worst <= 1),
         "checks with a missing input of their own": (lost / ask, "at most 0.005", 200 * lost <= ask),
         "checks resting on an older missing one": (carried / ask, "at most 0.05", 20 * carried <= ask),
     }
@@ -98,17 +101,49 @@ def compare(future, cfd, end, days, skip):
     print(f"  shown only: {counted.sum()} sessions, {whole.sum()} usable, {calm.sum()} of them with equal sides; {ask} checks, {n} with both sides known, {act} active, {int((equal & active).sum())} of those equal")
     for name, rest, play in zip(("future", "CFD"), rests, plays):
         print(f"  shown only, {name}: units changed {int(play.units[counted].sum())}, checks without own input {int((asked & ~rest['own']).sum())}, without a known side {int((asked & rest['own'] & ~rest['side']).sum())} more, days without an exit {int((counted & ~rest['exit']).sum())}")
-    print("  shown only, difference by year on all usable days, points:", year(whole).round(2).to_dict())
+    print("  shown only, usable days by year:", pd.Series(days.year[whole]).value_counts().sort_index().to_dict())
+    print("  shown only, difference by year, points:", year(whole).round(2).to_dict())
+    print("  shown only, the same on days with equal sides:", year(calm).round(2).to_dict())
     good = all(ok for _, _, ok in out.values())
     print("FEEDS AGREE" if good else "FEEDS DO NOT AGREE")
     listed = counted | np.isin(days, skip)
-    daily = pd.DataFrame({"future": x, "cfd": y, "future_units": plays[0].units, "cfd_units": plays[1].units, "usable": whole, "equal_sides": calm})[listed]
+    daily = pd.DataFrame({"future": x, "cfd": y, "future_units": plays[0].units, "cfd_units": plays[1].units, "usable": whole, "equal_sides": calm, "future_exit_ok": rests[0]["exit"], "cfd_exit_ok": rests[1]["exit"]})[listed]
     d, k = np.nonzero(asked)
-    checks = pd.DataFrame({"session": days[d].strftime("%Y-%m-%d"), "minute": B.OPEN + B.CHECKS[k], "future_side": plans[0][1][d, k], "cfd_side": plans[1][1][d, k], "move_gap_bp": np.where(both("move")[d, k], gap[d, k], np.nan).round(3)})
+    checks = pd.DataFrame({"session": days[d].strftime("%Y-%m-%d"), "minute": B.OPEN + B.CHECKS[k], "future_side": plans[0][1][d, k], "cfd_side": plans[1][1][d, k], "move_gap_bp": np.where(both("move")[d, k], gap[d, k], np.nan)})
     for name, rest in zip(("future", "cfd"), rests):
         for part in ("own", "move", "side", "fill"):
-            checks[f"{name}_{part}"] = rest[part][d, k].astype(int)
-    return good, daily, checks, {k: v for k, (v, _, _) in out.items()}, rests
+            checks[f"{name}_{part}_ok"] = rest[part][d, k]
+    return good, daily, checks, {k: v for k, (v, _, _) in out.items()}
+
+
+def read_back(folder, scores):
+    """The published files alone must give the printed scores again."""
+    daily = pd.read_csv(Path(folder) / "feed_daily.csv", index_col=0, parse_dates=True, float_precision="round_trip")
+    checks = pd.read_csv(Path(folder) / "feed_checks.csv", parse_dates=["session"], float_precision="round_trip")
+    ok = lambda part: checks[f"future_{part}_ok"] & checks[f"cfd_{part}_ok"]
+    exits = checks.session.map(daily.future_exit_ok & daily.cfd_exit_ok)
+    equal, known = checks.future_side == checks.cfd_side, ok("side")
+    active = known & ((checks.future_side != 0) | (checks.cfd_side != 0))
+    use = daily[daily.usable]
+    gap = use.cfd - use.future
+    scheduled = sorted(set(checks.session.dt.year))
+    yearly = gap.groupby(gap.index.year).mean() * YEAR * 100
+    moving = len(use) > 1 and use.future.std() > 0 and use.cfd.std() > 0
+    again = {
+        "median move gap, bp": checks.move_gap_bp[ok("move")].median(),
+        "99% move gap, bp": checks.move_gap_bp[ok("move")].quantile(0.99),
+        "same side, all checks": equal[known].mean(),
+        "same side, either active": equal[active].mean() if active.any() else 0.0,
+        "daily correlation": np.corrcoef(use.future, use.cfd)[0, 1] if moving else 0.0,
+        "slope of the CFD's days on the future's": np.cov(use.future, use.cfd)[0, 1] / use.future.var() if moving else 0.0,
+        "yearly mean, whole period, points": abs(gap.mean() * YEAR * 100),
+        "yearly mean, worst single year, points": max(abs(yearly.get(k, np.inf)) for k in scheduled),
+        "checks with a missing input of their own": 1 - (ok("own") & exits).mean(),
+        "checks resting on an older missing one": (ok("own") & exits & ~known).mean(),
+    }
+    wrong = [k for k in scores if not np.isclose(again[k], scores[k], atol=1e-9, rtol=0)]
+    if set(again) != set(scores) or wrong:
+        raise ValueError(f"the files do not give back: {wrong}")
 
 
 def verify_reference(again, rows, expected=2501):
@@ -132,15 +167,17 @@ def report(nq_bars, cfd_bars, days, end, left, frozen, out, expected=2501):
     again = B.play(days, future, end, left, average=False)
     verify_reference(again[~again.idle | np.isin(again.index, left)], pd.read_csv(frozen, header=[0, 1], index_col=0)["opposite band only, 1 minute"], expected)
     print(f"the future gives back its {expected:,} frozen rows")
-    good, daily, checks, _, _ = compare(future, cfd, end, days, left)
+    good, daily, checks, scores = compare(future, cfd, end, days, left)
     daily.to_csv(Path(out) / "feed_daily.csv")
     checks.to_csv(Path(out) / "feed_checks.csv", index=False)
+    read_back(out, scores)
+    print("the two published files give the same scores again")
     return good
 
 
 def another_quote(future, days, rng, level=0.992, noise=0.4, holes=0.0002):
-    """The same market quoted by somebody else: another level that drifts slowly, noise of `noise` points on about 10,000 in each
-    of the four prices, steps of 0.1, a few missing minutes, no contract jump."""
+    """The same market quoted by somebody else: another level that drifts slowly, noise of `noise` points on about 10,000, one
+    draw a minute for all four prices, steps of 0.1, a few missing minutes, no contract jump."""
     slow = level * (1 + np.cumsum(rng.normal(0, 2e-6, (len(days), 1)), 0))
     x = future.copy()
     x[:4] = np.round((x[:4] * slow + rng.normal(0, noise, x.shape[1:])) * 10) / 10
@@ -183,9 +220,10 @@ def test():
     skip = [all_days[200]]
     days, table, end = B.sessions(bars, planned, shut)
     rng, future = np.random.default_rng(8), without_holes(table)
-    copy = lambda: another_quote(future, days, rng)
+    # Noise of 0.05 points for the good copy: with 0.4 one check at the edge of the band can move a year by more than a point.
+    copy = lambda noise=0.05: another_quote(future, days, rng, noise=noise)
     print("#### the same market, another quote")
-    good, daily, _, _, _ = compare(future, copy(), end, days, skip)
+    good, daily, _, _ = compare(future, copy(), end, days, skip)
     assert good and len(daily) == len(days) - 14
     faults = {"five minutes late": np.roll(copy(), 5, axis=2)}
     x = copy()
@@ -240,6 +278,17 @@ def test():
     found, _ = spoiled([FULL, FULL + 1])
     assert not found["exit"][50] and found["side"][50:].all()
 
+    # A lost exit costs all checks of its day in the coverage and none in the sides. A year without a usable day fails.
+    x = future.copy()
+    x[:, 50, [FULL, FULL + 1]] = np.nan
+    _, daily, checks, scores = compare(future, x, end, days, skip)
+    assert np.isclose(scores["checks with a missing input of their own"], 12 / len(checks)) and scores["checks resting on an older missing one"] == 0
+    assert checks.cfd_side_ok.all() and not daily.cfd_exit_ok[days[50]] and not daily.usable[days[50]] and scores["same side, all checks"] == 1
+    x = future.copy()
+    x[:, days.year == 2016, FULL : FULL + 2] = np.nan
+    good, _, _, scores = compare(future, x, end, days, skip)
+    assert not good and scores["yearly mean, worst single year, points"] == np.inf
+
     # The whole run with files, on invented prices: write the frozen rows, read them back, refuse every damage.
     def flat(x):
         d, m = np.nonzero(~np.isnan(x[3]))
@@ -254,10 +303,38 @@ def test():
     whole = lambda frozen=folder / "daily.csv", quotes=cfd: report(nq, quotes, planned, shut, skip, frozen, folder, len(rows))
     print("#### with files")
     assert whole()
-    daily, checks = pd.read_csv(folder / "feed_daily.csv", index_col=0), pd.read_csv(folder / "feed_checks.csv")
-    assert np.allclose(daily.future, rows.gross) and (daily.future_units == rows.units.to_numpy()).all()
-    known = (checks.future_side == checks.cfd_side)[(checks.future_own + checks.cfd_own + checks.future_side.abs()) > 1]
-    assert len(checks) == 6036 and known.mean() > 0.97 and checks.move_gap_bp.notna().mean() > 0.99
+    # Both sides in the file against the plans themselves, with longs, shorts and flat checks in it.
+    quotes = B.sessions(cfd, planned, shut)[1]
+    plans = [B.plan(days, x, end, skip, average=False) for x in (future, quotes)]
+    d, k = np.nonzero(plans[0][2] & ~plans[0][4][:, None])
+    daily, checks = pd.read_csv(folder / "feed_daily.csv", index_col=0, float_precision="round_trip"), pd.read_csv(folder / "feed_checks.csv", float_precision="round_trip")
+    scores = compare(future, quotes, end, days, skip)[3]
+
+    def sides_as_planned(x):
+        return all(np.array_equal(x[f"{name}_side"], plan[1][d, k]) for name, plan in zip(("future", "cfd"), plans))
+
+    assert sides_as_planned(checks) and set(checks.future_side) == set(checks.cfd_side) == {-1, 0, 1}
+    assert np.array_equal(checks.session, days[d].strftime("%Y-%m-%d")) and np.array_equal(checks.minute, B.OPEN + B.CHECKS[k])
+    assert np.array_equal(daily.future, rows.gross) and np.array_equal(daily.future_units, rows.units)
+    one = checks.index[checks.cfd_side == 1][0]
+    for name, column, value in (("a long written as a short", "cfd_side", -1), ("flags written over the sides", "cfd_side", None), ("a flag turned", "cfd_side_ok", False), ("a rounded gap", "move_gap_bp", 0.0)):
+        x = checks.copy()
+        if value is None:
+            x[["future_side", "cfd_side"]] = x[["future_side_ok", "cfd_side_ok"]].astype(int)
+        elif column == "move_gap_bp":
+            x[column] = x[column].round(1)
+        else:
+            x.loc[one, column] = value
+        x.to_csv(folder / "feed_checks.csv", index=False)
+        assert sides_as_planned(x) == (column != "cfd_side")
+        try:
+            read_back(folder, scores)
+        except ValueError as error:
+            print(f"  refused, {name}: {error}")
+        else:
+            raise AssertionError(name)
+    checks.to_csv(folder / "feed_checks.csv", index=False)
+    read_back(folder, scores)
     text = (folder / "daily.csv").read_text().split("\n")
     damage = {"a row lost": text[:5] + text[6:], "two rows changed round": text[:5] + [text[6], text[5]] + text[7:], "a number changed": text[:5] + [text[5].replace(",2.0,", ",4.0,").replace(",0.0,", ",0.1,")] + text[6:]}
     for name, lines in damage.items():
@@ -274,7 +351,7 @@ def test():
         print(f"  refused, a CFD day lost: {error}")
     else:
         raise AssertionError("a lost day was accepted")
-    print("a good copy passes, six faults do not, stale prices are followed, damaged files are refused: as they should be")
+    print("a good copy passes, six faults do not, stale prices are followed, the files say what the plans say, damage is refused: as they should be")
 
 
 if __name__ == "__main__":
