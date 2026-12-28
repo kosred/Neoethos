@@ -1,0 +1,40 @@
+
+triples_dir10: 3,138 decisions, spread at entry median 0.30 pip, mean 0.31
+   10/10: 3,136 priced both ways, paths {'stop': 1460, 'target': 1459, 'time': 217, 'no entry': 2}
+      old prices +0.42, real quotes -0.04 (difference 0.45, spread, delay and other paths together); after commission 0.30: -0.34 (t -1.7), one at a time -0.28 (t -1.4)   0.45: -0.49 (t -2.5), one at a time -0.43 (t -2.2)   0.65: -0.69 (t -3.5), one at a time -0.63 (t -3.3)
+      no entry: ['2020-04-01T07:00', '2022-09-01T15:00']
+      holes of over 5 minutes inside a trade: 5, closed more than 5 minutes after 21:00: ['2022-03-18T19:00', '2024-03-22T17:00', '2024-03-22T19:00', '2024-11-01T19:00']
+      one at a time 2,655 trades, 1% at risk, commission 0.65: 57 months with trades, without []; below 3% 49, below 0 38, mean -2.72%, best +12.8%, worst -14.1%
+      DECIDES: -0.627 pips, t -3.25 -> FAIL
+   10/20: 3,136 priced both ways, paths {'stop': 1809, 'target': 882, 'time': 445, 'no entry': 2}
+      old prices +0.62, real quotes +0.28 (difference 0.34, spread, delay and other paths together); after commission 0.30: -0.02 (t -0.1), one at a time -0.05 (t -0.2)   0.45: -0.17 (t -0.6), one at a time -0.20 (t -0.7)   0.65: -0.37 (t -1.3), one at a time -0.40 (t -1.4)
+   20/20: 3,136 priced both ways, paths {'target': 1191, 'stop': 1108, 'time': 837, 'no entry': 2}
+      old prices +0.74, real quotes +0.38 (difference 0.36, spread, delay and other paths together); after commission 0.30: +0.08 (t +0.2), one at a time -0.17 (t -0.4)   0.45: -0.07 (t -0.2), one at a time -0.32 (t -0.8)   0.65: -0.27 (t -0.7), one at a time -0.52 (t -1.2)
+   5/10: 3,136 priced both ways, paths {'stop': 2064, 'target': 986, 'time': 86, 'no entry': 2}
+      old prices +0.31, real quotes -0.12 (difference 0.43, spread, delay and other paths together); after commission 0.30: -0.42 (t -3.2), one at a time -0.43 (t -3.2)   0.45: -0.57 (t -4.3), one at a time -0.58 (t -4.4)   0.65: -0.77 (t -5.8), one at a time -0.78 (t -5.9)
+   8/16: 3,136 priced both ways, paths {'stop': 1914, 'target': 937, 'time': 285, 'no entry': 2}
+      old prices +0.43, real quotes +0.13 (difference 0.31, spread, delay and other paths together); after commission 0.30: -0.17 (t -0.8), one at a time -0.08 (t -0.4)   0.45: -0.32 (t -1.5), one at a time -0.23 (t -1.1)   0.65: -0.52 (t -2.5), one at a time -0.43 (t -2.0)
+   15/15: 3,136 priced both ways, paths {'target': 1360, 'stop': 1278, 'time': 498, 'no entry': 2}
+      old prices +0.62, real quotes +0.27 (difference 0.35, spread, delay and other paths together); after commission 0.30: -0.03 (t -0.1), one at a time -0.16 (t -0.6)   0.45: -0.18 (t -0.6), one at a time -0.31 (t -1.1)   0.65: -0.38 (t -1.3), one at a time -0.51 (t -1.8)
+   10/15: 3,136 priced both ways, paths {'stop': 1675, 'target': 1129, 'time': 332, 'no entry': 2}
+      old prices +0.59, real quotes +0.21 (difference 0.38, spread, delay and other paths together); after commission 0.30: -0.09 (t -0.4), one at a time -0.01 (t -0.0)   0.45: -0.24 (t -1.0), one at a time -0.16 (t -0.6)   0.65: -0.44 (t -1.8), one at a time -0.36 (t -1.5)
+
+pairs_dir10: 3,092 decisions, spread at entry median 0.30 pip, mean 0.32
+   10/10: 3,089 priced both ways, paths {'stop': 1454, 'target': 1447, 'time': 189, 'no entry': 2}
+      old prices +0.36, real quotes -0.09 (difference 0.45, spread, delay and other paths together); after commission 0.30: -0.39 (t -2.1), one at a time -0.39 (t -2.0)   0.45: -0.54 (t -2.9), one at a time -0.54 (t -2.8)   0.65: -0.74 (t -4.0), one at a time -0.74 (t -3.9)
+      no entry: ['2020-04-01T07:00', '2024-07-04T18:00']
+      no old price: ['2020-12-31T19:00']
+      holes of over 5 minutes inside a trade: 4, closed more than 5 minutes after 21:00: ['2024-03-22T17:00', '2024-03-22T19:00']
+      one at a time 2,791 trades, 1% at risk, commission 0.65: 57 months with trades, without []; below 3% 49, below 0 42, mean -3.31%, best +13.9%, worst -17.8%
+   10/20: 3,089 priced both ways, paths {'stop': 1834, 'target': 834, 'time': 422, 'no entry': 2}
+      old prices +0.36, real quotes -0.11 (difference 0.47, spread, delay and other paths together); after commission 0.30: -0.41 (t -1.5), one at a time -0.24 (t -0.8)   0.45: -0.56 (t -2.1), one at a time -0.39 (t -1.4)   0.65: -0.76 (t -2.9), one at a time -0.59 (t -2.1)
+   20/20: 3,089 priced both ways, paths {'stop': 1154, 'target': 1148, 'time': 788, 'no entry': 2}
+      old prices +0.27, real quotes -0.17 (difference 0.44, spread, delay and other paths together); after commission 0.30: -0.47 (t -1.4), one at a time -0.35 (t -0.9)   0.45: -0.62 (t -1.8), one at a time -0.50 (t -1.3)   0.65: -0.82 (t -2.4), one at a time -0.70 (t -1.8)
+   5/10: 3,089 priced both ways, paths {'stop': 2029, 'target': 994, 'time': 67, 'no entry': 2}
+      old prices +0.34, real quotes -0.08 (difference 0.42, spread, delay and other paths together); after commission 0.30: -0.38 (t -3.0), one at a time -0.38 (t -3.0)   0.45: -0.53 (t -4.1), one at a time -0.53 (t -4.2)   0.65: -0.73 (t -5.7), one at a time -0.73 (t -5.8)
+   8/16: 3,089 priced both ways, paths {'stop': 1914, 'target': 919, 'time': 257, 'no entry': 2}
+      old prices +0.45, real quotes +0.01 (difference 0.44, spread, delay and other paths together); after commission 0.30: -0.29 (t -1.5), one at a time -0.18 (t -0.9)   0.45: -0.44 (t -2.2), one at a time -0.33 (t -1.6)   0.65: -0.64 (t -3.2), one at a time -0.53 (t -2.6)
+   15/15: 3,089 priced both ways, paths {'target': 1325, 'stop': 1303, 'time': 462, 'no entry': 2}
+      old prices +0.53, real quotes +0.01 (difference 0.52, spread, delay and other paths together); after commission 0.30: -0.29 (t -1.2), one at a time -0.21 (t -0.8)   0.45: -0.44 (t -1.9), one at a time -0.36 (t -1.4)   0.65: -0.64 (t -2.7), one at a time -0.56 (t -2.2)
+   10/15: 3,089 priced both ways, paths {'stop': 1689, 'target': 1096, 'time': 305, 'no entry': 2}
+      old prices +0.50, real quotes -0.02 (difference 0.52, spread, delay and other paths together); after commission 0.30: -0.32 (t -1.5), one at a time -0.20 (t -0.9)   0.45: -0.47 (t -2.1), one at a time -0.35 (t -1.6)   0.65: -0.67 (t -3.1), one at a time -0.55 (t -2.4)

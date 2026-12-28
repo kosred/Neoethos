@@ -29,3 +29,6 @@ spread of 0.3 and a commission of 0.65 cost more than twice that, and even 0.30 
 run gives for certain is the real cost at these moments.
 
 **Corrected before any quote was read (Ariadne's review 6527845395):** the entry window, the exact time of an exit, unresolved trades.
+
+**Result, 28 December 2026: FAIL**, `replay.txt`, every fill in `replay.csv`. The guard against missing or swapped rows (review
+6527876007) was added after the run and before the result was read. It accepts the file.

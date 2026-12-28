@@ -99,7 +99,13 @@ def collect(source, target):
 
 def report(source, ledger="ledger.csv"):
     r = pd.read_csv(source).set_index("id")
-    r = r.join(pd.read_csv(ledger)[["path_10_10"] + [f"pips_{a}_{b}" for a, b in EXITS]].add_prefix("old_"))
+    base, keys = pd.read_csv(ledger), ["bucket", "way", "utc", "side"]
+    expected = base.loc[base["utc"].str[:7].between(FIRST, LAST), keys]
+    if not r.index.is_unique or not r[keys].sort_index().equals(expected):
+        raise ValueError("the decisions differ from the ledger: a row is missing, doubled or swapped")
+    if not r["decision_us"].eq(r["utc"].map(lambda u: microseconds(pd.Timestamp(u, tz="UTC")))).all():
+        raise ValueError("a decision has another time than in the ledger")
+    r = r.join(base[["path_10_10"] + [f"pips_{a}_{b}" for a, b in EXITS]].add_prefix("old_"), validate="1:1")
     all_months = pd.period_range(FIRST, LAST, freq="M")
     for bucket, g in sorted(r.groupby("bucket"), key=lambda kv: kv[0] != "triples_dir10"):
         g = g.sort_values("decision_us")
