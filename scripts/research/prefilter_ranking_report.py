@@ -5,7 +5,9 @@ python3 scripts/research/prefilter_ranking_report.py <original dir> <mirrored di
 The gates were agreed in PR #62, reviews 6525623228 and 6525707590, before any table on real prices:
 oracle kept, noisy 0.1 kept with at least 16 of 20 seeds, random kept with at most 4 of 20. "Kept" means a leading
 place by score alone, before quotas and templates. In the mirrored run every bar that closes after Stage 1 is changed:
-planted digests, scores, rows and membership must be the same to the last bit, or the run fails.
+planted digests, scores, rows and membership must be the same to the last bit, or the run fails. It fails too when
+the two inputs.json do not show the same program, settings, files and closed bars with the exact mirror after them.
+Exit code 0 is a PASS, 1 a FAIL.
 """
 
 import csv
@@ -23,9 +25,31 @@ def load(folder):
     out = {}
     for line in (Path(folder) / "planted.txt").read_text().splitlines():
         tag, name, digest = line.split()
+        if tag in out:
+            raise ValueError(f"{tag} was written twice")
         table = json.loads((Path(folder) / f"{tag}-prefilter-ranking.json").read_text())
         out[tag] = (name, digest, {k: table[v] for k, v in RANKINGS.items()}, table["label_horizon_bars"])
     return out
+
+
+def same_past_mirrored_future(original, mirrored):
+    """What keeps the two folders from being an original and its exact mirror."""
+    a, b = [json.loads((Path(folder) / "inputs.json").read_text()) for folder in (original, mirrored)]
+    if (a.pop("suffix_probe"), b.pop("suffix_probe")) != ("none", "exact"):
+        yield "the two folders are not a run on the prices as they are and one with SUFFIX_PROBE=exact"
+    left, right = a.pop("bars"), b.pop("bars")
+    if a != b or list(left) != list(right):
+        yield "the two runs did not have the same program, settings, files and Stage 1"
+    for tf in left:
+        if left[tf]["closed_sha256"] != right[tf]["closed_sha256"]:
+            yield f"{tf}: the bars that closed inside Stage 1 differ"
+        if not left[tf]["later"] or left[tf]["later_sha256"] == right[tf]["later_sha256"]:
+            yield f"{tf}: no later bar changed"
+        if left[tf]["later_mirrored_sha256"] != right[tf]["later_sha256"]:
+            yield f"{tf}: the later bars are not the exact mirror"
+    columns = [(Path(folder) / "stage1-columns.txt").read_bytes() for folder in (original, mirrored)]
+    if columns[0] != columns[1]:
+        yield "a feature column changed inside Stage 1"
 
 
 def finite(row):
@@ -68,8 +92,10 @@ def judge(original, mirrored):
 
 
 def main(original, mirrored, out):
+    receipts = list(same_past_mirrored_future(original, mirrored))
     original, mirrored, out = load(original), load(mirrored), Path(out)
     problems, table = judge(original, mirrored)
+    problems = receipts + problems
     out.mkdir(parents=True, exist_ok=True)
     with open(out / "ranking_seeds.csv", "w", newline="") as f:
         writer = csv.DictWriter(f, table[0], lineterminator="\n")
@@ -92,10 +118,9 @@ def main(original, mirrored, out):
         print(f"  {control:10s} kept now {sum(a):2d}, over error {sum(b):2d} of {n:2d}; won {sum(y and not x for x, y in zip(a, b))}, lost {sum(x and not y for x, y in zip(a, b))}; in the final vocabulary {final[0]} and {final[1]}; middle place {places[0]} and {places[1]}")
     lead = [{r["name"] for r in rankings[k] if r["competitive"]} for k in RANKINGS]
     rows = [sorted(r["rows"] for r in rankings[k] if r["competitive"]) for k in RANKINGS]
-    slowest = max(r["timeframe_group"] for r in rankings["now"])
-    daily = [sum(r["timeframe_group"] == slowest for r in rankings[k] if r["competitive"]) for k in RANKINGS]
+    daily = [sum(r["name"].startswith("D1_") for r in rankings[k] if r["competitive"]) for k in RANKINGS]
     most = max(rows[1])
-    print(f"  leading columns in both lists: {len(lead[0] & lead[1])}. Of the slowest timeframe: now {daily[0]}, over error {daily[1]}")
+    print(f"  leading columns in both lists: {len(lead[0] & lead[1])}. From D1: now {daily[0]}, over error {daily[1]}")
     print(f"  leading columns with under a tenth of the {most:,} rows: now {sum(r < most / 10 for r in rows[0])}, over error {sum(r < most / 10 for r in rows[1])}; under half: {sum(r < most / 2 for r in rows[0])} and {sum(r < most / 2 for r in rows[1])}")
     gates = {
         "oracle kept": all(kept("oracle-1", "over_error")),
@@ -112,4 +137,4 @@ def main(original, mirrored, out):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:4])
+    sys.exit(0 if main(*sys.argv[1:4]) else 1)

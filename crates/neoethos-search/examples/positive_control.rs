@@ -52,6 +52,9 @@
 //! `oracle` and then for `noisy` at 0.1 and 0.05 and `random` with each of these
 //! seeds, all planted in the same column of one feature build, plus
 //! `planted.txt`, the digest of every planted column over Stage 1.
+//!
+//! `inputs.json` in `OUT_DIR` holds the digests of the program, the settings and
+//! the bars the run read, before and after the end of Stage 1.
 
 use std::collections::BTreeMap;
 use std::io::BufRead;
@@ -138,6 +141,35 @@ fn mirror_from(bars: &mut Ohlcv, cut_ms: i64, pivot: f64) {
         bars.close[i] = flip(bars.close[i]);
         (bars.high[i], bars.low[i]) = (flip(bars.low[i]), flip(bars.high[i]));
     }
+}
+
+/// What the run read of one timeframe, on both sides of `cut_ms`: digests of the
+/// bars as they are and of the later ones as `mirror_from` would leave them, so
+/// that two runs show one closed past and the exact mirror behind it.
+fn bars_receipt(bars: &Ohlcv, cut_ms: i64, pivot: f64) -> serde_json::Value {
+    let digest = |bars: &Ohlcv, rows: std::ops::Range<usize>| {
+        let mut digest = Sha256::new();
+        for time in &bars.timestamp.as_deref().unwrap_or_default()[rows.clone()] {
+            digest.update(time.to_le_bytes());
+        }
+        let volume = bars.volume.as_deref().unwrap_or_default();
+        for series in [&bars.open, &bars.high, &bars.low, &bars.close, volume] {
+            for value in &series[rows.clone()] {
+                digest.update(value.to_bits().to_le_bytes());
+            }
+        }
+        format!("{:x}", digest.finalize())
+    };
+    let later = bars_from(bars, cut_ms);
+    let mut mirrored = bars.clone();
+    mirror_from(&mut mirrored, cut_ms, pivot);
+    serde_json::json!({
+        "closed": later.start,
+        "later": later.len(),
+        "closed_sha256": digest(bars, 0..later.start),
+        "later_sha256": digest(bars, later.clone()),
+        "later_mirrored_sha256": digest(&mirrored, later),
+    })
 }
 
 fn scale_volume_from(bars: &mut Ohlcv, cut_ms: i64) {
@@ -408,7 +440,8 @@ fn main() -> Result<()> {
     let higher = env("HIGHER", "H4,D1");
     let higher: Vec<&str> = higher.split(',').collect();
 
-    let mut settings = neoethos_core::Settings::from_yaml(env("CONFIG_FILE", "config.yaml"))?;
+    let config_file = env("CONFIG_FILE", "config.yaml");
+    let mut settings = neoethos_core::Settings::from_yaml(&config_file)?;
     settings.system.symbol = "EURUSD".to_string();
     settings.system.account_currency = "EUR".to_string();
     if let Ok(mode_name) = std::env::var("DISCOVERY_MODE") {
@@ -481,10 +514,10 @@ fn main() -> Result<()> {
     let probe = env("SUFFIX_PROBE", "none");
     let base_times = loaded[0].1.timestamp.clone().context("base timestamps")?;
     let fit = stage1_rows(&settings, &base, &base_times)?;
+    let last = fit.end - 1;
+    let stage1_close = base_times[last] + duration_ms(&base)?;
+    let exact_pivot = loaded[0].1.close[last];
     if probe != "none" {
-        let last = fit.end - 1;
-        let base_ms = duration_ms(&base)?;
-        let stage1_close = base_times[last] + base_ms;
         // The first bar of the coarsest timeframe that opens more than one of
         // its bars later: from there on no bar spans the change.
         let margin = duration_ms(timeframes.last().context("timeframes")?)?;
@@ -497,7 +530,6 @@ fn main() -> Result<()> {
             .find(|&t| t > stage1_close + margin)
             .context("no bars after Stage 1")?;
         let aligned_pivot = loaded[0].1.close[base_times.partition_point(|&t| t < aligned) - 1];
-        let exact_pivot = loaded[0].1.close[last];
         let mut changed = Vec::new();
         for (tf, bars) in &mut loaded {
             // `exact` starts with the first bar that closes after Stage 1. A
@@ -525,6 +557,29 @@ fn main() -> Result<()> {
             changed.join(" ")
         );
     }
+    let mut receipts = serde_json::Map::new();
+    for (tf, bars) in &loaded {
+        let first_open = stage1_close - duration_ms(tf)? + 1;
+        receipts.insert(tf.to_string(), bars_receipt(bars, first_open, exact_pivot));
+    }
+    let sha256_of = |path: &std::path::Path| -> Result<String> {
+        let bytes = std::fs::read(path).with_context(|| path.display().to_string())?;
+        Ok(format!("{:x}", Sha256::digest(bytes)))
+    };
+    std::fs::write(
+        out_dir.join("inputs.json"),
+        serde_json::to_vec_pretty(&serde_json::json!({
+            "suffix_probe": probe,
+            "stage1_rows": [fit.start, fit.end],
+            "program_sha256": sha256_of(&std::env::current_exe()?)?,
+            "config_sha256": sha256_of(config_file.as_ref())?,
+            "csv_sha256": timeframes
+                .iter()
+                .map(|tf| (tf.to_string(), manifest["files"][*tf]["csv_sha256"].clone()))
+                .collect::<serde_json::Map<_, _>>(),
+            "bars": receipts,
+        }))?,
+    )?;
     for (tf, bars) in &loaded {
         let identity = CanonicalDatasetIdentity::external(
             "positive-control",
@@ -860,6 +915,35 @@ fn main() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_receipt_tells_a_mirrored_run_from_a_copy() {
+        let bars = |n: usize| Ohlcv {
+            timestamp: Some((0..n as i64).map(|i| i * 3_600_000).collect()),
+            open: (0..n).map(|i| 1.1 + i as f64 * 0.001).collect(),
+            high: (0..n).map(|i| 1.102 + i as f64 * 0.001).collect(),
+            low: (0..n).map(|i| 1.099 + i as f64 * 0.001).collect(),
+            close: (0..n).map(|i| 1.101 + i as f64 * 0.001).collect(),
+            volume: Some(vec![5.0; n]),
+        };
+        let (original, cut, pivot) = (bars(10), 6 * 3_600_000, 1.106);
+        let mut mirrored = original.clone();
+        mirror_from(&mut mirrored, cut, pivot);
+        let (a, b) = (
+            bars_receipt(&original, cut, pivot),
+            bars_receipt(&mirrored, cut, pivot),
+        );
+        assert_eq!((&a["closed"], &a["later"]), (&6.into(), &4.into()));
+        assert_eq!(a["closed_sha256"], b["closed_sha256"]);
+        assert_ne!(a["later_sha256"], b["later_sha256"]);
+        assert_eq!(a["later_mirrored_sha256"], b["later_sha256"]);
+        let mut touched = original.clone();
+        touched.low[5] -= 1e-9;
+        assert_ne!(
+            a["closed_sha256"],
+            bars_receipt(&touched, cut, pivot)["closed_sha256"]
+        );
+    }
 
     #[test]
     fn pins_need_a_digest_for_every_entry() {
