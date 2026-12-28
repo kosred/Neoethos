@@ -34,9 +34,12 @@ def main(data, months, out):
                 limit[month == m] = np.quantile(before, 0.8)
         q = np.flatnonzero((month >= START) & (side != 0) & (size > limit))
         no_price = q[~ok[q]]
+        ledger += [[name, way, str(np.datetime64(int(at[t]), "ms"))[:16], "long" if side[t] > 0 else "short", round(float(size[t]), 5),
+                    round(float(limit[t]), 5), "no price"] + [""] * len(EXITS) for t in no_price]
         q = q[ok[q]]
         s, first = side[q], y[q]
-        pay = np.where(s > 0, z["pay"][:, 0][:, rows[q]], z["pay"][:, 1][:, rows[q]])
+        # The prices have five decimals: whole tenths of a pip, so that exactly 1 pip is not above 1 pip.
+        pay = np.round(np.where(s > 0, z["pay"][:, 0][:, rows[q]], z["pay"][:, 1][:, rows[q]]).astype(float), 1)
         path = np.where(first == 0, "time", np.where(first == 2, "both in one minute", np.where(first == s, "target", "stop")))
         ten = pay[0]
         print(f"\n{name}, {way}: {len(q):,} trades, {len(no_price)} moments without a price")
@@ -68,6 +71,7 @@ def main(data, months, out):
         years = np.array([int(files[m].stem[:4]) for m in month[q]])
         print("   by year, right side and 10/10 before costs: " + ", ".join(
             f"{k}: {np.mean(first[(years == k) & decided] == s[(years == k) & decided]):.1%} {ten[years == k].mean():+.2f}" for k in np.unique(years)))
+    ledger.sort(key=lambda r: (r[0] != CELLS[0][0], r[2]))
     header = ["bucket", "way", "utc", "side", "confidence", "limit", "path_10_10"] + [f"pips_{a}_{b}" for a, b in EXITS]
     for file, head, lines in (("ledger.csv", header, ledger),
                               ("months.csv", ["bucket", "way", "month", "trades", "right_side", "net_10_10", "net_10_20", "net_20_20"], by_month)):

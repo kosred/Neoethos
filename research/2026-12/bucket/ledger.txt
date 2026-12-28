@@ -2,7 +2,7 @@
 triples_dir10, all: 5,875 trades, 15 moments without a price
    target                2,875   48.9%  before costs  +28750.0 pips, +10.00 each, above costs 2,875
    stop                  2,536   43.2%  before costs  -25360.0 pips, -10.00 each, above costs 0
-   time                    448    7.6%  before costs     -27.1 pips,  -0.06 each, above costs 192
+   time                    448    7.6%  before costs     -27.1 pips,  -0.06 each, above costs 190
    both in one minute       16    0.3%  before costs    -160.0 pips, -10.00 each, above costs 0
    10/10 before costs +0.545 = decided 92.1% x (2 x 53.13% - 1) x 10 = +0.577, plus the others -0.032
    before costs by exit, with t by week: 10/10 +0.55 (t 3.8), 10/20 +0.69 (t 3.2), 20/20 +0.83 (t 2.8), 5/10 +0.40 (t 4.1), 8/16 +0.56 (t 3.4), 15/15 +0.68 (t 3.2), 10/15 +0.64 (t 3.6)
@@ -14,7 +14,7 @@ triples_dir10, all: 5,875 trades, 15 moments without a price
 pairs_dir10, proven: 6,250 trades, 2 moments without a price
    target                3,053   48.8%  before costs  +30530.0 pips, +10.00 each, above costs 3,053
    stop                  2,734   43.7%  before costs  -27340.0 pips, -10.00 each, above costs 0
-   time                    453    7.2%  before costs     -55.4 pips,  -0.12 each, above costs 181
+   time                    453    7.2%  before costs     -55.4 pips,  -0.12 each, above costs 175
    both in one minute       10    0.2%  before costs    -100.0 pips, -10.00 each, above costs 0
    10/10 before costs +0.486 = decided 92.6% x (2 x 52.76% - 1) x 10 = +0.510, plus the others -0.025
    before costs by exit, with t by week: 10/10 +0.49 (t 3.7), 10/20 +0.42 (t 2.3), 20/20 +0.34 (t 1.4), 5/10 +0.43 (t 4.6), 8/16 +0.49 (t 3.4), 15/15 +0.60 (t 3.3), 10/15 +0.55 (t 3.5)
