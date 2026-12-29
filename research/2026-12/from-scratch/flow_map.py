@@ -258,8 +258,8 @@ def real(folder):
             filled = (way[hit[0]] if len(hit) else way[-1]) - FEE[pair[:3]]
             rows.append(r | {"filled": filled, "stopped": len(hit) > 0, "spread": (ask[i] - bid[i] + ask[j] - bid[j]) / into * 5e3, "risk": filled / (STOP * r["swing"])})
 
-    early(also, "2016-01", "2024-12")
-    collect("/dev/null", also, pairs=[f"{pair[:3]}_{pair[3:]}".lower() for pair in COST])
+    early(also, "2016-01", "2024-12")  # has every month of EURUSD and GBPUSD
+    collect("/dev/null", also, pairs=[f"{pair[:3]}_{pair[3:]}".lower() for pair in list(COST)[2:]])
     pd.DataFrame(rows).to_csv(Path(folder) / "fills.csv", index=False)
     filled(folder)
 
