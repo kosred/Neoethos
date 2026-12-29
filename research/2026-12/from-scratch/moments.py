@@ -14,33 +14,19 @@ python3 moments.py account <fills.csv> [first year] [last year] [moments, TokyoA
 python3 moments.py judge <fills.csv> <moment, or some with commas> <first year> <last year>
 python3 moments.py old <usdjpy/ticks.parquet of huggingface.co/datasets/elthariel/histdata_fx_1m>   the two questions of Tokyo in 2003 to June 2015, minute prices
 python3 moments.py older                                                                           London and Sunday in 2005 to 2011, minute prices"""
-import datetime as dt
 import sys
 
-import holidays
 import numpy as np
 import pandas as pd
 
 from fix_burst import BEFORE, LOT_FEE, OVER, SEEN, by_week, text, usual
 from fix_quotes import collect
-from month_hour import LEAST, held, minutes, month_ends, open_days, stocks
+from month_hour import LEAST, held, minutes, stocks
+from open_calendar import month_ends, open_days, settlement_days
 from weekend_gap import FOUR, PIPS, SPREADS, early
 
 STOP, RISK = 25, 0.01
 OLD = "2003-01-01", "2015-06-30"  # the years of `old`
-
-
-def settlement_days(first, last):
-    """The 5th, 10th, ... of the month, moved back to the last day on which Japanese banks are open."""
-    japan, days = holidays.country_holidays("JP", years=range(first, last + 2)), set()
-    closed = lambda d: d.weekday() > 4 or d in japan or (d.month, d.day) in {(1, 1), (1, 2), (1, 3), (12, 31)}
-    for d in pd.date_range(f"{first}-01-01", f"{last}-12-31"):
-        if d.day % 5 == 0:
-            d = d.date()
-            while closed(d):
-                d -= dt.timedelta(1)
-            days.add(d)
-    return days
 
 
 def fills(target, cache=None, first="2016-01", last="2024-12", sealed=True):

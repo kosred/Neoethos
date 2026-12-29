@@ -11,8 +11,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from month_hour import minutes, month_ends, open_days
-from moments import settlement_days
+from month_hour import minutes
+from open_calendar import month_ends, open_days, settlement_days
 
 # Basis points there and back: a raw spread of London's afternoon and a commission of 6.5 dollars per lot
 COST = {"EURGBP": 1.1, "EURCHF": 1.2, "EURJPY": 1.0, "GBPJPY": 1.0, "AUDJPY": 1.7, "NZDJPY": 2.2, "CADJPY": 1.6, "EURAUD": 1.15, "EURNZD": 1.5, "EURCAD": 1.2, "GBPAUD": 1.1, "GBPCHF": 1.4,

@@ -11,27 +11,15 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-import holidays
 import numpy as np
 import pandas as pd
 
 from fix_burst import SEEN, by_week, text
 from month_end import closes
+from open_calendar import month_ends, open_days
 
 PAIRS, LEAST = ["EURUSD", "GBPUSD", "AUDUSD"], 1.0  # percent that the stocks must have moved in the month
 SOURCE = "https://huggingface.co/datasets/bunqi/OANDA_{0}_{0}/resolve/main/1/OANDA_{0}_{0}_1_{1}_to_{2}.parquet"
-
-
-def open_days(first, last):
-    """Weekdays on which the banks of London and the stock exchange of New York are both open."""
-    span = range(first, last + 1)
-    closed = set(holidays.country_holidays("GB", subdiv="ENG", years=span)) | set(holidays.financial_holidays("NYSE", years=span))
-    days = pd.bdate_range(f"{first}-01-01", f"{last}-12-31")
-    return days[[d.date() not in closed for d in days]]
-
-
-def month_ends(days):
-    return pd.DatetimeIndex(days.to_series().groupby([days.year, days.month]).max())
 
 
 def stocks(cache, days, when, first=dt.date(2011, 12, 1), last=dt.date(2024, 12, 31)):
