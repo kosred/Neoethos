@@ -1,0 +1,20 @@
+every year forecast from the years before it; a risk is the stop, 2 usual swings of the stretch
+   all: 2012-2016: 467 a year, won 52%, +0.033 risks each (t +2.6), Sharpe +1.14 | 2017-2020: 236 a year, won 57%, +0.163 risks each (t +4.6), Sharpe +2.67 | 2021-2024: 328 a year, won 55%, +0.063 risks each (t +3.4), Sharpe +1.58
+   risks won by year: 2012 +24, 2013 +7, 2014 -4, 2015 +23, 2016 +28, 2017 +27, 2018 +44, 2019 +7, 2020 +75, 2021 +13, 2022 +51, 2023 +13, 2024 +5
+   London: 2012-2016: 127 a year, won 57%, +0.111 risks each (t +3.7), Sharpe +1.61 | 2017-2020: 140 a year, won 57%, +0.181 risks each (t +3.8), Sharpe +2.16 | 2021-2024: 223 a year, won 54%, +0.065 risks each (t +3.0), Sharpe +1.30
+   Tokyo: 2012-2016: 340 a year, won 51%, +0.004 risks each (t +0.3), Sharpe +0.14 | 2017-2020: 96 a year, won 56%, +0.137 risks each (t +3.9), Sharpe +2.05 | 2021-2024: 106 a year, won 57%, +0.058 risks each (t +1.5), Sharpe +0.88
+   AUDJPY: 2012-2016: 187 a year, won 49%, +0.001 risks each (t +0.1), Sharpe +0.03 | 2017-2020: 49 a year, won 54%, +0.155 risks each (t +2.4), Sharpe +1.28 | 2021-2024: 97 a year, won 56%, +0.091 risks each (t +2.9), Sharpe +1.26
+   AUDUSD: 
+   CHFJPY: 
+   EURJPY: 2012-2016: 16 a year, won 64%, +0.150 risks each (t +3.1), Sharpe +1.27 | 2017-2020: 21 a year, won 52%, +0.055 risks each (t +0.7), Sharpe +0.36 | 2021-2024: 8 a year, won 64%, +0.212 risks each (t +1.5), Sharpe +0.76
+   EURUSD: 2012-2016: 119 a year, won 52%, -0.009 risks each (t -0.4), Sharpe -0.17 | 2017-2020: 24 a year, won 55%, +0.103 risks each (t +1.2), Sharpe +0.65 | 2021-2024: 34 a year, won 47%, +0.010 risks each (t +0.2), Sharpe +0.10
+   GBPJPY: 2017-2020: 9 a year, won 72%, +0.552 risks each (t +3.8), Sharpe +1.62
+   GBPUSD: 2012-2016: 55 a year, won 54%, +0.089 risks each (t +2.2), Sharpe +0.95 | 2017-2020: 53 a year, won 57%, +0.155 risks each (t +2.4), Sharpe +1.32 | 2021-2024: 91 a year, won 53%, +0.021 risks each (t +0.5), Sharpe +0.27
+   NZDUSD: 2012-2016: 7 a year, won 51%, -0.112 risks each (t -1.2), Sharpe -0.54
+   USDJPY: 2012-2016: 71 a year, won 58%, +0.072 risks each (t +2.8), Sharpe +1.15 | 2017-2020: 71 a year, won 57%, +0.167 risks each (t +4.3), Sharpe +2.10 | 2021-2024: 80 a year, won 57%, +0.059 risks each (t +1.5), Sharpe +0.81
+   40 days with everything after 09:00 in Tokyo taken away: the largest difference in any cause is 0.0e+00
+   causes of other days, draw 1: 2012-2016: 280 a year, won 46%, -0.037 risks each (t -2.8), Sharpe -1.11
+   causes of other days, draw 2: 2012-2016: 157 a year, won 48%, -0.004 risks each (t -0.2), Sharpe -0.10
+   causes of other days, draw 3: 2012-2016: 237 a year, won 46%, -0.023 risks each (t -1.5), Sharpe -0.65
+   causes of other days, draw 4: 2012-2016: 213 a year, won 48%, -0.026 risks each (t -1.6), Sharpe -0.69
+   causes of other days, draw 5: 2012-2016: 206 a year, won 48%, -0.012 risks each (t -0.7), Sharpe -0.32 | 2021-2024: 35 a year, won 50%, +0.016 risks each (t +0.3), Sharpe +0.19

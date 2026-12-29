@@ -108,16 +108,22 @@ def asked(side, night, five, day):
     return np.where(side > 0, night <= 0, (five > 0) | (day.dt.day >= 25))
 
 
-def old(source, cost=1.1):
-    """Trades that the questions allow beside those they cut, in years that had never been looked at. The end of the file is never read."""
+def mirror(source, last):
+    """Minute prices of one pair until `last` from a file of huggingface.co/datasets/elthariel/histdata_fx_1m: (seconds, open, close). What comes later is never read."""
     import pyarrow.parquet as pq
 
-    end = pd.Timestamp(OLD[1], tz="UTC") + pd.Timedelta(days=1)
+    end = pd.Timestamp(last, tz="UTC") + pd.Timedelta(days=1)
     z = pq.read_table(source, columns=["ts", "open", "close"], filters=[("ts", "<", end.to_pydatetime())]).to_pandas().sort_values("ts")
     # The file takes New York's clock for winter time all year: without this the payroll minute of every summer sits at 09:30
     clock = (z["ts"].dt.tz_localize(None) - pd.Timedelta(hours=5)).dt.tz_localize("America/New_York", ambiguous="NaT", nonexistent="NaT")
     z, sec = z[clock.notna()], clock.dropna().dt.tz_convert("UTC").dt.as_unit("s").astype("int64").to_numpy()
-    opened, closed = z["open"].to_numpy() * 100, z["close"].to_numpy() * 100
+    return sec, z["open"].to_numpy(), z["close"].to_numpy()
+
+
+def old(source, cost=1.1):
+    """Trades that the questions allow beside those they cut, in years that had never been looked at."""
+    sec, opened, closed = mirror(source, OLD[1])
+    opened, closed = opened * 100, closed * 100
     days = pd.bdate_range(*OLD)
     at = lambda day, hhmm, zone: pd.DatetimeIndex([pd.Timestamp(f"{d:%Y-%m-%d} {hhmm}", tz=zone) for d in day]).as_unit("s").asi8
 

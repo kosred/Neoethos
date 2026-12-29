@@ -51,12 +51,12 @@ def fills(sec, bid, ask, when):
     return out
 
 
-def collect(target, also=lambda *quotes: None, sizes=False):
+def collect(target, also=lambda *quotes: None, sizes=False, pairs=PAIRS):
     """`also` sees every month of quotes too, so other tests need no second download.
     With `sizes` it also gets the amounts offered at bid and ask."""
     columns = ["bid", "ask"] + ["bid_volume", "ask_volume"] * sizes
     rows = []
-    for pair in PAIRS:
+    for pair in pairs:
         kept = None
         for month in pd.period_range("2020-04", "2024-12", freq="M"):
             with tempfile.NamedTemporaryFile(suffix=".parquet") as f:
