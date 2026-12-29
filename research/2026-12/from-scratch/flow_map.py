@@ -13,9 +13,13 @@ python3 flow_map.py record <folder> <table.csv.gz>       every stretch that prom
 python3 flow_map.py older <folder> <folder with <pair>.parquet of huggingface.co/datasets/elthariel/histdata_fx_1m>     adds 2000 to 2004
 python3 flow_map.py back <folder> [first year]           the map run backwards in time, 2024 first; from 2000 when `older` has been run
 python3 flow_map.py final <folder> <the owner's words> [first year] [last month of prices] [last month of quotes]      the one look at 2025 and 2026
-python3 flow_map.py plan <folder> <month, 2027-01> <plan.npz>    what the map has learned for one month, for flow_demo.py; no prices in it"""
+python3 flow_map.py lately <folder>                      fills what `prices` does not have of the last 60 days with prices of Yahoo
+python3 flow_map.py plan <folder> <month, 2027-01> <plan.npz>    what the map has learned for one month, for flow_demo.py; no prices in it
+python3 flow_map.py paper <folder> <record.csv>          what the published plans did on every day since the final look, added to the record"""
 import datetime as dt
+import json
 import sys
+import urllib.request
 from pathlib import Path
 
 import numpy as np
@@ -50,6 +54,25 @@ def older(folder, source):
             whole[:cut] = early_on[:cut]
             np.save(Path(folder) / f"{pair}.npy", whole)
             print(pair, f"{np.isfinite(whole[:cut]).mean():.0%} of the five minutes of 2000 to 2004 have a price")
+
+
+def lately(folder):
+    """The last days, up to yesterday, from Yahoo where the other source has nothing, moved by the usual difference between the two."""
+    today = pd.Timestamp.now("UTC").tz_localize(None).normalize()
+    for pair in LEGS.values():
+        url = f"https://query1.finance.yahoo.com/v8/finance/chart/{pair}=X?range=60d&interval=5m"
+        r = json.loads(urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=60).read())["chart"]["result"][0]
+        sec, price = np.array(r["timestamp"]), np.array(r["indicators"]["quote"][0]["open"], float)
+        there = np.isfinite(price) & (sec % 300 == 0) & (sec < today.timestamp())
+        new, whole = marks(sec[there], price[there], today), np.load(Path(folder) / f"{pair}.npy")
+        whole = np.pad(whole[: len(new)], (0, max(len(new) - len(whole), 0)), constant_values=np.nan)
+        both = np.isfinite(new) & np.isfinite(whole)
+        assert both.sum() > 1000 or not np.isfinite(whole[np.isfinite(new)]).any(), "the two sources hardly meet"
+        apart = new[both] - whole[both] if both.any() else np.zeros(1)
+        whole = np.where(np.isfinite(whole), whole, new - np.median(apart))
+        np.save(Path(folder) / f"{pair}.npy", whole)
+        print(f"   {pair}: {both.sum()} five minutes in both, {np.median(apart):+.1f} basis points apart and {np.median(np.abs(apart - np.median(apart))):.1f} around it; {(np.isfinite(new) & ~both).sum()} filled until {pd.Timestamp(sec[there][-1], unit='s')}")
+    (Path(folder) / "GSPC_1999.json").unlink(missing_ok=True)  # the closes are fetched again
 
 
 def load(folder):
@@ -176,7 +199,7 @@ def fill(t):
             if out == j and (j >= len(sec) or sec[j] - r["to"] > 60):
                 continue
             filled = way[out - i] - FEE[pair[:3]]
-            rows.append(r | {"filled": filled, "stopped": len(hit) > 0, "spread": (ask[i] - bid[i] + ask[out] - bid[out]) / into * 5e3, "risk": filled / (STOP * r["swing"])})
+            rows.append(r | {"left": sec[out], "filled": filled, "stopped": len(hit) > 0, "spread": (ask[i] - bid[i] + ask[out] - bid[out]) / into * 5e3, "risk": filled / (STOP * r["swing"])})
 
     return also, rows
 
@@ -202,8 +225,9 @@ def filled(folder):
 
 def account(folder, euros, risk, step=0.01):
     """What one account of this size could have done with the trades of `real`: lots rounded down to the smallest step, at most four stops open at once like flow_demo.py,
-    and no order that the margin does not cover (a thirtieth of the amount, a twentieth with AUD or NZD in the pair)."""
-    t = pd.read_csv(Path(folder) / "fills.csv", parse_dates=["day"]).sort_values("from", kind="stable")
+    and no order that the margin does not cover (a thirtieth of the amount, a twentieth with AUD or NZD in the pair). What begins at the same second goes in the order of its rank,
+    and money and margin come back when the position really ended, by its stop or by the clock."""
+    t = pd.read_csv(Path(folder) / "fills.csv", parse_dates=["day"]).assign(rank=lambda t: -t["hope"] / t["swing"]).sort_values(["from", "rank"], kind="stable")
     start, risk = float(euros), float(risk)
     dollars = {c: pd.Series(p).ffill().to_numpy() for c, p in load(folder).items()} | {"USD": np.zeros(len(next(iter(load(folder).values()))))}
     for a, b in ((2016, 2020), (2021, 2024)):
@@ -223,7 +247,7 @@ def account(folder, euros, risk, step=0.01):
             lots = min(wanted, covered)
             small, tight = small + (wanted < step), tight + (covered < wanted)
             if lots >= step and len(held) < 4:
-                held.append((r["to"], lots * lot * r["filled"] / 1e4, lots * lot * share))
+                held.append((r["left"], lots * lot * r["filled"] / 1e4, lots * lot * share))
                 taken.append(lots * lot * stop / (have * risk / 100))
         curve = pd.Series(month).sort_index()
         change = curve / curve.shift(1).fillna(start) - 1
@@ -319,20 +343,47 @@ def final(folder, approval, first=2025, last="2026-12", quotes="2026-08"):
 
 
 def plan(folder, month, target):
-    """Causes x five minutes x currencies for each place, learned from every month before this one that has prices."""
+    """Causes x five minutes x currencies for each place, learned from every day before this month that has prices."""
     month = pd.Period(month, "M")
     days = pd.bdate_range(DAYS[0], month.end_time.normalize())
     size = int((days[-1].tz_localize("UTC").timestamp() - ORIGIN) // 300) + 289
     money = {c: np.pad(p[:size], (0, max(size - len(p), 0)), constant_values=np.nan) for c, p in load(folder).items()}
+    before = int((month.start_time.tz_localize("UTC").timestamp() - ORIGIN) // 300)
+    until = pd.Timestamp(ORIGIN + 300 * max(int(np.flatnonzero(np.isfinite(p[:before])).max()) for p in money.values()), unit="s")
+    there = (days < (until + pd.Timedelta(hours=3)).normalize()) | (days >= month.start_time)  # a day without prices is not a day on which nothing moved
     x, learned = causes(days, money, stocks(folder, days)), {}
     for place in PLACES:
         _, path = path_of(place, days, money)
-        learned[place] = forecasts(days, x.to_numpy(), np.diff(path, axis=1), months(2005, month.year))[1][month.year * 12 + month.month].astype("f4")
-    before = int((month.start_time.tz_localize("UTC").timestamp() - ORIGIN) // 300)
-    until = max(np.flatnonzero(np.isfinite(p[:before])).max() for p in money.values())
-    np.savez_compressed(target, month=str(month), causes=np.array(x.columns, dtype=str), until=str(pd.Timestamp(ORIGIN + 300 * int(until), unit="s")), **learned)
-    print(f"{month}: learned from prices until {pd.Timestamp(ORIGIN + 300 * int(until), unit='s')}, {', '.join(f'{k} {v.shape}' for k, v in learned.items())}")
+        learned[place] = forecasts(days[there], x.to_numpy()[there], np.diff(path[there], axis=1), months(2005, month.year))[1][month.year * 12 + month.month].astype("f4")
+    np.savez_compressed(target, month=str(month), causes=np.array(x.columns, dtype=str), until=str(until), **learned)
+    print(f"{month}: learned from prices until {until}, {', '.join(f'{k} {v.shape}' for k, v in learned.items())}")
+
+
+def paper(folder, record, plans="plans", first="2026-12-11"):
+    """The record of the time after the final look, at middle prices with the assumed costs and stops. A plan is public before its month begins; December 2026 is the exception,
+    there the map was frozen on the 29th. What has been written once stays as it is."""
+    money, days = load(folder), pd.bdate_range(DAYS[0], pd.Timestamp.now("UTC").tz_localize(None).normalize() - pd.Timedelta(days=1))
+    x, month, found = causes(days, money, stocks(folder, days)), days.to_period("M"), []
+    for file in sorted(Path(plans).glob("plan_*.npz")):
+        plan = np.load(file)
+        m, now = pd.Period(str(plan["month"]), "M"), np.flatnonzero(month == str(plan["month"]))
+        for place in PLACES if len(now) else ():
+            clock, path = path_of(place, days, money)
+            guess, effect = np.full((len(days), path.shape[1] - 1, path.shape[2]), np.nan), plan[place].astype(float)
+            guess[now] = np.tensordot(x.to_numpy()[now], effect, 1)
+            found.append(choose(place, days, clock, path, x, guess, {m.year * 12 + m.month: effect}, COST))
+    t = one_account(pd.concat(found))
+    t = t[t["day"] >= first].assign(risk=lambda t: t["net"] / (STOP * t["swing"]))
+    if Path(record).exists():
+        old = pd.read_csv(record, parse_dates=["day"])
+        t = pd.concat([old, t[t["day"] > old["day"].max()]])
+    t.astype({"side": int}).to_csv(record, index=False, float_format="%.3f")
+    done, curve = t.dropna(subset="net"), np.r_[0, t["risk"].fillna(0).cumsum()]
+    z = by_week(done["risk"].to_numpy(), ((done["day"] - days[0]).dt.days // 7).to_numpy())[1]
+    print(f"on paper, {t['day'].min():%d/%m/%Y} to {t['day'].max():%d/%m/%Y}: {len(done)} trades, won {(done['risk'] > 0).mean():.0%}, {done['risk'].sum():+.1f} risks, {done['risk'].mean():+.3f} each{f' (t {z:+.1f})' if len(done) >= 30 else ''}; "
+          f"deepest fall {(np.maximum.accumulate(curve) - curve).max():.1f}, now {curve.max() - curve[-1]:.1f} under the top; {t['net'].isna().sum()} without a price")
+    print("   by month: " + ", ".join(f"{k} {v:+.1f}" for k, v in done.groupby(done["day"].dt.to_period("M"))["risk"].sum().items()))
 
 
 if __name__ == "__main__":
-    {f.__name__: f for f in (prices, years, names, check, wrong, real, filled, account, record, older, back, final, plan)}[sys.argv[1]](*sys.argv[2:])
+    {f.__name__: f for f in (prices, older, lately, years, names, check, wrong, real, filled, account, record, back, final, plan, paper)}[sys.argv[1]](*sys.argv[2:])
