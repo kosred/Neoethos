@@ -3,7 +3,7 @@ every month forecast from the months before it; a risk is the stop, 2 usual swin
    risks won by year: 2012 +50, 2013 +15, 2014 +18, 2015 +32, 2016 +29, 2017 +29, 2018 +52, 2019 +14, 2020 +80, 2021 +15, 2022 +60, 2023 +23, 2024 +20
    Frankfurt: 2012-2016: 284 a year, won 52%, +0.026 risks each (t +1.9), Sharpe +0.82 | 2017-2020: 90 a year, won 46%, -0.001 risks each (t -0.1), Sharpe -0.03 | 2021-2024: 24 a year, won 56%, +0.107 risks each (t +1.8), Sharpe +0.95
    London: 2012-2016: 152 a year, won 58%, +0.127 risks each (t +5.2), Sharpe +2.04 | 2017-2020: 184 a year, won 56%, +0.140 risks each (t +3.9), Sharpe +2.00 | 2021-2024: 254 a year, won 53%, +0.057 risks each (t +2.7), Sharpe +1.27
-   Tokyo: 2012-2016: 343 a year, won 51%, +0.006 risks each (t +0.4), Sharpe +0.20 | 2017-2020: 131 a year, won 58%, +0.139 risks each (t +4.9), Sharpe +2.31 | 2021-2024: 152 a year, won 58%, +0.081 risks each (t +3.3), Sharpe +1.67
+   Tokyo: 2012-2016: 343 a year, won 51%, +0.006 risks each (t +0.5), Sharpe +0.21 | 2017-2020: 131 a year, won 58%, +0.139 risks each (t +4.9), Sharpe +2.31 | 2021-2024: 152 a year, won 58%, +0.081 risks each (t +3.3), Sharpe +1.67
    AUDJPY: 2012-2016: 191 a year, won 50%, +0.016 risks each (t +0.8), Sharpe +0.37 | 2017-2020: 65 a year, won 58%, +0.119 risks each (t +3.0), Sharpe +1.31 | 2021-2024: 104 a year, won 54%, +0.064 risks each (t +2.1), Sharpe +1.06
    AUDUSD: 
    CHFJPY: 
@@ -13,7 +13,7 @@ every month forecast from the months before it; a risk is the stop, 2 usual swin
    GBPUSD: 2012-2016: 69 a year, won 56%, +0.116 risks each (t +3.2), Sharpe +1.37 | 2017-2020: 71 a year, won 53%, +0.085 risks each (t +2.2), Sharpe +1.03 | 2021-2024: 99 a year, won 55%, +0.057 risks each (t +1.9), Sharpe +0.89
    NZDUSD: 2012-2016: 6 a year, won 57%, -0.006 risks each (t -0.1), Sharpe -0.02
    USDJPY: 2012-2016: 94 a year, won 57%, +0.064 risks each (t +2.7), Sharpe +1.15 | 2017-2020: 101 a year, won 58%, +0.153 risks each (t +5.2), Sharpe +2.31 | 2021-2024: 120 a year, won 57%, +0.078 risks each (t +2.8), Sharpe +1.39
-   8 days with every price after the opening taken away: all 23 stretches chosen for them stay the same
+   8 days with every price after the opening taken away: all 23 stretches chosen for them stay the same, and so does what the account takes
    causes of other days, draw 1: 2012-2016: 544 a year, won 49%, +0.002 risks each (t +0.2), Sharpe +0.08 | 2017-2020: 128 a year, won 48%, -0.043 risks each (t -2.0), Sharpe -0.97
    causes of other days, draw 2: 2012-2016: 471 a year, won 52%, +0.033 risks each (t +3.2), Sharpe +1.36 | 2017-2020: 183 a year, won 47%, -0.014 risks each (t -0.8), Sharpe -0.38
    causes of other days, draw 3: 2012-2016: 484 a year, won 52%, +0.018 risks each (t +1.6), Sharpe +0.71 | 2017-2020: 136 a year, won 47%, -0.020 risks each (t -1.1), Sharpe -0.48

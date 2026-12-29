@@ -8,6 +8,8 @@ python3 flow_map.py names <folder>                       the strategies in it: w
 python3 flow_map.py check <folder>                       cuts the prices where the trading begins, learns again and compares: does the map look ahead?
 python3 flow_map.py wrong <folder>                       the same map with the causes of other days
 python3 flow_map.py real <folder>                        the trades of `years` at real bid and ask, with their stops, 2016 to 2024
+python3 flow_map.py account <folder> <euros> <risk in percent>     the trades of `real` in one account: smallest lots, margin of a private client in the EU
+python3 flow_map.py record <folder> <table.csv.gz>       every stretch that promised something since 2012, taken or not, without prices, for whoever wants to check
 python3 flow_map.py older <folder> <folder with <pair>.parquet of huggingface.co/datasets/elthariel/histdata_fx_1m>     adds 2000 to 2004
 python3 flow_map.py back <folder> [first year]           the map run backwards in time, 2024 first; from 2000 when `older` has been run
 python3 flow_map.py final <folder> <the owner's words> [first year] [last month of prices] [last month of quotes]      the one look at 2025 and 2026
@@ -67,9 +69,9 @@ def stretches(place, money, x, order, pairs, days=DAYS):
 
 
 def bucket(folder, money, order, pairs=tuple(COST), x=None, days=DAYS):
-    """The trades of one account."""
+    """The trades of one account. What has no price at its end (a holiday, a hole) had already taken its place in the account when that turned out, so it is left out last."""
     x = causes(days, money, stocks(folder, days)) if x is None else x
-    t = one_account(pd.concat([stretches(place, money, x, order, pairs, days) for place in PLACES]).dropna())
+    t = one_account(pd.concat([stretches(place, money, x, order, pairs, days) for place in PLACES])).dropna().reset_index(drop=True)
     t["risk"] = t["net"] / (STOP * t["swing"])
     return t
 
@@ -118,9 +120,14 @@ def names(folder, least=20):
 
 def check(folder, tries=8):
     """Does the map look ahead? On a few days every price from the opening of the trading place on is taken away, and everything is learned again:
-    pair, times, side, what is hoped for and the stop of that day must stay the same."""
+    pair, times, side, what is hoped for, the stop of that day and which of them the account takes must stay the same."""
     money, shares, rng = load(folder), stocks(folder), np.random.default_rng(7)
-    x, seen, columns = causes(DAYS, money, shares), 0, ["start", "end", "side", "hope", "swing"]
+    x, seen, columns = causes(DAYS, money, shares), 0, ["start", "end", "side", "hope", "swing", "taken"]
+
+    def decided(t, day):
+        t = t[t["day"] == day]
+        return t.assign(taken=t["pair"].isin(one_account(t)["pair"] if len(t) else [])).set_index("pair")[columns].sort_index().astype(float)
+
     whole = {place: stretches(place, money, x, months(2005, 2024), COST) for place in PLACES}
     for day in DAYS[rng.integers(DAYS.searchsorted(pd.Timestamp("2012-01-02")), len(DAYS), tries)]:
         for place, (zone, start, _) in PLACES.items():
@@ -128,10 +135,10 @@ def check(folder, tries=8):
             less = {c: np.r_[p[:cut], np.full(len(p) - cut, np.nan)] for c, p in money.items()}
             order = [m for m in months(2005, 2024) if m <= day.year * 12 + day.month]
             short = stretches(place, less, causes(DAYS, less, shares.where(DAYS < day).ffill()), order, COST)
-            a, b = (t[t["day"] == day].set_index("pair")[columns].sort_index().astype(float) for t in (short, whole[place]))
+            a, b = decided(short, day), decided(whole[place], day)
             assert a.index.equals(b.index) and np.allclose(a, b, rtol=1e-9), (day, place, a, b)
             seen += len(b)
-    print(f"   {tries} days with every price after the opening taken away: all {seen} stretches chosen for them stay the same")
+    print(f"   {tries} days with every price after the opening taken away: all {seen} stretches chosen for them stay the same, and so does what the account takes")
 
 
 def wrong(folder, tries=5):
@@ -145,7 +152,7 @@ def wrong(folder, tries=5):
 
 def fill(t):
     """What collect() should do with each month of quotes, and the rows it fills: the trades at bid and ask one second after their marks, stop included.
-    What ends at the London fix ends at 16:02, when its window has closed."""
+    What ends at the London fix ends at 16:02, half a minute before its window closes. A stop counts also when there is no quote at the end."""
     t = t.copy()
     zone = t["place"].map({k: v[0] for k, v in PLACES.items()})
     start = np.array([d.tz_localize(z).timestamp() for d, z in zip(t["day"], zone)])
@@ -160,13 +167,16 @@ def fill(t):
         g = asked[pair]
         for r in g[(g["day"] >= month.start_time) & (g["day"] <= month.end_time)].to_dict("records"):
             i, j = np.searchsorted(sec, (r["from"], r["to"]))
-            if j >= len(sec) or max(sec[i] - r["from"], sec[j] - r["to"]) > 60:
+            if i >= len(sec) or sec[i] - r["from"] > 60:
                 continue
             into, way = (ask[i], bid[i : j + 1]) if r["side"] > 0 else (bid[i], ask[i : j + 1])
             way = r["side"] * np.log(way / into) * 1e4
             hit = np.flatnonzero(way <= -STOP * r["swing"])
-            filled = (way[hit[0]] if len(hit) else way[-1]) - FEE[pair[:3]]
-            rows.append(r | {"filled": filled, "stopped": len(hit) > 0, "spread": (ask[i] - bid[i] + ask[j] - bid[j]) / into * 5e3, "risk": filled / (STOP * r["swing"])})
+            out = i + hit[0] if len(hit) else j
+            if out == j and (j >= len(sec) or sec[j] - r["to"] > 60):
+                continue
+            filled = way[out - i] - FEE[pair[:3]]
+            rows.append(r | {"filled": filled, "stopped": len(hit) > 0, "spread": (ask[i] - bid[i] + ask[out] - bid[out]) / into * 5e3, "risk": filled / (STOP * r["swing"])})
 
     return also, rows
 
@@ -188,6 +198,49 @@ def filled(folder):
     by_year(t)
     for name, g in t.groupby("pair"):
         print(f"      {name}: {len(g)}, cost {(g['spread'].mean() + FEE[name[:3]]):.2f} basis points where {COST[name]} were assumed")
+
+
+def account(folder, euros, risk, step=0.01):
+    """What one account of this size could have done with the trades of `real`: lots rounded down to the smallest step, at most four stops open at once like flow_demo.py,
+    and no order that the margin does not cover (a thirtieth of the amount, a twentieth with AUD or NZD in the pair)."""
+    t = pd.read_csv(Path(folder) / "fills.csv", parse_dates=["day"]).sort_values("from", kind="stable")
+    start, risk = float(euros), float(risk)
+    dollars = {c: pd.Series(p).ffill().to_numpy() for c, p in load(folder).items()} | {"USD": np.zeros(len(next(iter(load(folder).values()))))}
+    for a, b in ((2016, 2020), (2021, 2024)):
+        have, held, small, tight, taken, month = start, [], 0, 0, [], {}
+        for r in t[t["day"].dt.year.between(a, b)].to_dict("records") + [{"from": np.inf}]:
+            for end, won, _ in sorted(h for h in held if h[0] <= r["from"]):
+                have += won
+                month[pd.Timestamp(end, unit="s").to_period("M")] = have
+            held = [h for h in held if h[0] > r["from"]]
+            if "pair" not in r:
+                break
+            now = int((r["from"] - ORIGIN) // 300)
+            lot = 1e5 * np.exp((dollars[r["pair"][:3]][now] - dollars["EUR"][now]) / 1e4)
+            stop, share = STOP * r["swing"] / 1e4, 1 / 20 if {"AUD", "NZD"} & {r["pair"][:3], r["pair"][3:]} else 1 / 30
+            whole = lambda lots: np.floor(lots / step + 1e-9) * step
+            wanted, covered = whole(have * risk / 100 / (stop * lot)), whole((have - sum(h[2] for h in held)) / (share * lot))
+            lots = min(wanted, covered)
+            small, tight = small + (wanted < step), tight + (covered < wanted)
+            if lots >= step and len(held) < 4:
+                held.append((r["to"], lots * lot * r["filled"] / 1e4, lots * lot * share))
+                taken.append(lots * lot * stop / (have * risk / 100))
+        curve = pd.Series(month).sort_index()
+        change = curve / curve.shift(1).fillna(start) - 1
+        print(f"   {start:.0f} euros, {risk}% at every stop, {a}-{b}: {have:.0f} euros, {(have / start) ** (1 / len(change)) - 1:+.2%} a month, months up {(change > 0).mean():.0%}, worst {change.min():+.1%}; "
+              f"{len(taken)} trades with {np.mean(taken):.0%} of the wanted risk, {small} too small for the smallest lot, {tight} cut by the margin")
+
+
+def record(folder, target):
+    """What was chosen and what it became, in basis points and risks: `net` at middle prices with the assumed costs, `filled` at real bid and ask where there are quotes. No prices."""
+    money, key = load(folder), ["place", "pair", "day"]
+    x = causes(DAYS, money, stocks(folder))
+    t = pd.concat([stretches(place, money, x, months(2005, 2024), COST) for place in PLACES])
+    t = t[t["day"].dt.year >= SPANS[0][0]]
+    done = pd.read_csv(Path(folder) / "fills.csv", parse_dates=["day"])[key + ["filled", "stopped", "spread"]]
+    t = t.merge(one_account(t)[key].assign(taken=1), "left", key).fillna({"taken": 0}).astype({"taken": int}).merge(done, "left", key)
+    t.sort_values(["day", "place", "pair"]).to_csv(target, index=False, float_format="%.3f")
+    print(f"{len(t)} stretches, {t['taken'].sum()} taken, {t['net'].isna().sum()} without a price at the end, {t['filled'].notna().sum()} at real bid and ask")
 
 
 def back(folder, first=2005):
@@ -282,4 +335,4 @@ def plan(folder, month, target):
 
 
 if __name__ == "__main__":
-    {f.__name__: f for f in (prices, years, names, check, wrong, real, filled, older, back, final, plan)}[sys.argv[1]](*sys.argv[2:])
+    {f.__name__: f for f in (prices, years, names, check, wrong, real, filled, account, record, older, back, final, plan)}[sys.argv[1]](*sys.argv[2:])

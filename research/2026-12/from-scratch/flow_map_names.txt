@@ -1,5 +1,5 @@
 each trade under the cause that carries most of its forecast; pairs with at least 20 trades since 2012
-   Tokyo, every day, USDJPY: 850 trades, won 58%, +71.7 risks | since 2021: 296, +30.1
+   Tokyo, every day, USDJPY: 849 trades, won 58%, +71.8 risks | since 2021: 296, +30.1
    London, stocks yesterday, GBPUSD: 601 trades, won 55%, +42.2 risks | since 2021: 180, +14.5
    Frankfurt, every day, EURUSD: 1531 trades, won 52%, +35.7 risks | since 2021: 6, +1.7
    London, stocks, days 2 to 5, AUDJPY: 256 trades, won 58%, +35.1 risks | since 2021: 138, +17.2

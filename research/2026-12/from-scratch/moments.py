@@ -7,7 +7,7 @@ London: EURUSD against the rush into the fix of 16:00 (fix_burst.py), two hours
 Sunday: EURUSD, GBPUSD, AUDUSD, USDJPY against the gap of the weekend (weekend_gap.py), one hour
 Morning: the same four against a rush into 07:50 London, ten minutes before London opens, when it goes where Asia went, one hour
 MonthIn, MonthBack: EURUSD, GBPUSD, AUDUSD on the last open day of the month, bought at 15:00 London when US stocks rose at least 1% in the month, sold when they
-        fell, turned at 16:02 when the window of the fix has closed, closed at 18:00 (month_hour.py)
+        fell, turned at 16:02, half a minute before the window of the fix closes, closed at 18:00 (month_hour.py)
 
 python3 moments.py fills <fills.csv> [index cache of month_end.py, for the month end]
 python3 moments.py account <fills.csv> [first year] [last year] [moments, TokyoAsked,London,Sunday when not said]
