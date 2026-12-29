@@ -1,0 +1,24 @@
+approved by the owner: «Δοκίμασε ό,τι θέλεις. Έχεις το ελεύθερο.», 29/12/2026 09:08, answering whether 2025-2026 may be opened once for the map and for Tokyo as they are
+   EURUSD: last price 11/12/2026 16:50, five minutes with a price by month from 5759 to 6624, in the last month 2507
+   GBPUSD: last price 11/12/2026 16:54, five minutes with a price by month from 5759 to 6613, in the last month 2502
+   AUDUSD: last price 11/12/2026 17:16, five minutes with a price by month from 5756 to 6622, in the last month 2512
+   NZDUSD: last price 11/12/2026 17:27, five minutes with a price by month from 5759 to 6623, in the last month 2514
+   USDJPY: last price 11/12/2026 21:59, five minutes with a price by month from 5759 to 6621, in the last month 2568
+   USDCHF: last price 11/12/2026 21:59, five minutes with a price by month from 5757 to 6622, in the last month 2564
+   USDCAD: last price 11/12/2026 18:12, five minutes with a price by month from 5758 to 6623, in the last month 2519
+   S&P 500: 489 closes that moved, the last on 28/12/2026; judged until 11/12/2026
+   744 trades chosen: 639 at real bid and ask, 105 after the last quotes (28/08/2026) and 0 without a quote at assumed costs
+   the map: 2025-2026: 372 a year, won 53%, +0.091 risks each (t +3.6), Sharpe +2.38
+   risks won by year: 2025 +32, 2026 +35
+      744 trades, a month at 1% per trade +2.81%, worst -1.1%, months up 96% -> PROVEN
+   Tokyo with its two questions: 2025-2026: 72 a year, won 46%, -0.026 risks each (t -0.4), Sharpe -0.32
+   risks won by year: 2025 +0, 2026 -4
+      143 trades, a month at 1% per trade -0.19%, worst -4.0%, months up 50% -> STOP
+   both in one account: 2025-2026: 405 a year, won 52%, +0.080 risks each (t +3.3), Sharpe +2.25
+   risks won by year: 2025 +31, 2026 +33
+      810 trades, a month at 1% per trade +2.68%, worst -1.7%, months up 92% -> PROVEN
+   the map, place Frankfurt: 2025-2026: 18 a year, won 46%, -0.096 risks each (t -1.0), Sharpe -0.74
+   the map, place London: 2025-2026: 206 a year, won 54%, +0.115 risks each (t +3.1), Sharpe +2.05
+   the map, place Tokyo: 2025-2026: 148 a year, won 52%, +0.080 risks each (t +2.0), Sharpe +1.54
+   the map, real False: 2025-2026: 52 a year, won 56%, +0.049 risks each (t +0.8), Sharpe +0.57
+   the map, real True: 2025-2026: 320 a year, won 52%, +0.098 risks each (t +3.5), Sharpe +2.31
