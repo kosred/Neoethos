@@ -269,12 +269,13 @@ def account(folder, euros, risk, step=0.01):
 
 
 def record(folder, target):
-    """What was chosen and what it became, in basis points and risks: `net` at middle prices with the assumed costs, `filled` at real bid and ask where there are quotes. No prices."""
+    """What was chosen and what it became, in basis points: `net` at middle prices with the assumed costs, `filled` at real bid and ask where there are quotes, and `left`, the minute of the clock
+    at which that one really ended. No prices."""
     money, key = load(folder), ["place", "pair", "day"]
     x = causes(DAYS, money, stocks(folder))
     t = pd.concat([stretches(place, money, x, months(2005, 2024), COST) for place in PLACES])
     t = t[t["day"].dt.year >= SPANS[0][0]]
-    done = pd.read_csv(Path(folder) / "fills.csv", parse_dates=["day"])[key + ["filled", "stopped", "spread"]]
+    done = pd.read_csv(Path(folder) / "fills.csv", parse_dates=["day"]).assign(left=lambda f: f["start"] + (f["left"] - f["from"]) / 60)[key + ["filled", "stopped", "spread", "left"]]
     t = t.merge(one_account(t)[key].assign(taken=1), "left", key).fillna({"taken": 0}).astype({"taken": int}).merge(done, "left", key)
     t.sort_values(["day", "place", "pair"]).to_csv(target, index=False, float_format="%.3f")
     print(f"{len(t)} stretches, {t['taken'].sum()} taken, {t['net'].isna().sum()} without a price at the end, {t['filled'].notna().sum()} at real bid and ask")
