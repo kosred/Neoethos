@@ -1,0 +1,4 @@
+2005 to 2011, minute prices of another source, assumed costs, no stop
+   London, EURUSD against the rush: before costs -0.66 (t -0.5), won 47%, years up 2 of 7 -> DOES NOT HOLD (after costs -1.61, t -1.13, 420 trades)
+   Sunday, the way back in an hour by the size of the gap, before costs: 0 to 5 pips +0.03 (t +0.1) of 372, 5 to 10 pips +1.28 (t +1.7) of 310, 10 to 20 pips +1.15 (t +1.5) of 318, 20 to 40 pips +4.39 (t +4.3) of 227, 40 to 999 pips +4.00 (t +1.2) of 130
+   Sunday, gaps over 10 pips: before costs +2.70 (t +3.1), won 48%, years up 2 of 7 -> DOES NOT HOLD (after costs -1.25, t -1.42, 697 trades)
