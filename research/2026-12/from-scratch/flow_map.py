@@ -2,7 +2,7 @@
 how much and which way depends on things that are known when the day begins: the date, the payment days, the month end, what US stocks and the dollar did. The map learns from
 the months before what each of these causes does to each currency in every five minutes, and each day trades the stretch in which it expects more than the costs. See PREREG_flow_map.md.
 
-python3 flow_map.py prices <folder>                      the first middle price of every five minutes, 2005 to 2024 (needs `pip install holidays`)
+python3 flow_map.py prices <folder> [last month]         the first middle price of every five minutes, 2005 to 2024 or to a later month for `plan` (needs `pip install holidays`)
 python3 flow_map.py years <folder>                       every month from 2012 on, forecast from the months before it; writes <folder>/trades.csv
 python3 flow_map.py names <folder>                       the strategies in it: which cause, which pair, at which fix
 python3 flow_map.py check <folder>                       cuts the prices where the trading begins, learns again and compares: does the map look ahead?
@@ -31,10 +31,10 @@ FEE = {"EUR": 0.58, "GBP": 0.49, "AUD": 0.92, "NZD": 0.98, "USD": 0.65, "CHF": 0
 DAYS = pd.bdate_range("2000-01-03", "2024-12-31")
 
 
-def prices(folder):
+def prices(folder, last="2024-12"):
     for pair in LEGS.values():
-        ms, price = minutes([pair], "2005-01", "2024-12")[pair]
-        np.save(Path(folder) / f"{pair}.npy", marks(ms // 1000, price, "2024-12-31"))
+        ms, price = minutes([pair], "2005-01", last, sealed=last <= "2024-12")[pair]
+        np.save(Path(folder) / f"{pair}.npy", marks(ms // 1000, price, pd.Period(last, "M").end_time.normalize()))
         print(pair, len(ms), flush=True)
 
 

@@ -5,7 +5,7 @@ python flow_demo.py            says what it would do and sends nothing
 python flow_demo.py --demo     trades on the demo account that is open in MetaTrader 5 (the button "Algo Trading" must be on)
 
 Three times a day it looks at what is known, decides, enters on the minute and, above all, leaves on the minute. Every order is written to flow_demo_trades.csv.
-It needs what the map has learned for the month (plans/plan_2027-01.npz from `flow_map.py plan`); without a file for the month it uses the last one and says so.
+It needs what the map has learned for the month (plans/plan_2027-01.npz from `flow_map.py plan`): it fetches the file of a new month by itself, and uses the last one when there is none.
 An empty file with the name STOP beside the program closes everything and ends it."""
 import csv
 import datetime as dt
@@ -13,6 +13,7 @@ import json
 import sys
 import tempfile
 import time
+import urllib.request
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -24,11 +25,12 @@ from flow_core import COST, FIX, LEGS, ORIGIN, PLACES, STOP, causes, choose, mar
 from month_end import closes
 
 HERE = Path(__file__).resolve().parent
+PLANS = "https://raw.githubusercontent.com/kosred/Neoethos/claude/research-experiments-2026-12/research/2026-12/from-scratch/plans/"
 RISK, MOST = 0.5, 2.0  # percent of the account that one stop costs, and all open stops together
 MAGIC, DEVIATION = 20270101, 20  # our own orders, and the points a price may move while the order travels
 HISTORY, LEAST_DAYS = 95_000, 300  # five-minute candles to ask for, and the weekdays that the causes need
 NY, BEFORE = ZoneInfo("America/New_York"), 90  # seconds before a place opens at which it decides
-COLUMNS = ["day", "place", "pair", "side", "why", "planned_start", "planned_end", "hope_bp", "stop_bp", "volume", "asked", "filled", "entered", "spread_in_bp", "left_at", "left", "spread_out_bp", "how", "result_bp", "risks", "money", "commission", "swap"]
+COLUMNS = ["day", "place", "pair", "side", "why", "planned_start", "planned_end", "hope_bp", "stop_bp", "volume", "asked", "filled", "entered", "spread_in_bp", "left_at", "left_asked", "left", "spread_out_bp", "how", "result_bp", "risks", "money", "commission", "swap"]
 
 
 class Clock:
@@ -113,6 +115,13 @@ class Demo:
 
     def plan(self, today):
         file = self.plans / f"plan_{today:%Y-%m}.npz"
+        if not file.exists():
+            try:
+                body = urllib.request.urlopen(PLANS + file.name, timeout=20).read()
+                file.write_bytes(body)
+                self.say(f"new plan: {file.name}")
+            except OSError as error:
+                self.say(f"{file.name} cannot be fetched: {error}")
         if not file.exists():
             older = sorted(self.plans.glob("plan_*.npz"))
             if not older:
@@ -199,13 +208,14 @@ class Demo:
                 return self.say(f"{name} IS STILL OPEN, close it by hand (ticket {ticket})")
         else:
             how = "stop"
+        left_at, ahead = self.clock.now(), round((self.mt5.symbol_info_tick(name).time - self.clock.now()) / 1800) * 1800
         self.clock.sleep(1)
         deals = [d for d in self.mt5.history_deals_get(position=ticket) or []]
         out = [d for d in deals if d.entry != self.mt5.DEAL_ENTRY_IN]
         price = out[-1].price if out else (bid if side > 0 else ask)
         result = side * np.log(price / t["filled"]) * 1e4
         sums = {k: sum(getattr(d, k) for d in deals) for k in ("profit", "commission", "swap")}
-        row = {**{k: t.get(k) for k in COLUMNS}, "left_at": out[-1].time if out else self.clock.now(), "left": price, "spread_out_bp": np.log(ask / bid) * 1e4, "how": how, "result_bp": result, "risks": result / t["stop_bp"],
+        row = {**{k: t.get(k) for k in COLUMNS}, "left_at": out[-1].time - ahead if out and how == "stop" else left_at, "left_asked": bid if side > 0 else ask, "left": price, "spread_out_bp": np.log(ask / bid) * 1e4, "how": how, "result_bp": result, "risks": result / t["stop_bp"],
                "money": sums["profit"], "commission": sums["commission"], "swap": sums["swap"]}
         new = not self.log.exists()
         with self.log.open("a", newline="", encoding="utf-8") as f:
