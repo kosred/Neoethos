@@ -103,22 +103,22 @@ def years(folder, cache):
         tell(f"{abs(off)} open days {'before' if off < 0 else 'after'}", moves(other, x, prices)[lambda g: g["change"].abs() >= LEAST])
 
 
-def minutes(pairs, first, last):
-    """The first price of every minute, from the monthly files of another source than the rest of this folder: {pair: (ms, price)}. Never after 2024."""
+def minutes(pairs, first, last, columns=("open",)):
+    """Middle prices of every minute, from the monthly files of another source than the rest of this folder: {pair: (ms, open, ...)}. Never after 2024."""
     assert last <= "2024-12"
 
     def fetch(job):
         pair, month = job
         with tempfile.NamedTemporaryFile(suffix=".parquet") as f:
             if subprocess.run(["curl", "-sSfL", "--retry", "4", "-m", "300", "-o", f.name, SOURCE.format(pair, f"{month.start_time:%Y-%m-%d}", f"{month.end_time:%Y-%m-%d}")], capture_output=True).returncode:
-                return pd.DataFrame({"time": [], "open": []})
-            return pd.read_parquet(f.name, columns=["time", "open"])
+                return pd.DataFrame({c: [] for c in ("time", *columns)})
+            return pd.read_parquet(f.name, columns=["time", *columns])
 
     found = {}
     for pair in pairs:
         with ThreadPoolExecutor(6) as pool:
             z = pd.concat(pool.map(fetch, [(pair, m) for m in pd.period_range(first, last, freq="M")])).drop_duplicates("time").sort_values("time")
-        found[pair] = z["time"].to_numpy(np.int64) * 1000, z["open"].to_numpy()
+        found[pair] = z["time"].to_numpy(np.int64) * 1000, *(z[c].to_numpy() for c in columns)
     return found
 
 
