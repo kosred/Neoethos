@@ -9,7 +9,8 @@ python3 flow_map.py check <folder>                       cuts the prices where t
 python3 flow_map.py wrong <folder>                       the same map with the causes of other days
 python3 flow_map.py real <folder>                        the trades of `years` at real bid and ask, with their stops, 2016 to 2024
 python3 flow_map.py older <folder> <folder with <pair>.parquet of huggingface.co/datasets/elthariel/histdata_fx_1m>     adds 2000 to 2004
-python3 flow_map.py back <folder> [first year]           the map run backwards in time, 2024 first; from 2000 when `older` has been run"""
+python3 flow_map.py back <folder> [first year]           the map run backwards in time, 2024 first; from 2000 when `older` has been run
+python3 flow_map.py final <folder> <the owner's words> [first year] [last month of prices] [last month of quotes]      the one look at 2025 and 2026"""
 import datetime as dt
 import sys
 from pathlib import Path
@@ -20,7 +21,7 @@ import pandas as pd
 
 from fix_burst import by_week
 from fix_quotes import collect
-from moments import mirror, settlement_days
+from moments import STOP as TOKYO_STOP, chosen, fills as tokyo_fills, mirror, settlement_days
 from month_end import closes
 from month_hour import minutes, month_ends, open_days
 from weekend_gap import early
@@ -38,7 +39,7 @@ DAYS = pd.bdate_range("2000-01-03", "2024-12-31")
 
 def marks(sec, price, last):
     """The first price at or after every five minutes since 2000, empty when there is none within them; basis points of the logarithm."""
-    out, k = np.full(int((pd.Timestamp(last, tz="UTC").timestamp() - ORIGIN) // 300) + 289, np.nan), ((sec - ORIGIN) // 300).astype(int)
+    out, k = np.full(int((pd.Timestamp(last).tz_localize("UTC").timestamp() - ORIGIN) // 300) + 289, np.nan), ((sec - ORIGIN) // 300).astype(int)
     first = np.unique(k, return_index=True)[1]
     out[k[first]] = np.log(price[first]) * 1e4
     return out
@@ -70,7 +71,7 @@ def load(folder):
 
 def stocks(folder):
     """The logarithm of the S&P 500's close, the last one known on each weekday."""
-    close = pd.Series(closes(Path(folder), "^GSPC", dt.date(1999, 1, 4), dt.date(2024, 12, 31)))
+    close = pd.Series(closes(Path(folder), "^GSPC", dt.date(1999, 1, 4), DAYS[-1].date()))
     return np.log(close.set_axis(pd.DatetimeIndex(close.index))).reindex(DAYS, method="ffill")
 
 
@@ -255,10 +256,10 @@ def wrong(folder, tries=5):
         tell(f"causes of other days, draw {n + 1}", t[t["day"].dt.year >= 2012], SPANS)
 
 
-def real(folder):
-    """The same trades filled at bid and ask one second after their marks, stop included. What ends at the London fix ends at 16:02, when its window has closed."""
-    t = pd.read_csv(Path(folder) / "trades.csv", parse_dates=["day"])
-    t = t[t["day"].dt.year >= 2016]
+def fill(t):
+    """What collect() should do with each month of quotes, and the rows it fills: the trades at bid and ask one second after their marks, stop included.
+    What ends at the London fix ends at 16:02, when its window has closed."""
+    t = t.copy()
     zone = t["place"].map({k: v[0] for k, v in PLACES.items()})
     start = np.array([d.tz_localize(z).timestamp() for d, z in zip(t["day"], zone)])
     t["from"], t["to"] = start + t["start"] * 60 + 1, start + t["end"] * 60 + np.where((t["place"] == "London") & (t["end"] == 16 * 60), 120, 1)
@@ -280,6 +281,12 @@ def real(folder):
             filled = (way[hit[0]] if len(hit) else way[-1]) - FEE[pair[:3]]
             rows.append(r | {"filled": filled, "stopped": len(hit) > 0, "spread": (ask[i] - bid[i] + ask[j] - bid[j]) / into * 5e3, "risk": filled / (STOP * r["swing"])})
 
+    return also, rows
+
+
+def real(folder):
+    t = pd.read_csv(Path(folder) / "trades.csv", parse_dates=["day"])
+    also, rows = fill(t[t["day"].dt.year >= 2016])
     early(also, "2016-01", "2024-12")  # has every month of EURUSD and GBPUSD
     collect("/dev/null", also, pairs=[f"{pair[:3]}_{pair[3:]}".lower() for pair in list(COST)[2:]])
     pd.DataFrame(rows).to_csv(Path(folder) / "fills.csv", index=False)
@@ -309,5 +316,39 @@ def back(folder, first=2005):
         tell(name, g, spans)
 
 
+def final(folder, approval, first=2025, last="2026-12", quotes="2026-08"):
+    """One look, once. The map and the two questions of Tokyo (moments.py), each alone and both in one account, against the rule of PREREG_flow_map.md."""
+    global DAYS
+    first, end, new = int(first), pd.Period(last, "M").end_time.normalize(), Path(folder) / "final"
+    new.mkdir(exist_ok=True)
+    print(f"approved by the owner: {approval}")
+    DAYS, cut = pd.bdate_range(DAYS[0], end), int((pd.Timestamp(first, 1, 1, tz="UTC").timestamp() - ORIGIN) // 300)
+    for pair in LEGS.values():
+        ms, price = minutes([pair], f"{first}-01", last, sealed=False)[pair]
+        whole = marks(ms // 1000, price, end)
+        whole[:cut] = np.load(Path(folder) / f"{pair}.npy")[:cut]
+        np.save(new / f"{pair}.npy", whole)
+    t = bucket(new, load(new), list(range(2005, end.year + 1)))
+    t = t[t["day"].dt.year >= first]
+    also, rows = fill(t)
+    collect("/dev/null", also, pairs=[f"{pair[:3]}_{pair[3:]}".lower() for pair in COST], months=(f"{first}-01", quotes), sealed=False)
+    done = pd.DataFrame(rows)
+    # After the last month with quotes the costs are the assumed ones
+    t = pd.concat([done, t[t["day"] > pd.Period(quotes, "M").end_time]]).sort_values("day", kind="stable")
+    t.to_csv(new / "fills.csv", index=False)
+    tokyo_fills(new / "tokyo.csv", None, f"{first - 1}-12", quotes, sealed=False)
+    tokyo = chosen(new / "tokyo.csv", first, end.year, ("TokyoAsked",))
+    tokyo = pd.DataFrame({"day": pd.to_datetime(tokyo["day"]), "risk": tokyo["pips"] / TOKYO_STOP, "place": "Tokyo, two questions"})
+    span = ((first, end.year),)
+    for name, g in (("the map", t), ("Tokyo with its two questions", tokyo), ("both in one account", pd.concat([t, tokyo]).sort_values("day", kind="stable"))):
+        tell(name, g, span)
+        by_year(g)
+        m, z = by_week(g["risk"].to_numpy(), ((g["day"] - DAYS[0]).dt.days // 7).to_numpy())
+        month = g.groupby(g["day"].dt.to_period("M"))["risk"].sum()
+        print(f"      a month at 1% per trade {month.mean():+.2f}%, worst {month.min():+.1f}%, months up {(month > 0).mean():.0%} -> {'STOP' if m <= 0 else 'PROVEN' if z >= 2 else 'GOES ON, on a demo account'}")
+    for name, g in t.groupby("place"):
+        tell(f"the map, {name}", g, span)
+
+
 if __name__ == "__main__":
-    {f.__name__: f for f in (prices, years, names, check, wrong, real, filled, older, back)}[sys.argv[1]](*sys.argv[2:])
+    {f.__name__: f for f in (prices, years, names, check, wrong, real, filled, older, back, final)}[sys.argv[1]](*sys.argv[2:])

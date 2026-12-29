@@ -43,7 +43,7 @@ def settlement_days(first, last):
     return days
 
 
-def fills(target, cache=None, first="2016-01", last="2024-12"):
+def fills(target, cache=None, first="2016-01", last="2024-12", sealed=True):
     rows, seen, bank, pushed = [], set(), settlement_days(int(first[:4]), int(last[:4])), {}
     if cache:
         days = open_days(int(first[:4]) - 1, int(last[:4]))
@@ -98,8 +98,9 @@ def fills(target, cache=None, first="2016-01", last="2024-12"):
                 trade("Tokyo", day, 1, opening, turn, night=night)
                 trade("Tokyo", day, -1, turn, close, night=night)
 
-    early(also, first, last)
-    collect("/dev/null", also)
+    if sealed:
+        early(also, first, last)
+    collect("/dev/null", also, **({} if sealed else {"months": (first, last), "pairs": ["usd_jpy"], "sealed": False}))
     pd.DataFrame(rows).to_csv(target, index=False)
 
 

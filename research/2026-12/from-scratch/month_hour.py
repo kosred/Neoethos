@@ -103,9 +103,10 @@ def years(folder, cache):
         tell(f"{abs(off)} open days {'before' if off < 0 else 'after'}", moves(other, x, prices)[lambda g: g["change"].abs() >= LEAST])
 
 
-def minutes(pairs, first, last, columns=("open",)):
-    """Middle prices of every minute, from the monthly files of another source than the rest of this folder: {pair: (ms, open, ...)}. Never after 2024."""
-    assert last <= "2024-12"
+def minutes(pairs, first, last, columns=("open",), sealed=True):
+    """Middle prices of every minute, from the monthly files of another source than the rest of this folder: {pair: (ms, open, ...)}. Never after 2024,
+    unless the one look at 2025 and 2026 that the owner approved asks for them."""
+    assert last <= "2024-12" or not sealed
 
     def fetch(job):
         pair, month = job

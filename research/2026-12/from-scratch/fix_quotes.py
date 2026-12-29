@@ -51,19 +51,19 @@ def fills(sec, bid, ask, when):
     return out
 
 
-def collect(target, also=lambda *quotes: None, sizes=False, pairs=PAIRS):
+def collect(target, also=lambda *quotes: None, sizes=False, pairs=PAIRS, months=("2020-04", "2024-12"), sealed=True):
     """`also` sees every month of quotes too, so other tests need no second download.
-    With `sizes` it also gets the amounts offered at bid and ask."""
+    With `sizes` it also gets the amounts offered at bid and ask. Nothing after 2024 unless `sealed` is taken away on purpose."""
     columns = ["bid", "ask"] + ["bid_volume", "ask_volume"] * sizes
     rows = []
     for pair in pairs:
         kept = None
-        for month in pd.period_range("2020-04", "2024-12", freq="M"):
+        for month in pd.period_range(*months, freq="M"):
             with tempfile.NamedTemporaryFile(suffix=".parquet") as f:
                 subprocess.run(["curl", "-sSfL", "--retry", "4", "-m", "300", "-o", f.name, f"{SOURCE}/{pair}/{month.year}_{month.month:02d}.parquet"], check=True)
                 ticks = pd.read_parquet(f.name, columns=columns)
             ticks = ticks[(ticks.bid > 0) & (ticks.ask >= ticks.bid)].sort_index(kind="stable")
-            assert ticks.index[-1] < pd.Timestamp("2025-01-01")
+            assert ticks.index[-1] < pd.Timestamp("2025-01-01") or not sealed
             # The first evening of a month is in the file before it.
             joined = pd.concat([kept, ticks]) if kept is not None else ticks
             kept = ticks[ticks.index >= ticks.index[-1] - pd.Timedelta(days=4)]
