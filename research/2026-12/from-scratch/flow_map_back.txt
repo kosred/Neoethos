@@ -1,6 +1,6 @@
 the map run backwards: every month forecast from the months after it
-   all: 2005-2008: 1170 a year, won 52%, +0.033 risks each (t +3.4), Sharpe +1.81 | 2009-2012: 661 a year, won 58%, +0.089 risks each (t +8.2), Sharpe +4.33 | 2013-2017: 363 a year, won 56%, +0.112 risks each (t +6.6), Sharpe +2.90
-   risks won by year: 2005 +56, 2006 +10, 2007 +20, 2008 +70, 2009 +79, 2010 +53, 2011 +56, 2012 +48, 2013 +44, 2014 +16, 2015 +61, 2016 +58, 2017 +23
-   Frankfurt: 2005-2008: 323 a year, won 50%, +0.003 risks each (t +0.2), Sharpe +0.10 | 2009-2012: 164 a year, won 59%, +0.070 risks each (t +4.0), Sharpe +2.04 | 2013-2017: 47 a year, won 55%, +0.016 risks each (t +0.4), Sharpe +0.22
-   London: 2005-2008: 392 a year, won 52%, +0.041 risks each (t +2.3), Sharpe +1.25 | 2009-2012: 275 a year, won 56%, +0.087 risks each (t +4.8), Sharpe +2.40 | 2013-2017: 218 a year, won 56%, +0.135 risks each (t +5.6), Sharpe +2.48
-   Tokyo: 2005-2008: 455 a year, won 53%, +0.048 risks each (t +3.3), Sharpe +1.63 | 2009-2012: 222 a year, won 59%, +0.106 risks each (t +6.3), Sharpe +2.85 | 2013-2017: 97 a year, won 57%, +0.106 risks each (t +3.9), Sharpe +1.72
+   all: 2005-2008: 1156 a year, won 52%, +0.027 risks each (t +2.8), Sharpe +1.47 | 2009-2012: 661 a year, won 58%, +0.082 risks each (t +7.4), Sharpe +4.07 | 2013-2017: 362 a year, won 56%, +0.107 risks each (t +6.6), Sharpe +2.82
+   risks won by year: 2005 +55, 2006 +4, 2007 +11, 2008 +53, 2009 +79, 2010 +39, 2011 +54, 2012 +45, 2013 +41, 2014 +17, 2015 +58, 2016 +56, 2017 +23
+   Frankfurt: 2005-2008: 319 a year, won 50%, -0.007 risks each (t -0.5), Sharpe -0.23 | 2009-2012: 165 a year, won 59%, +0.072 risks each (t +4.2), Sharpe +2.11 | 2013-2017: 47 a year, won 55%, +0.014 risks each (t +0.4), Sharpe +0.19
+   London: 2005-2008: 385 a year, won 51%, +0.035 risks each (t +2.0), Sharpe +1.05 | 2009-2012: 274 a year, won 56%, +0.082 risks each (t +4.5), Sharpe +2.28 | 2013-2017: 217 a year, won 56%, +0.133 risks each (t +5.8), Sharpe +2.47
+   Tokyo: 2005-2008: 452 a year, won 54%, +0.043 risks each (t +3.0), Sharpe +1.48 | 2009-2012: 222 a year, won 59%, +0.090 risks each (t +5.1), Sharpe +2.41 | 2013-2017: 97 a year, won 56%, +0.095 risks each (t +3.5), Sharpe +1.57

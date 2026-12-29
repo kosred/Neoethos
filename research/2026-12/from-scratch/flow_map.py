@@ -31,7 +31,7 @@ PLACES = {"Tokyo": ("Asia/Tokyo", 9 * 60, 16 * 60), "Frankfurt": ("Europe/London
 # Round trip in basis points: median spread at these hours in 2016 to 2024 and 6.5 dollars per lot. Only pairs with real quotes are traded
 COST = {"EURUSD": 0.85, "GBPUSD": 1.15, "AUDUSD": 2.35, "NZDUSD": 2.6, "USDJPY": 1.05, "EURJPY": 1.4, "GBPJPY": 1.7, "AUDJPY": 1.75, "CHFJPY": 2.0}
 FEE = {"EUR": 0.58, "GBP": 0.49, "AUD": 0.92, "NZD": 0.98, "USD": 0.65, "CHF": 0.62}  # the 6.5 dollars, in basis points of the first currency
-SHORTEST, LONGEST, STOP = 3, 24, 2  # five-minute steps, and the stop in usual swings of the stretch
+SHORTEST, LONGEST, STOP = 3, 24, 2  # five-minute steps, and the stop in usual swings: the usual five minutes of that place in the last 60 days, times the root of the length
 MEMORY = 5  # years until what was seen counts half
 FIRST, RECORD, SHARE = 60, 24, 0.4  # months before the first forecast, months until there is a record of them, how much of a forecast is believed until then
 ORIGIN = pd.Timestamp("2000-01-01", tz="UTC").timestamp()
@@ -94,14 +94,15 @@ def causes(money, shares):
     open_, shut = open_days(years[0], years[-1]), {name: np.isin(dates, list(calendar)) for name, calendar in (
         ("New York", holidays.financial_holidays("NYSE", years=years)), ("London", holidays.country_holidays("GB", subdiv="ENG", years=years)), ("Tokyo", holidays.country_holidays("JP", years=years)))}
     end = open_.searchsorted(month_ends(open_))
-    near = {off: DAYS.isin(open_[np.clip(end + off, 0, len(open_) - 1)]) * 1.0 for off in range(-3, 4)}
+    near = {off: DAYS.isin(open_[[k for k in end + off if 0 <= k < len(open_)]]) * 1.0 for off in range(-3, 4)}
     x |= {"payment day in Tokyo": paid, "payment day, last week": paid & (DAYS.day >= 25)} | {f"month end {off:+d}": flag for off, flag in near.items()}
     x |= {"month end +0 of a quarter": near[0] * (DAYS.month % 3 == 0), "third Friday": (DAYS.dayofweek == 4) & (DAYS.day > 14) & (DAYS.day < 22)}
     x["middle of the month"] = DAYS.isin(pd.Series(open_, open_).groupby([open_.year, open_.month]).agg(lambda d: d.iloc[np.argmin(np.abs(d.dt.day - 15))]))
     x |= {"New York is closed": shut["New York"], "London alone is closed": shut["London"] & ~shut["New York"], "Tokyo is closed": shut["Tokyo"]}
     x["the day before New York is closed"] = np.r_[shut["New York"][1:], False] & ~shut["New York"]
     usual = lambda move: (move / move.abs().rolling(250, min_periods=60).mean().shift(1)).clip(-4, 4).shift(1).fillna(0.0).to_numpy()
-    dollar = -pd.DataFrame({c: at(p, "America/New_York", 16 * 60 + 40)[:, 0] for c, p in money.items()}, DAYS).diff().mean(axis=1).fillna(0.0).cumsum()
+    change = -pd.DataFrame({c: at(p, "America/New_York", 16 * 60 + 40)[:, 0] for c, p in money.items()}, DAYS).diff().mean(axis=1)
+    dollar = change.fillna(0.0).where(change.notna().cummax()).cumsum()
     for name, price in (("stocks", shares), ("dollar", dollar)):
         x |= {f"{name} yesterday": usual(price.diff()), f"{name}, days 2 to 5": usual(price.shift(1).diff(4)), f"{name}, month": usual(price.diff(20))}
     x |= {"stocks, month, at month end -1": x["stocks, month"] * near[-1], "stocks, month, at month end +0": x["stocks, month"] * near[0], "stocks yesterday, at month end +0": x["stocks yesterday"] * near[0]}
@@ -135,7 +136,7 @@ def months(first, last):
 def forecasts(x, moves, order):
     """Every month from those that come before it in `order`, times the share of the earlier forecasts that came true around that minute; and what it learned for each month."""
     month, seen, told, learned = (DAYS.year * 12 + DAYS.month).to_numpy(), np.nan_to_num(moves), np.full(moves.shape, np.nan), {}
-    both, mine = np.zeros((2, moves.shape[1]))
+    order, (both, mine) = [m for m in order if m in set(month)], np.zeros((2, moves.shape[1]))
     for n, m in enumerate(order[FIRST:]):
         known, now = np.isin(month, order[: FIRST + n]), month == m
         age = np.abs((DAYS[known] - DAYS[now][0 if order[0] < m else -1]).days.to_numpy()) / 365.25
@@ -153,7 +154,8 @@ def forecasts(x, moves, order):
 
 
 def stretches(place, money, x, order, pairs):
-    """One stretch per day and pair, the one that promises most after costs for its length, when it promises anything."""
+    """One stretch per day and pair, the one that promises most after costs for the risk of its length (its root), when it promises anything.
+    The stop is looked at every five minutes and filled at the price of that minute; `fill` looks at every quote."""
     zone, start, stop = PLACES[place]
     clock = np.arange(start, stop + 1, 5)
     path = np.stack([at(p, zone, clock) for p in money.values()], 2)
@@ -170,7 +172,9 @@ def stretches(place, money, x, order, pairs):
         day = np.flatnonzero((flat[np.arange(len(DAYS)), best] > 0) & np.isfinite(swing))
         i, h = best[day] // worth.shape[2], best[day] % worth.shape[2] + SHORTEST
         side = np.sign(told[day, i + h] - told[day, i])
-        price = leg(path, pair[:3]) - leg(path, pair[3:])
+        price, swing = leg(path, pair[:3]) - leg(path, pair[3:]), swing[day] * np.sqrt(h)
+        way = side[:, None] * (price[day[:, None], np.minimum(i[:, None] + np.arange(LONGEST + 1), (i + h)[:, None])] - price[day, i][:, None])
+        out = np.where((way <= -STOP * swing[:, None]).any(1), (way <= -STOP * swing[:, None]).argmax(1), LONGEST)
         why = np.empty(len(day), object)
         month = (DAYS.year * 12 + DAYS.month).to_numpy()[day]
         for m, effect in learned.items():
@@ -178,7 +182,7 @@ def stretches(place, money, x, order, pairs):
             g = np.flatnonzero(month == m)
             why[g] = x.columns[(side[g] * x.to_numpy()[day[g]].T * (part[:, (i + h)[g]] - part[:, i[g]])).argmax(0)]
         rows.append(pd.DataFrame({"place": place, "pair": pair, "day": DAYS[day], "start": clock[i], "end": clock[i + h], "side": side, "why": why, "hope": np.abs(told[day, i + h] - told[day, i]) - COST[pair],
-                                  "swing": swing[day] * np.sqrt(h), "net": side * (price[day, i + h] - price[day, i]) - COST[pair]}))
+                                  "swing": swing, "net": way[np.arange(len(day)), out] - COST[pair]}))
     return pd.concat(rows)
 
 
@@ -328,38 +332,68 @@ def back(folder, first=2005):
         tell(name, g, spans)
 
 
+def judge(name, t, span):
+    """The rule of PREREG_flow_map.md for one account."""
+    tell(name, t, span)
+    by_year(t)
+    m, z = by_week(t["risk"].to_numpy(), ((t["day"] - DAYS[0]).dt.days // 7).to_numpy())
+    month = t.groupby(t["day"].dt.to_period("M"))["risk"].sum()
+    said = "TOO FEW TO JUDGE" if len(t) < 30 else "STOP" if m <= 0 else "PROVEN" if z >= 2 else "GOES ON, on a demo account"
+    print(f"      {len(t)} trades, a month at 1% per trade {month.mean():+.2f}%, worst {month.min():+.1f}%, months up {(month > 0).mean():.0%} -> {said}")
+
+
+def beside(tokyo, t):
+    """The trades of Tokyo's two questions that do not open while the map already has a position in the same pair."""
+    held = t[(t["place"] == "Tokyo") & (t["pair"] == "USDJPY")].set_index("day")
+    start = np.where(tokyo["side"] > 0, 9 * 60, 9 * 60 + 55)
+    end = np.where(tokyo["side"] > 0, 9 * 60 + 55, 11 * 60)
+    free = [d not in held.index or not (held.at[d, "start"] < b and a < held.at[d, "end"]) for d, a, b in zip(tokyo["day"], start, end)]
+    return tokyo[free]
+
+
 def final(folder, approval, first=2025, last="2026-12", quotes="2026-08"):
-    """One look, once. The map and the two questions of Tokyo (moments.py), each alone and both in one account, against the rule of PREREG_flow_map.md."""
+    """One look, once. The map and the two questions of Tokyo (moments.py), each alone and both in one account, against the rule of PREREG_flow_map.md.
+    Everything about the data is said before anything about the result, and nothing is judged when prices are missing."""
     global DAYS
-    first, end, new = int(first), pd.Period(last, "M").end_time.normalize(), Path(folder) / "final"
-    new.mkdir(exist_ok=True)
+    first, end, new, old = int(first), pd.Period(last, "M").end_time.normalize(), Path(folder) / "final", DAYS
+    new.mkdir()  # stands only once: neither a second look nor files of an earlier one
     print(f"approved by the owner: {approval}")
     DAYS, cut = pd.bdate_range(DAYS[0], end), int((pd.Timestamp(first, 1, 1, tz="UTC").timestamp() - ORIGIN) // 300)
+    when = pd.to_datetime(ORIGIN + 300 * np.arange(cut, int((end.tz_localize("UTC").timestamp() - ORIGIN) // 300) + 288), unit="s")
+    until = []
     for pair in LEGS.values():
         ms, price = minutes([pair], f"{first}-01", last, sealed=False)[pair]
-        whole = marks(ms // 1000, price, end)
-        whole[:cut] = np.load(Path(folder) / f"{pair}.npy")[:cut]
+        whole, before = marks(ms // 1000, price, end), np.load(Path(folder) / f"{pair}.npy")
+        whole[:cut] = before[:cut]
         np.save(new / f"{pair}.npy", whole)
+        there = pd.Series(np.isfinite(whole[cut : cut + len(when)]), when.to_period("M")).groupby(level=0).sum()
+        until.append(pd.Timestamp(ms[-1], unit="ms"))
+        print(f"   {pair}: last price {until[-1]:%d/%m/%Y %H:%M}, five minutes with a price by month from {there.iloc[:-1].min()} to {there.iloc[:-1].max()}, in the last month {there.iloc[-1]}")
+        assert there.iloc[:-1].min() > 5000, "a month before the last one is missing or thin: nothing has been judged"
+    until = min(until).normalize()
+    shares = stocks(new)
+    print(f"   S&P 500: {shares.loc[f'{first}':until].diff().ne(0).sum()} closes that moved, the last on {shares.diff().ne(0)[::-1].idxmax():%d/%m/%Y}; judged until {until:%d/%m/%Y}")
     t = bucket(new, load(new), months(2005, end.year))
-    t = t[t["day"].dt.year >= first]
-    also, rows = fill(t)
+    t = t[(t["day"].dt.year >= first) & (t["day"] < until)].reset_index(drop=True)
+    also, rows = fill(t.assign(id=t.index))
     collect("/dev/null", also, pairs=[f"{pair[:3]}_{pair[3:]}".lower() for pair in COST], months=(f"{first}-01", quotes), sealed=False)
-    done = pd.DataFrame(rows)
-    # After the last month with quotes the costs are the assumed ones
-    t = pd.concat([done, t[t["day"] > pd.Period(quotes, "M").end_time]]).sort_values("day", kind="stable")
-    t.to_csv(new / "fills.csv", index=False)
+    done = pd.DataFrame(rows).set_index("id")
+    t["real"] = t.index.isin(done.index)
+    t.loc[done.index, "risk"] = done["risk"]
+    late = t["day"] > done["day"].max()
+    print(f"   {len(t)} trades chosen: {t['real'].sum()} at real bid and ask, {(~t['real'] & late).sum()} after the last quotes ({done['day'].max():%d/%m/%Y}) and {(~t['real'] & ~late).sum()} without a quote at assumed costs")
+    t.to_csv(new / "trades.csv", index=False)
     tokyo_fills(new / "tokyo.csv", None, f"{first - 1}-12", quotes, sealed=False)
     tokyo = chosen(new / "tokyo.csv", first, end.year, ("TokyoAsked",))
-    tokyo = pd.DataFrame({"day": pd.to_datetime(tokyo["day"]), "risk": tokyo["pips"] / TOKYO_STOP, "place": "Tokyo, two questions"})
-    span = ((first, end.year),)
-    for name, g in (("the map", t), ("Tokyo with its two questions", tokyo), ("both in one account", pd.concat([t, tokyo]).sort_values("day", kind="stable"))):
-        tell(name, g, span)
-        by_year(g)
-        m, z = by_week(g["risk"].to_numpy(), ((g["day"] - DAYS[0]).dt.days // 7).to_numpy())
-        month = g.groupby(g["day"].dt.to_period("M"))["risk"].sum()
-        print(f"      a month at 1% per trade {month.mean():+.2f}%, worst {month.min():+.1f}%, months up {(month > 0).mean():.0%} -> {'STOP' if m <= 0 else 'PROVEN' if z >= 2 else 'GOES ON, on a demo account'}")
-    for name, g in t.groupby("place"):
-        tell(f"the map, {name}", g, span)
+    tokyo = pd.DataFrame({"day": pd.to_datetime(tokyo["day"]), "side": tokyo["side"], "risk": tokyo["pips"] / TOKYO_STOP, "place": "Tokyo, two questions"})
+    span = ((first, until.year),)
+    judge("the map", t, span)
+    judge("Tokyo with its two questions", tokyo, span)
+    judge("both in one account", pd.concat([t, beside(tokyo, t)]).sort_values("day", kind="stable"), span)
+    for what in ("place", "real"):
+        for name, g in t.groupby(what):
+            tell(f"the map, {what} {name}", g, span)
+    DAYS = old
 
 
 if __name__ == "__main__":

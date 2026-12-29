@@ -1,42 +1,40 @@
 each trade under the cause that carries most of its forecast; pairs with at least 20 trades since 2012
-   Tokyo, every day, USDJPY: 899 trades, won 58%, +78.5 risks | since 2021: 315, +29.8
-   Tokyo, stocks yesterday, USDJPY: 300 trades, won 58%, +42.9 risks | since 2021: 109, +2.3
-   London, stocks yesterday, GBPUSD: 617 trades, won 54%, +39.4 risks | since 2021: 189, +13.2
-   Frankfurt, every day, EURUSD: 1550 trades, won 52%, +37.8 risks | since 2021: 11, +1.6
-   London, stocks yesterday, AUDJPY: 409 trades, won 53%, +32.6 risks | since 2021: 174, +9.6
-   London, stocks, days 2 to 5, AUDJPY: 265 trades, won 57%, +29.1 risks | since 2021: 140, +16.5
-   Tokyo, stocks yesterday, EURJPY: 208 trades, won 58%, +27.8 risks | since 2021: 66, +8.0
-   London, month end -2, EURUSD: 113 trades, won 62%, +27.0 risks | since 2021: 31, +8.0
-   London, stocks, month, at month end +0, GBPJPY: 46 trades, won 74%, +24.8 risks | since 2021: 18, -0.5
-   London, stocks, month, at month end +0, AUDJPY: 46 trades, won 67%, +17.6 risks | since 2021: 14, +0.6
-   London, stocks, month, at month end +0, GBPUSD: 60 trades, won 58%, +17.1 risks | since 2021: 22, -0.5
-   London, month end +0, GBPUSD: 28 trades, won 79%, +16.0 risks | since 2021: 6, -0.3
-   Frankfurt, month end -2, EURUSD: 79 trades, won 65%, +11.6 risks | since 2021: 47, +6.1
-   Frankfurt, stocks, month, at month end +0, EURUSD: 37 trades, won 51%, +9.4 risks | since 2021: 15, +5.4
-   London, stocks, month, at month end +0, NZDUSD: 26 trades, won 62%, +7.7 risks | since 2021: 9, +1.5
-   London, stocks, month, at month end +0, AUDUSD: 24 trades, won 54%, +7.0 risks | since 2021: 7, -2.1
-   London, month end -2, GBPUSD: 22 trades, won 68%, +6.1 risks | since 2021: 17, +3.1
-   Tokyo, payment day in Tokyo, USDJPY: 20 trades, won 75%, +6.0 risks | since 2021: 18, +5.9
-   London, month end +0, EURUSD: 35 trades, won 66%, +5.6 risks | since 2021: 17, +4.7
-   Tokyo, stocks yesterday, at month end +0, USDJPY: 23 trades, won 57%, +5.2 risks | since 2021: 11, +0.4
-   London, stocks, days 2 to 5, GBPUSD: 43 trades, won 53%, +3.9 risks | since 2021: 37, +4.2
-   London, stocks, month, at month end +0, EURUSD: 24 trades, won 67%, +3.4 risks | since 2021: 10, -1.0
-   London, dollar, days 2 to 5, EURUSD: 53 trades, won 55%, +3.1 risks | since 2021: 20, +2.7
-   Tokyo, every day, AUDJPY: 588 trades, won 49%, +3.0 risks | since 2021: 8, +1.3
-   Tokyo, month end +0, AUDJPY: 48 trades, won 54%, +2.9 risks | since 2021: 0, +0.0
-   London, stocks, month, GBPUSD: 110 trades, won 50%, +2.9 risks | since 2021: 54, +3.1
-   London, stocks, month, EURUSD: 41 trades, won 49%, +2.6 risks | since 2021: 9, -0.7
-   London, dollar yesterday, GBPUSD: 67 trades, won 58%, +2.3 risks | since 2021: 52, +0.3
-   Tokyo, New York is closed, USDJPY: 21 trades, won 57%, +1.9 risks | since 2021: 6, +0.6
-   London, every day, AUDJPY: 30 trades, won 53%, +0.9 risks | since 2021: 3, +1.0
-   London, stocks, month, AUDJPY: 32 trades, won 53%, +0.5 risks | since 2021: 30, +0.2
-   London, month end -2, GBPJPY: 32 trades, won 56%, +0.1 risks | since 2021: 7, -0.4
-   Frankfurt, stocks, month, at month end +0, GBPUSD: 35 trades, won 49%, -0.4 risks | since 2021: 16, +0.6
-   Tokyo, stocks yesterday, AUDJPY: 39 trades, won 67%, -0.4 risks | since 2021: 29, -0.7
-   London, stocks, month, at month end -1, AUDJPY: 20 trades, won 50%, -0.8 risks | since 2021: 0, +0.0
-   Frankfurt, stocks, month, at month end +0, AUDJPY: 39 trades, won 28%, -4.3 risks | since 2021: 3, -0.5
-   London, every day, EURUSD: 38 trades, won 53%, -4.3 risks | since 2021: 13, -2.5
-   Tokyo, every day, EURUSD: 477 trades, won 50%, -6.4 risks | since 2021: 1, -0.3
-   London, dollar yesterday, EURUSD: 64 trades, won 45%, -7.9 risks | since 2021: 46, -7.2
-   Tokyo, dollar yesterday, EURUSD: 84 trades, won 51%, -8.7 risks | since 2021: 14, -0.7
-   40 strategies, 32 of them up
+   Tokyo, every day, USDJPY: 850 trades, won 58%, +71.7 risks | since 2021: 296, +30.1
+   London, stocks yesterday, GBPUSD: 601 trades, won 55%, +42.2 risks | since 2021: 180, +14.5
+   Frankfurt, every day, EURUSD: 1531 trades, won 52%, +35.7 risks | since 2021: 6, +1.7
+   London, stocks, days 2 to 5, AUDJPY: 256 trades, won 58%, +35.1 risks | since 2021: 138, +17.2
+   Tokyo, stocks yesterday, USDJPY: 297 trades, won 57%, +33.7 risks | since 2021: 110, +0.6
+   London, month end -2, EURUSD: 114 trades, won 63%, +27.9 risks | since 2021: 31, +7.9
+   London, stocks, month, at month end +0, GBPJPY: 46 trades, won 74%, +24.9 risks | since 2021: 18, -0.4
+   London, stocks, month, at month end +0, AUDJPY: 44 trades, won 66%, +18.4 risks | since 2021: 14, +1.5
+   London, stocks, month, at month end +0, GBPUSD: 61 trades, won 59%, +16.6 risks | since 2021: 22, -0.0
+   London, stocks yesterday, AUDJPY: 399 trades, won 52%, +15.6 risks | since 2021: 173, +4.3
+   Tokyo, stocks yesterday, EURJPY: 197 trades, won 55%, +15.3 risks | since 2021: 64, +6.6
+   London, month end +0, GBPUSD: 28 trades, won 75%, +12.8 risks | since 2021: 6, -0.3
+   Frankfurt, month end -2, EURUSD: 80 trades, won 64%, +10.6 risks | since 2021: 47, +4.9
+   Frankfurt, stocks, month, at month end +0, EURUSD: 37 trades, won 51%, +8.6 risks | since 2021: 15, +5.0
+   London, stocks, month, at month end +0, AUDUSD: 24 trades, won 54%, +6.8 risks | since 2021: 7, -2.1
+   London, month end -2, GBPUSD: 22 trades, won 68%, +6.2 risks | since 2021: 17, +3.1
+   London, month end +0, EURUSD: 35 trades, won 66%, +6.1 risks | since 2021: 17, +4.7
+   Tokyo, stocks yesterday, AUDJPY: 39 trades, won 74%, +5.9 risks | since 2021: 29, +5.1
+   London, dollar, days 2 to 5, EURUSD: 45 trades, won 53%, +5.4 risks | since 2021: 19, +2.7
+   London, stocks, month, at month end +0, EURUSD: 25 trades, won 68%, +5.0 risks | since 2021: 10, -0.9
+   London, stocks, month, at month end +0, NZDUSD: 24 trades, won 58%, +4.8 risks | since 2021: 9, +1.5
+   London, stocks, days 2 to 5, GBPUSD: 42 trades, won 55%, +4.4 risks | since 2021: 36, +4.7
+   Tokyo, stocks yesterday, at month end +0, USDJPY: 22 trades, won 55%, +4.0 risks | since 2021: 11, +0.4
+   Tokyo, month end +0, AUDJPY: 47 trades, won 55%, +3.3 risks | since 2021: 0, +0.0
+   London, stocks, month, GBPUSD: 105 trades, won 50%, +2.6 risks | since 2021: 55, +2.7
+   London, dollar yesterday, GBPUSD: 77 trades, won 57%, +1.5 risks | since 2021: 60, -0.6
+   London, stocks, month, AUDJPY: 32 trades, won 53%, +0.6 risks | since 2021: 30, +0.2
+   London, month end -2, GBPJPY: 32 trades, won 53%, +0.6 risks | since 2021: 7, -0.3
+   Tokyo, dollar yesterday, EURUSD: 116 trades, won 51%, -0.1 risks | since 2021: 17, -1.0
+   Frankfurt, stocks, month, at month end +0, GBPUSD: 34 trades, won 47%, -0.4 risks | since 2021: 16, +0.7
+   London, stocks, month, at month end -1, AUDJPY: 22 trades, won 50%, -0.8 risks | since 2021: 0, +0.0
+   Tokyo, every day, AUDJPY: 588 trades, won 49%, -1.2 risks | since 2021: 9, +1.4
+   London, stocks, month, EURUSD: 40 trades, won 45%, -1.2 risks | since 2021: 8, -0.3
+   London, every day, AUDJPY: 33 trades, won 48%, -2.1 risks | since 2021: 5, +0.1
+   London, every day, EURUSD: 39 trades, won 54%, -2.2 risks | since 2021: 13, -2.5
+   Frankfurt, stocks, month, at month end +0, AUDJPY: 38 trades, won 29%, -3.6 risks | since 2021: 3, -0.5
+   London, dollar yesterday, EURUSD: 90 trades, won 41%, -8.4 risks | since 2021: 60, -7.7
+   Tokyo, every day, EURUSD: 449 trades, won 49%, -11.4 risks | since 2021: 0, +0.0
+   38 strategies, 28 of them up
