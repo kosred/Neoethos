@@ -1,8 +1,10 @@
 EURUSD 2016 to 2024, stop 10, target 10, 1,807,779 minutes
    our counting  5,002 trades, above 0 2,658 (53.14%), +3,186 pips before costs, -1,566 after
    Backtrader    5,002 trades, above 0 2,663 (53.24%), +3,363 pips before costs, -1,389 after
-   same entry and side 5,002, same result to a tenth of a pip 4,946; account of Backtrader -1,389
+   entry and side in both 5,002, only ours 0, only Backtrader 0; account of Backtrader -1,389
+   same exit minute and result 4,906, apart 96: a level touched in the minute of the entry, before the orders of Backtrader are active 88 (of 88 such trades), a minute that opened beyond the level, where Backtrader pays the opening and we the level 8, without a reason 0
 EURUSD 2016 to 2024, stop 10, target 20, 1,807,779 minutes
    our counting  4,357 trades, above 0 1,695 (38.90%), +3,632 pips before costs, -507 after
    Backtrader    4,356 trades, above 0 1,699 (39.00%), +3,743 pips before costs, -395 after
-   same entry and side 4,356, same result to a tenth of a pip 4,320; account of Backtrader -395
+   entry and side in both 4,356, only ours 1, only Backtrader 0; account of Backtrader -395
+   same exit minute and result 4,292, apart 64: a level touched in the minute of the entry, before the orders of Backtrader are active 50 (of 50 such trades), a minute that opened beyond the level, where Backtrader pays the opening and we the level 14, without a reason 0

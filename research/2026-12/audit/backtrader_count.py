@@ -38,7 +38,7 @@ class Bucket(bt.Strategy):
 
     def notify_trade(self, trade):
         if trade.isclosed:
-            self.done.append((clock(trade.dtopen), 1 if trade.long else -1, trade.pnl, trade.pnlcomm))
+            self.done.append((clock(trade.dtopen), 1 if trade.long else -1, trade.pnl, trade.pnlcomm, clock(trade.dtclose)))
 
 
 def clock(number):
@@ -58,20 +58,27 @@ def main(ledger, source, stop, goal, first="2016", last="2024"):
         i = np.searchsorted(ms, t)
         if i < len(ms) and ms[i] - t < 300_000 and i > free:
             pips, free = follow(ms, O, H, L, i, s, 0, stop, goal, closing[np.searchsorted(closing, t)])
-            ours.append((ms[i], s, pips))
-    ours = pd.DataFrame(ours, columns=["entry", "side", "pips"])
+            ours.append((ms[i], s, pips, ms[free]))
+    ours = pd.DataFrame(ours, columns=["entry", "side", "pips", "exit"])
     engine = bt.Cerebro(stdstats=False, cheat_on_open=True)
     engine.broker.setcash(100_000)
     engine.broker.setcommission(commission=COST / 2 * PIP, margin=1.0, mult=1.0, stocklike=False, commtype=bt.CommInfoBase.COMM_FIXED)
     engine.adddata(bt.feeds.PandasData(dataname=pd.DataFrame({"open": O, "high": H, "low": L, "close": C}, index=pd.to_datetime(ms, unit="ms")), volume=None, openinterest=None))
     engine.addstrategy(Bucket, plan=tuple(zip(at.tolist(), side.tolist())), stop=stop, goal=goal, night=frozenset(closing.tolist()))
-    theirs = pd.DataFrame(engine.run()[0].done, columns=["entry", "side", "pips", "net"])
+    theirs = pd.DataFrame(engine.run()[0].done, columns=["entry", "side", "pips", "net", "exit"])
     print(f"EURUSD {first} to {last}, stop {stop:.0f}, target {goal:.0f}, {len(ms):,} minutes")
     for name, t, net in (("our counting", ours, ours["pips"].sum() - COST * len(ours)), ("Backtrader", theirs, theirs["net"].sum())):
         print(f"   {name:13s} {len(t):,} trades, above 0 {(t['pips'] > 0).sum():,} ({(t['pips'] > 0).mean():.2%}), {t['pips'].sum():+,.0f} pips before costs, {net:+,.0f} after")
-    both = ours.merge(theirs, on=["entry", "side"], suffixes=("", " theirs"))
-    apart = (both["pips"] - both["pips theirs"]).abs()
-    print(f"   same entry and side {len(both):,}, same result to a tenth of a pip {(apart < 0.1).sum():,}; account of Backtrader {engine.broker.getvalue() - 100_000:+,.0f}")
+    whole = ours.merge(theirs, on=["entry", "side"], how="outer", suffixes=("", " theirs"), indicator=True)
+    both = whole[whole["_merge"] == "both"]
+    price, k, out = (np.searchsorted(ms, both[c]) for c in ("entry", "entry", "exit theirs"))
+    price, way = O[price], both["side"].to_numpy()
+    worst, best, opened = np.where(way > 0, L[k] - price, price - H[k]) / PIP, np.where(way > 0, H[k] - price, price - L[k]) / PIP, way * (O[out] - price) / PIP
+    apart = ((both["pips"] - both["pips theirs"]).abs() >= 0.1) | (both["exit"] != both["exit theirs"])
+    at_once, beyond = (worst <= -stop + 1e-5) | (best >= goal - 1e-5), (opened < -stop - 1e-6) | (opened > goal + 1e-6)
+    print(f"   entry and side in both {len(both):,}, only ours {(whole['_merge'] == 'left_only').sum()}, only Backtrader {(whole['_merge'] == 'right_only').sum()}; account of Backtrader {engine.broker.getvalue() - 100_000:+,.0f}")
+    print(f"   same exit minute and result {(~apart).sum():,}, apart {apart.sum()}: a level touched in the minute of the entry, before the orders of Backtrader are active {(apart & at_once).sum()} "
+          f"(of {at_once.sum()} such trades), a minute that opened beyond the level, where Backtrader pays the opening and we the level {(apart & ~at_once & beyond).sum()}, without a reason {(apart & ~at_once & ~beyond).sum()}")
 
 
 if __name__ == "__main__":
