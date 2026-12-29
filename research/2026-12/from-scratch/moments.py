@@ -12,7 +12,8 @@ MonthIn, MonthBack: EURUSD, GBPUSD, AUDUSD on the last open day of the month, bo
 python3 moments.py fills <fills.csv> [index cache of month_end.py, for the month end]
 python3 moments.py account <fills.csv> [first year] [last year] [moments, TokyoAsked,London,Sunday when not said]
 python3 moments.py judge <fills.csv> <moment, or some with commas> <first year> <last year>
-python3 moments.py old <usdjpy/ticks.parquet of huggingface.co/datasets/elthariel/histdata_fx_1m>   the two questions of Tokyo in 2003 to June 2015, minute prices"""
+python3 moments.py old <usdjpy/ticks.parquet of huggingface.co/datasets/elthariel/histdata_fx_1m>   the two questions of Tokyo in 2003 to June 2015, minute prices
+python3 moments.py older                                                                           London and Sunday in 2005 to 2011, minute prices"""
 import datetime as dt
 import sys
 
@@ -20,9 +21,9 @@ import holidays
 import numpy as np
 import pandas as pd
 
-from fix_burst import BEFORE, LOT_FEE, OVER, by_week, text, usual
+from fix_burst import BEFORE, LOT_FEE, OVER, SEEN, by_week, text, usual
 from fix_quotes import collect
-from month_hour import LEAST, month_ends, open_days, stocks
+from month_hour import LEAST, held, minutes, month_ends, open_days, stocks
 from weekend_gap import FOUR, PIPS, SPREADS, early
 
 STOP, RISK = 25, 0.01
@@ -151,6 +152,35 @@ def old(source, cost=1.1):
     print(f"   -> {verdict}")
 
 
+def older(first=2005, last=2011, opening=3.3):
+    """London and Sunday in years that had never been looked at. `opening` is the spread of Sunday evening that is assumed, as it was in 2016 to 2020."""
+    names = {p.replace("_", "").upper(): 100 if p == "usd_jpy" else 10_000 for p in FOUR}
+    prices = {p: (ms, x * names[p]) for p, (ms, x) in minutes(names, f"{first - 1}-10", f"{last}-12").items()}
+
+    def price(pair, days, clock, zone):
+        ms, x = prices[pair]
+        t = pd.DatetimeIndex([pd.Timestamp(f"{d:%Y-%m-%d} {clock}", tz=zone) for d in days]).as_unit("ms").asi8
+        i = np.minimum(np.searchsorted(ms, t), len(ms) - 1)
+        return np.where((ms[i] >= t) & (ms[i] - t < 300_000), x[i], np.nan)
+
+    print(f"{first} to {last}, minute prices of another source, assumed costs, no stop")
+    days, at = pd.bdate_range(f"{first - 1}-10-01", f"{last}-12-31"), lambda clock: price("EURUSD", days, clock, "Europe/London")
+    rush = at("16:00") - at("15:50")
+    d = pd.DataFrame({"day": days, "rush": rush, "gross": -np.sign(rush) * (at("18:00") - at("16:00"))})
+    d = d[(np.abs(rush) > OVER * usual(rush)) & (d["day"].dt.year >= first)].dropna()
+    net = d["gross"] - SEEN["EURUSD"]
+    print(f"   London, EURUSD against the rush: before costs {text(d['gross'], d['day'])}, won {(net > 0).mean():.0%}, years up {(net.groupby(d['day'].dt.year).mean() > 0).sum()} of {d['day'].dt.year.nunique()} -> {held(net, d['day'])}")
+    sundays, rows = pd.date_range(f"{first}-01-02", f"{last}-12-31", freq="W-SUN"), []
+    for pair in names:
+        friday, now, later = price(pair, sundays - pd.Timedelta(days=2), "16:45", "America/New_York"), *(price(pair, sundays, c, "America/New_York") for c in ("17:05", "18:05"))
+        rows.append(pd.DataFrame({"pair": pair, "day": sundays, "size": np.abs(now - friday), "gross": -np.sign(now - friday) * (later - now)}).dropna())
+    d = pd.concat(rows)
+    print("   Sunday, the way back in an hour by the size of the gap, before costs: " + ", ".join(f"{a} to {b} pips {text(g['gross'], g['day'])} of {len(g)}" for a, b in ((0, 5), (5, 10), (10, 20), (20, 40), (40, 999)) for g in [d[d["size"].between(a, b, inclusive="right")]]))
+    d = d[d["size"] > SPREADS * opening]
+    net = d["gross"] - opening - LOT_FEE
+    print(f"   Sunday, gaps over {SPREADS * opening:.0f} pips: before costs {text(d['gross'], d['day'])}, won {(net > 0).mean():.0%}, years up {(net.groupby(d['day'].dt.year).mean() > 0).sum()} of {d['day'].dt.year.nunique()} -> {held(net, d['day'])}")
+
+
 def chosen(source, first, last, moments):
     """The trades that the rules ask for, in pips after spread and commission."""
     r = pd.read_csv(source, parse_dates=["day"]).sort_values("start", kind="stable")
@@ -199,4 +229,4 @@ def judge(source, moment, first, last):
 
 
 if __name__ == "__main__":
-    {"fills": fills, "account": account, "judge": judge, "old": old}[sys.argv[1]](*sys.argv[2:])
+    {"fills": fills, "account": account, "judge": judge, "old": old, "older": older}[sys.argv[1]](*sys.argv[2:])

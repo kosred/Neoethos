@@ -12,4 +12,4 @@
       2009: 10 month ends | into +7.64, won 63%, after costs +6.55 | back +12.33, won 70%, after costs +11.25
       2010: 11 month ends | into +20.62, won 88%, after costs +19.54 | back +3.74, won 45%, after costs +2.66
       2011: 11 month ends | into +8.10, won 64%, after costs +7.02 | back +7.62, won 67%, after costs +6.53
-   -> HOLDS (both together after costs +7.51, t +3.81)
+   -> HOLDS (after costs +7.51, t +3.81, 402 trades)

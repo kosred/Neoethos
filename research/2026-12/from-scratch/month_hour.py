@@ -103,10 +103,9 @@ def years(folder, cache):
         tell(f"{abs(off)} open days {'before' if off < 0 else 'after'}", moves(other, x, prices)[lambda g: g["change"].abs() >= LEAST])
 
 
-def old(cache):
-    days = open_days(2002, 2011)
-    ends = month_ends(days)
-    ends = ends[ends >= "2003-01-01"]
+def minutes(pairs, first, last):
+    """The first price of every minute, from the monthly files of another source than the rest of this folder: {pair: (ms, price)}. Never after 2024."""
+    assert last <= "2024-12"
 
     def fetch(job):
         pair, month = job
@@ -115,20 +114,31 @@ def old(cache):
                 return pd.DataFrame({"time": [], "open": []})
             return pd.read_parquet(f.name, columns=["time", "open"])
 
-    prices = {}
-    for pair in PAIRS:
+    found = {}
+    for pair in pairs:
         with ThreadPoolExecutor(6) as pool:
-            z = pd.concat(pool.map(fetch, [(pair, m) for m in ends.to_period("M")])).drop_duplicates("time").sort_values("time")
-        prices[pair] = z["time"].to_numpy(np.int64) * 1000, z["open"].to_numpy()
-    d = moves(ends, stocks(cache, days, ends, dt.date(2002, 12, 1), dt.date(2012, 1, 1)), prices)
+            z = pd.concat(pool.map(fetch, [(pair, m) for m in pd.period_range(first, last, freq="M")])).drop_duplicates("time").sort_values("time")
+        found[pair] = z["time"].to_numpy(np.int64) * 1000, z["open"].to_numpy()
+    return found
+
+
+def old(cache):
+    days = open_days(2002, 2011)
+    ends = month_ends(days)
+    ends = ends[ends >= "2003-01-01"]
+    d = moves(ends, stocks(cache, days, ends, dt.date(2002, 12, 1), dt.date(2012, 1, 1)), minutes(PAIRS, "2003-01", "2011-12"))
     d = d[d["change"].abs() >= LEAST].dropna()
     print("2003 to 2011, minute prices of another source, stocks moved at least 1%")
     tell("all", d)
     for name, g in (("up", d[d["change"] > 0]), ("down", d[d["change"] < 0]), *d.groupby("pair"), *d.groupby(d["day"].dt.year)):
         tell(f"   {name}", g)
     both = np.r_[d["15:00-turn"] - d["cost"], -d["turn-18:00"] - d["cost"]]
-    m, t = by_week(both, np.r_[d["day"], d["day"]])
-    print(f"   -> {'HOLDS' if m > 0 and t >= 2 else 'WEAK' if m > 0 else 'DOES NOT HOLD'} (both together after costs {m:+.2f}, t {t:+.2f})")
+    print(f"   -> {held(both, np.r_[d['day'], d['day']])}")
+
+
+def held(net, day):
+    m, t = by_week(np.asarray(net), np.asarray(day))
+    return f"{'HOLDS' if m > 0 and t >= 2 else 'WEAK' if m > 0 else 'DOES NOT HOLD'} (after costs {m:+.2f}, t {t:+.2f}, {len(net)} trades)"
 
 
 if __name__ == "__main__":
