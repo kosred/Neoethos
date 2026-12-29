@@ -32,11 +32,12 @@ class Clock:
 class Terminal:
     TIMEFRAME_M5, TRADE_ACTION_DEAL, ORDER_TYPE_BUY, ORDER_TYPE_SELL, POSITION_TYPE_BUY, ORDER_TIME_GTC, RES_S_OK = 5, 1, 0, 1, 0, 0, 1
     ORDER_FILLING_FOK, ORDER_FILLING_IOC, ORDER_FILLING_RETURN, TRADE_RETCODE_DONE, ACCOUNT_TRADE_MODE_DEMO, SYMBOL_TRADE_MODE_FULL = 0, 1, 2, 10009, 0, 4
-    DEAL_ENTRY_IN, DEAL_REASON_SL, DEAL_REASON_SO = 0, 4, 6
+    DEAL_ENTRY_IN, DEAL_ENTRY_OUT, DEAL_ENTRY_OUT_BY, DEAL_REASON_SL, DEAL_REASON_SO = 0, 1, 3, 4, 6
 
     def __init__(self, clock, zone="America/New_York", hours=7, opens=17, late=None):
         self.clock, self.zone, self.hours, self.sent, self.held, self.deals, self.answers = clock, zone, hours, [], {}, [], []
         self.login, self.mode, self.connected, self.mute, self.error, self.quiet, self.ticket = 7, 0, True, False, (1, "Success"), set(), 100
+        self.spread, self.old, self.until, self.history, self.coming = 2e-5, (), 0.0, lambda deals: deals, ()  # an old list of positions until some moment, what the history shows, orders on their way
         t = np.arange(ts("2025-09-01"), ts("2027-02-01"), 300).astype(np.int64)
         ny = pd.DatetimeIndex(pd.to_datetime(t, unit="s", utc=True)).tz_convert(NY)
         first, last = ny.hour + 24 * ((ny.dayofweek + 1) % 7), opens
@@ -57,7 +58,7 @@ class Terminal:
         return self.error
 
     def account_info(self):
-        return N(trade_mode=self.mode, login=self.login, server="pretend", equity=10_000.0, currency="EUR", leverage=30, trade_expert=True)
+        return N(trade_mode=self.mode, login=self.login, server="pretend", company="Pretend", equity=10_000.0, currency="EUR", leverage=30, trade_expert=True)
 
     def terminal_info(self):
         return N(trade_allowed=True, tradeapi_disabled=False, connected=self.connected, ping_last=20_000, maxbars=100_000)
@@ -73,7 +74,7 @@ class Terminal:
 
     def symbol_info_tick(self, name):
         last = min(self.clock.t, self.t[self.t.searchsorted(self.clock.t) - 1] + 299) - (3600 if name[:6] in self.quiet else 0)
-        return N(bid=BASE[name[:6]], ask=BASE[name[:6]] * (1 + 2e-5), time=int(self.server(last)[0]))
+        return N(bid=BASE[name[:6]], ask=BASE[name[:6]] * (1 + self.spread), time=int(self.server(last)[0]), time_msc=int(self.server(last)[0] * 1000))
 
     def copy_rates_from_pos(self, name, frame, start, count):
         k = np.arange(len(self.t))[self.t <= self.clock.t][-count:]
@@ -90,14 +91,16 @@ class Terminal:
         code, share = self.answers.pop(0) if self.answers else (10009, 1.0)
         volume, price = round(asked["volume"] * share, 2), asked["price"]
         if volume and "position" in asked:
-            p = self.held[asked["position"]]
+            p = self.held.get(asked["position"])
+            if not p or volume > p.volume:
+                return N(retcode=10036, comment="closed", price=price, order=0)
             p.volume = round(p.volume - volume, 2)
             self.deal(p.ticket, 1, price, volume, 3)
             if p.volume <= 0:
                 del self.held[p.ticket]
         elif volume:
             self.ticket += 1
-            self.held[self.ticket] = N(ticket=self.ticket, symbol=asked["symbol"], type=asked["type"], volume=volume, price_open=price, magic=asked["magic"])
+            self.held[self.ticket] = N(ticket=self.ticket, identifier=self.ticket, symbol=asked["symbol"], type=asked["type"], volume=volume, price_open=price, magic=asked["magic"])
             self.deal(self.ticket, 0, price, volume, 3)
         return None if code is None else N(retcode=code, comment="", price=price, order=self.ticket)
 
@@ -106,10 +109,21 @@ class Terminal:
 
     def positions_get(self, symbol=None):
         self.error = (-10004, "No IPC connection") if self.mute else (1, "Success")
-        return None if self.mute else tuple(p for p in self.held.values() if symbol in (None, p.symbol))
+        listed = self.old if self.clock.t < self.until else self.held.values()
+        return None if self.mute else tuple(N(**p.__dict__) for p in listed if symbol in (None, p.symbol))
+
+    def positions_total(self):
+        return None if self.mute else len(self.held)
+
+    def orders_get(self, symbol):
+        return self.coming
+
+    def freeze(self, seconds):
+        """From now on the list of positions is an old one."""
+        self.old, self.until = [N(**p.__dict__) for p in self.held.values()], self.clock.t + seconds
 
     def history_deals_get(self, position):
-        return tuple(d for d in self.deals if d.position == position)
+        return self.history(tuple(d for d in self.deals if d.position == position))
 
 
 def index(today):
@@ -186,6 +200,9 @@ def test_a_real_or_another_account_gets_nothing():
 def test_no_answer_is_not_a_closed_position():
     mt5, c, demo, folder = make()
     d = demo()
+    mt5.mute = True
+    assert d.enter(trade(c, 0)) == "later" and not mt5.sent  # nor is it a free place for a new one
+    mt5.mute = False
     d.enter(trade(c, 0))
     mt5.mute = True
     until_closed(d, c, 50)
@@ -197,16 +214,64 @@ def test_no_answer_is_not_a_closed_position():
     assert not mt5.held and len(rows(folder)) == 1
 
 
+def test_closed_is_what_the_deals_say():
+    entry_only, part = lambda deals: tuple(d for d in deals if not d.entry), lambda deals: tuple(d for d in deals if not d.entry) + (N(**{**deals[0].__dict__, "entry": 1, "volume": 0.4 * deals[0].volume}),)
+    for shown in (lambda deals: None, lambda deals: (), entry_only, part):
+        mt5, c, demo, folder = make()
+        d = demo()
+        d.enter(trade(c, 0))
+        mt5.deal(max(mt5.held), 1, 1.09, mt5.held.pop(max(mt5.held)).volume, 4)
+        true, mt5.history = mt5.history, shown
+        until_closed(d, c, 3000)  # fifteen minutes
+        d.enter(trade(c, pair="USDJPY"))
+        assert len(d.open) == 1 and rows(folder).empty and len(mt5.sent) == 1  # it stays, and nothing new begins
+        mt5.history = true
+        until_closed(d, c)
+        d.enter(trade(c, pair="USDJPY"))
+        assert rows(folder)["how"].tolist() == ["stop"] and len(mt5.sent) == 2
+
+
 def test_a_terminal_that_does_not_know_its_positions_yet():
     mt5, c, demo, folder = make()
     d = demo()
     d.enter(trade(c, 0))
     held, mt5.held = mt5.held, {}
-    until_closed(d, c, 30)
+    until_closed(d, c, 1000)
     assert len(d.open) == 1 and rows(folder).empty
     mt5.held = held
     until_closed(d, c)
     assert not mt5.held and rows(folder)["how"].tolist() == ["clock"]
+
+
+def test_an_old_list_of_positions_sends_no_second_exit():
+    for answer in ((None, 1.0), (10008, 1.0), (10012, 1.0), (10009, 1.0)):
+        mt5, c, demo, folder = make()
+        d = demo()
+        d.enter(trade(c, 0))
+        mt5.answers = [answer]
+        mt5.freeze(30)
+        until_closed(d, c)
+        assert not mt5.held and len(mt5.sent) == 2 and rows(folder)["how"].tolist() == ["clock"], answer
+    for coming, waits in ((MAGIC, 10), (5, 2)):  # an order of ours that is still on its way is waited for, somebody else's is not
+        mt5, c, demo, folder = make()
+        d = demo()
+        d.enter(trade(c, 0))
+        mt5.answers, mt5.coming, begin = [(10008, 0.0)], (N(magic=coming),), c.t
+        until_closed(d, c)
+        assert len(mt5.sent) == 3 and not mt5.held and waits <= mt5.sent[-1]["at"] - begin < waits + 1
+
+
+def test_an_exit_does_not_wait_forever_for_a_history_that_never_comes():
+    mt5, c, demo, folder = make()
+    d = demo()
+    d.enter(trade(c, 0))
+    mt5.answers, true, mt5.history = [(10018, 0)], mt5.history, lambda deals: None
+    begin = c.t
+    until_closed(d, c, 60)
+    assert not mt5.held and 10 <= mt5.sent[-1]["at"] - begin < 12 and rows(folder).empty
+    mt5.history = true
+    until_closed(d, c)
+    assert len(rows(folder)) == 1 and len(mt5.sent) == 3
 
 
 def test_unclear_answers_are_never_sent_again():
@@ -248,6 +313,7 @@ def test_a_stop_and_a_forgotten_position():
     until_closed(d, c)
     out = rows(folder)
     assert out["how"].tolist() == ["stop"] and abs(out["left_at"][0] - out["entered"][0] - 600) < 1
+    assert abs(out["risks"][0] - (out["money"][0] + out["commission"][0]) / 50) < 0.005  # half a percent of ten thousand is at risk
     mt5.order_send({"symbol": "USDJPY.x", "volume": 0.2, "type": 1, "price": 150.0, "magic": MAGIC})
     mt5.order_send({"symbol": "GBPUSD.x", "volume": 0.2, "type": 1, "price": 1.3, "magic": 5})  # somebody else's
     until_closed(demo(), c, 3)
@@ -271,7 +337,7 @@ def test_the_stop_file_waits_until_all_is_closed():
 
 def test_the_brake():
     mt5, c, demo, folder = make()
-    for lost, orders in ((14, 1), (16, 1)):  # the second one is not entered any more
+    for lost, orders in ((14, 1), (15, 1)):  # the second one is not entered any more
         pd.DataFrame({"risks": [3.0] + [-1.0] * lost}).to_csv(folder / "t.csv", index=False)
         d = demo()
         d.enter(trade(c, 0))
@@ -301,8 +367,40 @@ def test_doubt_means_no_trades():
             pass
         last = mt5.symbol_info_tick
         if c.t < ts(f"{DAY} 15:00"):  # this computer's clock is twenty minutes slow
-            mt5.symbol_info_tick = lambda name: N(**{**last(name).__dict__, "time": last(name).time + 1200})
+            mt5.symbol_info_tick = lambda name: N(**{**last(name).__dict__, "time": last(name).time + 1200, "time_msc": last(name).time_msc + 1_200_000})
         assert d.attempt(d.money, days) is None
+
+
+def test_a_computer_whose_clock_is_a_little_wrong():
+    for wrong, told in ((0, False), (4, True), (-20, True)):
+        mt5, c, demo, folder = make()
+        true = mt5.symbol_info_tick
+        mt5.symbol_info_tick = lambda name: N(**{**true(name).__dict__, "time": true(name).time + wrong, "time_msc": true(name).time_msc + 1000 * wrong})
+        d = demo()
+        d.money(pd.bdate_range(end=DAY, periods=320))
+        assert (folder / "t.txt").exists() == told
+
+
+def test_closes_and_plans():
+    mt5, c, demo, folder = make()
+    d, asked, plans = demo(), [], folder / "plans"
+    d.index = lambda today: asked.append(today) or index(today)
+    d.decide("London", pd.Timestamp(DAY)), d.decide("Frankfurt", pd.Timestamp(DAY))
+    assert len(asked) == 1  # once a day
+    d.shares, d.index = {}, lambda today: {k: v for k, v in index(today).items() if k < dt.date(2027, 1, 11)}
+    assert d.attempt(d.decide, "London", pd.Timestamp(DAY)) is None and "yesterday's is missing" in (folder / "t.txt").read_text()
+    plans.mkdir()
+    old = (flow_demo.HERE / "plans" / "plan_2026-12.npz").read_bytes()
+    (plans / "plan_2026-12.npz").write_bytes(old)
+    true, d.plans = flow_demo.urllib.request.urlopen, plans
+    try:
+        for body in (old[:5000], old):  # half a file, and the file of another month
+            flow_demo.urllib.request.urlopen = lambda url, timeout: N(read=lambda: body)
+            assert d.plan(pd.Timestamp(DAY))["month"] == "2026-12" and not (plans / "plan_2027-01.npz").exists()
+        flow_demo.urllib.request.urlopen = lambda url, timeout: N(read=(flow_demo.HERE / "plans" / "plan_2027-01.npz").read_bytes)
+        assert d.plan(pd.Timestamp(DAY))["month"] == "2027-01" and (plans / "plan_2027-01.npz").exists()
+    finally:
+        flow_demo.urllib.request.urlopen = true
 
 
 def test_a_day_from_begin_to_end():
@@ -319,6 +417,23 @@ def test_a_day_from_begin_to_end():
     assert np.allclose(np.sort(out["entered"]), np.sort(begin + plan["start"] * 60 + 1), rtol=0, atol=0.4)
 
 
+def test_an_entry_waits_two_minutes_for_an_older_position():
+    for gone, entered in ((60, True), (200, False)):
+        mt5, c, demo, folder = make("2027-01-29 14:50")
+        d = demo()
+        plan = d.decide("London", pd.Timestamp("2027-01-29")).iloc[:1]
+        begin = ts("2027-01-29") + plan["start"].iloc[0] * 60 + 1
+        d.decide = lambda place, today: plan
+        d.enter(trade(c, 1, pair="CHFJPY"))
+        old = max(mt5.held)
+        c.sleep(61)
+        mt5.deal(old, 1, 167.0, mt5.held.pop(old).volume, 4)
+        mt5.history = lambda deals: deals if c.t > begin + gone or not deals or deals[0].position != old else deals[:1]  # its last deal shows up late
+        d.run(begin + 400)
+        first = [x for x in mt5.sent[1:] if "position" not in x]
+        assert len(first) == entered and (not entered or gone <= first[0]["at"] - begin < gone + 6), (gone, first)
+
+
 def test_a_sunday_evening():
     mt5, c, demo, folder = make("2027-01-17 22:30")
     demo().run(ts("2027-01-18 08:00"))
@@ -330,12 +445,16 @@ def test_the_test():
     mt5, c, demo, folder = make()
     demo().test()
     assert not mt5.held and "READY" in (folder / "flow_demo_test.txt").read_text() and rows(folder).empty and len(mt5.sent) == 2
+    assert "this broker fits" in (folder / "flow_demo_test.txt").read_text()
+    mt5.spread = 2.5e-4
+    demo().test()
+    assert "TOO DEAR" in (folder / "flow_demo_test.txt").read_text() and len(mt5.sent) == 4
     mt5.connected = False
     try:
         demo().test()
         raise AssertionError("ready without a broker")
     except SystemExit:
-        assert len(mt5.sent) == 2
+        assert len(mt5.sent) == 4
 
 
 if __name__ == "__main__":

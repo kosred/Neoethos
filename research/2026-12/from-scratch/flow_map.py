@@ -173,9 +173,10 @@ def wrong(folder, tries=5):
         tell(f"causes of other days, draw {n + 1}", t[t["day"].dt.year >= 2012], SPANS)
 
 
-def fill(t):
-    """What collect() should do with each month of quotes, and the rows it fills: the trades at bid and ask one second after their marks, stop included.
-    What ends at the London fix ends at 16:02, half a minute before its window closes. A stop counts also when there is no quote at the end."""
+def visit(t, each):
+    """What collect() should do with each month of quotes, and the rows it fills with what `each` makes of a trade. `each` gets the trade, the seconds of its quotes, what leaving at each of them
+    gives in basis points (in at the ask and out at the bid, or the other way round, one second after the marks), the spread, and whether there is a quote at the end. What ends at the London fix
+    ends at 16:02, half a minute before its window closes."""
     t = t.copy()
     zone = t["place"].map({k: v[0] for k, v in PLACES.items()})
     start = np.array([d.tz_localize(z).timestamp() for d, z in zip(t["day"], zone)])
@@ -192,24 +193,36 @@ def fill(t):
             i, j = np.searchsorted(sec, (r["from"], r["to"]))
             if i >= len(sec) or sec[i] - r["from"] > 60:
                 continue
-            into, way = (ask[i], bid[i : j + 1]) if r["side"] > 0 else (bid[i], ask[i : j + 1])
-            way = r["side"] * np.log(way / into) * 1e4
-            hit = np.flatnonzero(way <= -STOP * r["swing"])
-            out = i + hit[0] if len(hit) else j
-            if out == j and (j >= len(sec) or sec[j] - r["to"] > 60):
-                continue
-            filled = way[out - i] - FEE[pair[:3]]
-            rows.append(r | {"left": sec[out], "filled": filled, "stopped": len(hit) > 0, "spread": (ask[i] - bid[i] + ask[out] - bid[out]) / into * 5e3, "risk": filled / (STOP * r["swing"])})
+            whole = j < len(sec) and sec[j] - r["to"] <= 60
+            held = slice(i, j + 1 if whole else j)
+            into, way = (ask[i], bid[held]) if r["side"] > 0 else (bid[i], ask[held])
+            row = each(r, sec[held], r["side"] * np.log(way / into) * 1e4, (ask[held] - bid[held]) / into * 1e4, whole)
+            if row:
+                rows.append(r | row)
 
     return also, rows
 
 
-def real(folder):
-    t = pd.read_csv(Path(folder) / "trades.csv", parse_dates=["day"])
-    also, rows = fill(t[t["day"].dt.year >= 2016])
+def stopped(r, sec, way, spread, whole):
+    """The trade as it is: out by its stop, which counts also when there is no quote at the end, or by the clock."""
+    hit = np.flatnonzero(way <= -STOP * r["swing"])
+    if not len(hit) and not whole:
+        return None
+    out = hit[0] if len(hit) else -1
+    filled = way[out] - FEE[r["pair"][:3]]
+    return {"left": sec[out], "filled": filled, "stopped": len(hit) > 0, "spread": (spread[0] + spread[out]) / 2, "risk": filled / (STOP * r["swing"])}
+
+
+def read(t, each):
+    """The rows of these trades, from every quote of 2016 to 2024."""
+    also, rows = visit(t[t["day"].dt.year >= 2016], each)
     early(also, "2016-01", "2024-12")  # has every month of EURUSD and GBPUSD
     collect("/dev/null", also, pairs=[f"{pair[:3]}_{pair[3:]}".lower() for pair in list(COST)[2:]])
-    pd.DataFrame(rows).to_csv(Path(folder) / "fills.csv", index=False)
+    return pd.DataFrame(rows)
+
+
+def real(folder):
+    read(pd.read_csv(Path(folder) / "trades.csv", parse_dates=["day"]), stopped).to_csv(Path(folder) / "fills.csv", index=False)
     filled(folder)
 
 
@@ -322,7 +335,7 @@ def final(folder, approval, first=2025, last="2026-12", quotes="2026-08"):
     print(f"   S&P 500: {shares.loc[f'{first}':until].diff().ne(0).sum()} closes that moved, the last on {shares.diff().ne(0)[::-1].idxmax():%d/%m/%Y}; judged until {until:%d/%m/%Y}")
     t = bucket(new, load(new), months(2005, end.year), days=days)
     t = t[(t["day"].dt.year >= first) & (t["day"] < until)].reset_index(drop=True)
-    also, rows = fill(t.assign(id=t.index))
+    also, rows = visit(t.assign(id=t.index), stopped)
     collect("/dev/null", also, pairs=[f"{pair[:3]}_{pair[3:]}".lower() for pair in COST], months=(f"{first}-01", quotes), sealed=False)
     done = pd.DataFrame(rows).set_index("id")
     t["real"] = t.index.isin(done.index)

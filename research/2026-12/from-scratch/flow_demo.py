@@ -10,6 +10,7 @@ It needs what the map has learned for the month (plans/plan_2027-01.npz from `fl
 An empty file with the name STOP beside the program closes everything and ends it. test_flow_demo.py tries all of it on a pretend terminal."""
 import csv
 import datetime as dt
+import io
 import json
 import sys
 import tempfile
@@ -29,13 +30,14 @@ from month_end import closes
 HERE = Path(__file__).resolve().parent
 PLANS = "https://raw.githubusercontent.com/kosred/Neoethos/claude/research-experiments-2026-12/research/2026-12/from-scratch/plans/"
 RISK, MOST = 0.5, 2.0  # percent of the account that one stop costs, and all open stops together
-FALL = 15  # stops lost since the best moment of the log: a map that works falls so deep once in 25 years, a dead one every second year. Nothing new is opened then
+FALL = 15  # stops lost since the best moment of the log: a map that works falls so deep once in 25 years, a dead one every second year. From there on nothing new is opened
 MAGIC, DEVIATION = 20270101, 20  # our own orders, and the points a price may move while the order travels
 HISTORY, LEAST_DAYS = 95_000, 300  # five-minute candles to ask for, and the weekdays that the causes need
 NY, BEFORE = ZoneInfo("America/New_York"), 90  # seconds before a place opens at which it decides
 CLOCKS = "America/New_York", "Europe/Athens", "UTC"  # whose summer time the clock of a broker may follow
 AGAIN = {10004, 10006, 10020, 10021, 10024}  # nothing was done, and asking again makes sense: requote, rejected, price changed, no price, too many requests
 MAYBE = {10008, 10009, 10010, 10011, 10012, 10031}  # something may have been done: placed, done, done in part, error, timeout, connection lost
+USED = {"USDJPY": 120, "AUDJPY": 104, "GBPUSD": 99, "EURUSD": 68, "EURJPY": 19, "GBPJPY": 8, "AUDUSD": 5, "CHFJPY": 5, "NZDUSD": 4}  # trades of the map a year since 2021
 COLUMNS = ["day", "place", "pair", "side", "why", "planned_start", "planned_end", "hope_bp", "stop_bp", "volume", "asked", "filled", "entered", "spread_in_bp", "left_at", "left_asked", "left", "spread_out_bp", "how", "result_bp", "risks", "money", "commission", "swap"]
 
 
@@ -61,7 +63,7 @@ def broker_clock(server):
 class Demo:
     def __init__(self, mt5, clock=Clock, send=False, plans=HERE / "plans", log=HERE / "flow_demo_trades.csv", state=HERE / "flow_demo_open.json", index=None):
         self.mt5, self.clock, self.send, self.plans, self.log, self.state = mt5, clock, send, Path(plans), Path(log), Path(state)
-        self.index, self.magic, self.said = index or self.yahoo, MAGIC, ("", 0.0)
+        self.index, self.magic, self.said, self.shares = index or self.yahoo, MAGIC, ("", 0.0), {}
         account, terminal = mt5.account_info(), mt5.terminal_info()
         if not account or not terminal:
             raise SystemExit(f"MetaTrader 5 has no account open: {mt5.last_error()}")
@@ -96,13 +98,13 @@ class Demo:
         return pd.Timestamp(dt.datetime.fromtimestamp(self.clock.now(), dt.timezone.utc).date())
 
     def yahoo(self, today):
-        for tries in range(3):
+        for _ in range(6):
             try:
                 with tempfile.TemporaryDirectory() as fresh:
                     return closes(Path(fresh), "^GSPC", (today - pd.Timedelta(days=900)).date(), (today + pd.Timedelta(days=1)).date())
             except OSError as error:
                 problem = error
-                self.clock.sleep(3)
+                self.clock.sleep(5)
         raise problem
 
     def find(self, pair):
@@ -136,14 +138,14 @@ class Demo:
             server, price = self.candles(pair, days[0].timestamp())
             if not out:
                 self.ahead, self.zone = broker_clock(server)
-            quote = self.mt5.symbol_info_tick(self.names[pair]).time
-            late.append(quote - self.ahead(quote)[0] - self.clock.now())
+            quote = self.mt5.symbol_info_tick(self.names[pair])
+            late.append(quote.time_msc / 1000 - self.ahead(quote.time)[0] - self.clock.now())
             if abs(late[-1]) > 900:
                 raise RuntimeError(f"the last quote of {pair} is {late[-1]:+.0f} seconds from this computer's clock: the market is closed or a clock is wrong")
             out[c] = marks(server - self.ahead(server), price, last) * (-1 if pair.startswith("USD") else 1)
             if np.isfinite(out[c][first:]).sum() < LEAST_DAYS * 200:
                 raise RuntimeError(f"{pair}: only {np.isfinite(out[c][first:]).sum()} candles of five minutes. Set 'Max bars in chart' to Unlimited in MetaTrader 5 and open the seven dollar pairs on M5")
-        if max(late) > 5 or max(late) < -60:  # a quiet minute has no quote, but a quote from the future means a slow clock here
+        if not -10 < max(late) < 2:  # the newest quote of seven pairs is a few seconds old at most, and never from the future
             self.say(f"this computer's clock and the broker's are {max(late):+.0f} seconds apart: set the clock, the exits depend on it")
         return out
 
@@ -152,9 +154,10 @@ class Demo:
         if not file.exists():
             try:
                 body = urllib.request.urlopen(PLANS + file.name, timeout=20).read()
+                assert np.load(io.BytesIO(body))["month"] == f"{today:%Y-%m}", "this is not the plan of that month"
                 file.write_bytes(body)
                 self.say(f"new plan: {file.name}")
-            except OSError as error:
+            except Exception as error:  # not there yet, or only a part of it arrived
                 self.say(f"{file.name} cannot be fetched: {error}")
         if not file.exists():
             older = sorted(self.plans.glob("plan_*.npz"))
@@ -167,13 +170,15 @@ class Demo:
     def decide(self, place, today):
         """The trades of this place today, exactly as flow_map.py chooses them."""
         days = pd.bdate_range(end=today, periods=LEAST_DAYS + 20)
-        shares = pd.Series(self.index(today))
-        shares = shares.set_axis(pd.DatetimeIndex(shares.index))
-        shares = np.log(shares[shares.index < today])
-        closed = holidays.financial_holidays("NYSE", years=range(today.year - 1, today.year + 1))
-        if shares.index[-1] < next(d for d in days[-2::-1] if d.date() not in closed):
-            raise RuntimeError(f"the last close of the S&P 500 is of {shares.index[-1]:%d/%m}, yesterday's is missing")
-        shares, money, plan = shares.reindex(days, method="ffill"), self.money(days), self.plan(today)
+        if today not in self.shares:  # asked once a day
+            shares = pd.Series(self.index(today))
+            shares = shares.set_axis(pd.DatetimeIndex(shares.index))
+            shares = np.log(shares[shares.index < today])
+            closed = holidays.financial_holidays("NYSE", years=range(today.year - 1, today.year + 1))
+            if shares.index[-1] < next(d for d in days[-2::-1] if d.date() not in closed):
+                raise RuntimeError(f"the last close of the S&P 500 is of {shares.index[-1]:%d/%m}, yesterday's is missing")
+            self.shares = {today: shares}
+        shares, money, plan = self.shares[today].reindex(days, method="ffill"), self.money(days), self.plan(today)
         x = causes(days, money, shares)
         assert list(x.columns) == list(plan["causes"]), "the plan was made with other causes"
         clock, path = path_of(place, days, money)
@@ -189,9 +194,16 @@ class Demo:
     def ours(self, name=None):
         """Our open positions, or None when the terminal does not answer: no answer never means that nothing is open."""
         found = self.mt5.positions_get(symbol=name) if name else self.mt5.positions_get()
-        if found is None and self.mt5.last_error()[0] != self.mt5.RES_S_OK:
+        if found is None:
+            return [] if self.mt5.positions_total() == 0 and self.mt5.last_error()[0] == self.mt5.RES_S_OK else None
+        return [p for p in found if p.magic == self.magic]
+
+    def traded(self, ticket):
+        """What the broker's deals say of one position: all of them, and the volumes that went in and out. None when a deal turned it around or the terminal does not answer."""
+        deals, mt5 = self.mt5.history_deals_get(position=ticket), self.mt5
+        if deals is None or any(d.entry not in (mt5.DEAL_ENTRY_IN, mt5.DEAL_ENTRY_OUT, mt5.DEAL_ENTRY_OUT_BY) for d in deals):
             return None
-        return [p for p in found or [] if p.magic == self.magic]
+        return deals, sum(d.volume for d in deals if d.entry == mt5.DEAL_ENTRY_IN), sum(d.volume for d in deals if d.entry != mt5.DEAL_ENTRY_IN)
 
     def may(self):
         """Asked before every single order: is the terminal there, and is it still the demo account of the start?"""
@@ -221,10 +233,11 @@ class Demo:
         text = f"{trade['place']} {trade['pair']} {'buy' if side > 0 else 'sell'}, until {trade['until']}, because of: {trade['why']}"
         if (len(self.open) + 1) * RISK > MOST:
             return self.say(f"enough risk is open already: {text}")
-        if self.send and self.fallen() > FALL:
+        if self.send and self.fallen() >= FALL:
             return self.say(f"{self.fallen():.0f} stops have been lost since the best moment: the map may have stopped working. Nothing new is opened until somebody has looked at the log and put it away: {text}")
-        if self.send and self.ours(name) != []:
-            return self.say(f"an older position in {name} is still open, or the terminal does not answer. Not entered: {text}")
+        if self.send and (self.ours(name) != [] or any("missing" in t for t in self.open.values())):
+            self.say(f"an older position is still open or not cleared up, or the terminal does not answer. This waits: {text}")
+            return "later"
         for _ in range(20):  # price, stop and size are fresh every time
             info, (bid, ask), stop_bp = self.mt5.symbol_info(name), self.tick(name), STOP * trade["swing"]
             price = ask if side > 0 else bid
@@ -249,7 +262,7 @@ class Demo:
         if not found:
             return self.say(f"not entered: {text}")
         p = found[-1]
-        self.open[p.ticket] = trade | {"name": name, "volume": p.volume, "asked": ask if side > 0 else bid, "filled": p.price_open, "entered": self.clock.now(), "stop_bp": stop_bp, "spread_in_bp": np.log(ask / bid) * 1e4}
+        self.open[p.identifier] = trade | {"name": name, "volume": p.volume, "at_risk": lost * p.volume, "asked": ask if side > 0 else bid, "filled": p.price_open, "entered": self.clock.now(), "stop_bp": stop_bp, "spread_in_bp": np.log(ask / bid) * 1e4}
         self.keep()
         self.say(f"entered at {p.price_open} with {p.volume} lots and a stop of {stop_bp:.0f} bp: {text}")
 
@@ -266,37 +279,49 @@ class Demo:
         held = self.ours() if self.may() else None
         if held is None:
             return []
-        held, now = {p.ticket: p for p in held}, self.clock.now()
+        held, now = {p.identifier: p for p in held}, self.clock.now()  # a ticket can change when the broker reopens a position, its identifier does not
         for p in held.values():
-            if p.ticket not in self.open:  # ours, but nobody knows when it should end
-                self.open[p.ticket] = {"name": p.symbol, "side": 1 if p.type == self.mt5.POSITION_TYPE_BUY else -1, "volume": p.volume, "filled": p.price_open, "stop_bp": np.nan, "leave_at": 0, "why": "found open"}
+            if p.identifier not in self.open:  # ours, but nobody knows when it should end
+                self.open[p.identifier] = {"name": p.symbol, "side": 1 if p.type == self.mt5.POSITION_TYPE_BUY else -1, "volume": p.volume, "filled": p.price_open, "stop_bp": np.nan, "leave_at": 0, "why": "found open"}
         due = [k for k, t in self.open.items() if everything or now >= t["leave_at"]]
         for ticket in [k for k in due if k in held and now >= self.open[k].get("next", 0)]:
-            t = self.open[ticket]
-            r, t["bid"], t["ask"] = self.order(t["name"], -int(t["side"]), held[ticket].volume, "map out", position=ticket)
-            t["tries"] = t.get("tries", 0) + 1
-            t["next"] = now + (60 if t["tries"] > 40 else 2 if r is not None and r.retcode in MAYBE else 0)
+            t, p, volume = self.open[ticket], held[ticket], held[ticket].volume
+            if "tries" in t:  # an order has gone out before: the list may be older than what the broker has already done, or an order may still be on its way
+                traded, coming = self.traded(ticket), self.mt5.orders_get(symbol=t["name"])
+                unclear = traded is None or coming is None or any(o.magic == self.magic for o in coming)
+                if unclear and now - t["sent"] < 10:  # after that an open position is the greater danger
+                    continue
+                volume = round(min(volume, traded[1] - traded[2]), 8) if traded and traded[1] else volume
+                if volume <= 0:
+                    continue
+            r, t["bid"], t["ask"] = self.order(t["name"], -int(t["side"]), volume, "map out", position=p.ticket)
+            t["tries"], t["sent"] = t.get("tries", 0) + 1, now
+            t["next"] = now + (60 if t["tries"] > 40 else 2 if r is None or r.retcode in MAYBE else 0)
             if t["tries"] % 20 == 0:
                 self.say(f"{t['name']} IS STILL OPEN after {t['tries']} orders, close it by hand (ticket {ticket})")
+        if due:
+            self.keep()
         rows = [self.write(ticket) for ticket in due if ticket not in held]
         return [row for row in rows if row]
 
     def write(self, ticket):
-        """What became of one position that is not listed any more: one line in the log, from the broker's own deals. Without them it waits for two minutes, a terminal that has just started may not know its positions yet."""
-        t, mt5 = self.open[ticket], self.mt5
-        deals = mt5.history_deals_get(position=ticket) or []
-        out = [d for d in deals if d.entry != mt5.DEAL_ENTRY_IN]
-        if not out and self.clock.now() - t.setdefault("missing", self.clock.now()) < 120:
+        """What became of one position that is not listed any more: one line in the log, when the broker's own deals have taken out all that went in. Until then it stays open here and nothing new begins."""
+        t, mt5, traded = self.open[ticket], self.mt5, self.traded(ticket)
+        if traded is None or traded[1] <= 0 or abs(traded[1] - traded[2]) > 1e-9:
+            if self.clock.now() - t.setdefault("missing", self.clock.now()) > 120:
+                self.say(f"{t['name']} is not listed any more, but its deals do not say that it is closed (position {ticket}). Nothing new is opened. Look in MetaTrader 5; when it is closed, delete {self.state.name} and start again")
             return None
+        deals, out = traded[0], [d for d in traded[0] if d.entry != mt5.DEAL_ENTRY_IN]
         name, side, (bid, ask) = t["name"], int(t["side"]), (t["bid"], t["ask"]) if "bid" in t else self.tick(t["name"])
-        price = sum(d.price * d.volume for d in out) / sum(d.volume for d in out) if out else (bid if side > 0 else ask)
-        how = "no deal found" if not out else "clock" if "tries" in t else {mt5.DEAL_REASON_SL: "stop", mt5.DEAL_REASON_SO: "margin"}.get(out[-1].reason, "hand")
+        price = sum(d.price * d.volume for d in out) / traded[2]
+        how = {mt5.DEAL_REASON_SL: "stop", mt5.DEAL_REASON_SO: "margin"}.get(out[-1].reason, "clock" if "tries" in t else "hand")
         ahead = round((mt5.symbol_info_tick(name).time - self.clock.now()) / 1800) * 1800
         result = side * np.log(price / t["filled"]) * 1e4
         sums = {k: sum(getattr(d, k) for d in deals) for k in ("profit", "commission", "swap")}
         sums["commission"] += sum(getattr(d, "fee", 0) for d in deals)
-        row = {**{k: t.get(k) for k in COLUMNS}, "left_at": out[-1].time_msc / 1000 - ahead if out else self.clock.now(), "left_asked": bid if side > 0 else ask, "left": price, "spread_out_bp": np.log(ask / bid) * 1e4, "how": how,
-               "result_bp": result, "risks": result / t["stop_bp"], "money": sums["profit"], "commission": sums["commission"], "swap": sums["swap"]}
+        risks = sum(sums.values()) / t["at_risk"] if t.get("at_risk") else np.nan  # after commission, like the research
+        row = {**{k: t.get(k) for k in COLUMNS}, "left_at": out[-1].time_msc / 1000 - ahead, "left_asked": bid if side > 0 else ask, "left": price, "spread_out_bp": np.log(ask / bid) * 1e4, "how": how,
+               "result_bp": result, "risks": risks, "money": sums["profit"], "commission": sums["commission"], "swap": sums["swap"]}
         new = not self.log.exists()
         with self.log.open("a", newline="", encoding="utf-8") as f:
             w = csv.DictWriter(f, COLUMNS)
@@ -305,13 +330,13 @@ class Demo:
             w.writerow(row)
         del self.open[ticket]
         self.keep()
-        self.say(f"left {name} at {price} by {how}: {result:+.1f} bp, {result / t['stop_bp']:+.2f} of the risk, money {sum(sums.values()):+.2f}")
+        self.say(f"left {name} at {price} by {how}: {result:+.1f} bp, {risks:+.2f} of the risk after commission, money {sum(sums.values()):+.2f}")
         return row
 
     def test(self):
         """Takes every step of a trading day once, with one order of the usual size that is closed again, and compares the broker's costs with those of the research."""
         account, terminal, place, today = self.mt5.account_info(), self.mt5.terminal_info(), self.coming(self.clock.now())[1], self.today()
-        self.say(f"demo account with {account.equity:.0f} {account.currency}, leverage 1:{account.leverage}, {terminal.ping_last / 1000:.0f} ms to the broker, at most {terminal.maxbars} candles in a chart")
+        self.say(f"demo account at {account.company} with {account.equity:.0f} {account.currency}, leverage 1:{account.leverage}, {terminal.ping_last / 1000:.0f} ms to the broker, at most {terminal.maxbars} candles in a chart")
         if self.mt5.positions_get(symbol=self.names["EURUSD"]):
             raise SystemExit("NOT READY: a position in EURUSD is open. Try again when there is none.")
         self.say("closes, plan and old candles, the first time this takes a few minutes")
@@ -320,7 +345,7 @@ class Demo:
         except Exception as error:
             raise SystemExit(f"NOT READY: {type(error).__name__}: {error}")
         self.magic, self.open, self.state, self.log = MAGIC + 1, {}, self.state.with_name("flow_demo_test.json"), self.log.with_name("flow_demo_test.csv")  # the other window does not see this order
-        self.enter({"place": "test", "pair": "EURUSD", "side": 1, "swing": 25.0, "why": "a test", "until": "now", "day": f"{today:%Y-%m-%d}", "leave_at": self.clock.now() + 3})
+        self.enter({"place": "test", "pair": "EURUSD", "side": 1, "swing": 10.0, "why": "a test", "until": "now", "day": f"{today:%Y-%m-%d}", "leave_at": self.clock.now() + 3})
         row = []
         for _ in range(60 if self.open else 0):
             self.clock.sleep(0.5)
@@ -330,14 +355,15 @@ class Demo:
         if not row:
             raise SystemExit("NOT READY: the order did not go in or did not come out, see the lines above and the positions in MetaTrader 5")
         self.state.unlink()
-        dear = 0
+        more = 0.0
         for pair in self.pairs:
             bid, ask = self.tick(self.names[pair])
             worth = self.mt5.order_calc_profit(self.mt5.ORDER_TYPE_BUY, self.names[pair], 1.0, ask, ask * 1.0001)  # one basis point of one lot, in the money of the account
             spread, fee = np.log(ask / bid) * 1e4, -row[0]["commission"] / row[0]["volume"] / worth
-            dear += spread + fee > COST[pair] + 1
+            more += USED[pair] * (spread + fee - COST[pair]) / sum(USED[p] for p in self.pairs)
             self.say(f"   {pair}: spread {spread:.2f} + commission {fee:.2f} = {spread + fee:.2f} basis points, the research counts {COST[pair]:.2f}")
-        self.say(f"READY: closes, plan, candles, order, stop, exit and log work. {f'But {dear} pairs cost over one basis point more than the research counts at this moment' if dear else 'The costs fit at this moment'}")
+        self.say("READY: closes, plan, candles, order, stop, exit and log work")
+        self.say(f"COSTS at this moment: {more:+.2f} basis points a trade against the research, " + ("this broker fits" if more <= 0.5 else "this broker is dear" if more <= 1 else "this broker is TOO DEAR for the map"))
 
     def coming(self, now):
         """When the next place opens: (moment of the decision, place, day)."""
@@ -374,8 +400,10 @@ class Demo:
             now = self.clock.now()
             due, waiting = sorted((w for w in waiting if w[0] <= now), key=lambda w: w[0]), [w for w in waiting if w[0] > now]
             for moment, trade in due:
-                if now - moment < 120 and not stop:
-                    self.attempt(self.enter, trade)
+                if stop or now - moment > 120:
+                    self.say(f"not entered, two minutes are over: {trade['place']} {trade['pair']}")
+                elif self.attempt(self.enter, trade) == "later":
+                    waiting.append((moment, trade))
             if now >= when:
                 chosen = self.attempt(self.decide, place, day)
                 if chosen is not None:
