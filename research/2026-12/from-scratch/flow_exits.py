@@ -25,7 +25,7 @@ def ways(r, sec, way, spread, whole):
     out = {"as it is": as_is, "no stop": way[last]} | {f"stop {x:g} times as far": way[first(way <= -x)] for x in (0.5, 0.75, 1.5)}
     then = min(np.searchsorted(sec, sec[min(half, last)] + 1), last)  # one second to notice and to act
     for name, true in (("losing", way[min(half, last)] < fee), ("losing half a risk", way[min(half, last)] < fee - 0.5), ("winning", way[min(half, last)] > fee)):
-        out[f"half time, out when {name}"] = way[then] if true and end > half else as_is
+        out[f"half time, out when {name}"] = way[min(end, then)] if true and end > half else as_is  # a stop within that second comes first
     for x in (0.5, 1):
         out[f"break even after {x:g}"] = way[first(way <= np.where(peak >= x, fee, -1))]
         out[f"trailing {x:g}"] = way[first(way <= np.maximum(peak - x, -1))]
