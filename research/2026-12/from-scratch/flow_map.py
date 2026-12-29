@@ -1,11 +1,11 @@
 """One map of the orders that must be given, instead of single rules. Funds hedge and companies pay at the fixes of Tokyo (09:55), Frankfurt (13:15 in London) and London (16:00);
 how much and which way depends on things that are known when the day begins: the date, the payment days, the month end, what US stocks and the dollar did. The map learns from
-the years before what each of these causes does to each currency in every five minutes, and each day trades the stretch in which it expects more than the costs. See PREREG_flow_map.md.
+the months before what each of these causes does to each currency in every five minutes, and each day trades the stretch in which it expects more than the costs. See PREREG_flow_map.md.
 
 python3 flow_map.py prices <folder>                      the first middle price of every five minutes, 2005 to 2024 (needs `pip install holidays`)
-python3 flow_map.py years <folder>                       every year from 2012 on, forecast from the years before it; writes <folder>/trades.csv
+python3 flow_map.py years <folder>                       every month from 2012 on, forecast from the months before it; writes <folder>/trades.csv
 python3 flow_map.py names <folder>                       the strategies in it: which cause, which pair, at which fix
-python3 flow_map.py check <folder>                       cuts the prices where the day begins and compares: does the map look ahead?
+python3 flow_map.py check <folder>                       cuts the prices where the trading begins, learns again and compares: does the map look ahead?
 python3 flow_map.py wrong <folder>                       the same map with the causes of other days
 python3 flow_map.py real <folder>                        the trades of `years` at real bid and ask, with their stops, 2016 to 2024
 python3 flow_map.py older <folder> <folder with <pair>.parquet of huggingface.co/datasets/elthariel/histdata_fx_1m>     adds 2000 to 2004
@@ -32,7 +32,8 @@ PLACES = {"Tokyo": ("Asia/Tokyo", 9 * 60, 16 * 60), "Frankfurt": ("Europe/London
 COST = {"EURUSD": 0.85, "GBPUSD": 1.15, "AUDUSD": 2.35, "NZDUSD": 2.6, "USDJPY": 1.05, "EURJPY": 1.4, "GBPJPY": 1.7, "AUDJPY": 1.75, "CHFJPY": 2.0}
 FEE = {"EUR": 0.58, "GBP": 0.49, "AUD": 0.92, "NZD": 0.98, "USD": 0.65, "CHF": 0.62}  # the 6.5 dollars, in basis points of the first currency
 SHORTEST, LONGEST, STOP = 3, 24, 2  # five-minute steps, and the stop in usual swings of the stretch
-MEMORY, FIRST, SHARE = 5, 5, 0.4  # half-life of the years, years before the first forecast, how much of a forecast is believed before there is a record
+MEMORY = 5  # years until what was seen counts half
+FIRST, RECORD, SHARE = 60, 24, 0.4  # months before the first forecast, months until there is a record of them, how much of a forecast is believed until then
 ORIGIN = pd.Timestamp("2000-01-01", tz="UTC").timestamp()
 DAYS = pd.bdate_range("2000-01-03", "2024-12-31")
 
@@ -126,25 +127,28 @@ def effects(x, moves, weight):
     return found * signal / (signal + 1)
 
 
+def months(first, last):
+    """Every month of these years, as one number each."""
+    return list(range(first * 12 + 1, last * 12 + 13))
+
+
 def forecasts(x, moves, order):
-    """Every year from those that come before it in `order`, times the share of the earlier forecasts that came true around that minute; and what it learned for each year."""
-    year, guess, seen, learned = DAYS.year.to_numpy(), np.full(moves.shape, np.nan), np.nan_to_num(moves), {}
-    for n, y in enumerate(order[FIRST:]):
-        known, now = np.isin(year, order[: FIRST + n]), year == y
-        age = np.abs((DAYS[known] - pd.Timestamp(y, *((1, 1) if order[0] < y else (12, 31)))).days.to_numpy()) / 365.25
+    """Every month from those that come before it in `order`, times the share of the earlier forecasts that came true around that minute; and what it learned for each month."""
+    month, seen, told, learned = (DAYS.year * 12 + DAYS.month).to_numpy(), np.nan_to_num(moves), np.full(moves.shape, np.nan), {}
+    both, mine = np.zeros((2, moves.shape[1]))
+    for n, m in enumerate(order[FIRST:]):
+        known, now = np.isin(month, order[: FIRST + n]), month == m
+        age = np.abs((DAYS[known] - DAYS[now][0 if order[0] < m else -1]).days.to_numpy()) / 365.25
         limit, share = 6 * np.nanstd(moves[known], axis=0), np.full(moves.shape[1], SHARE)
+        if n >= RECORD:
+            pull, near = 0.5 * mine.mean(), blur(np.stack([both, mine]))
+            share = np.clip((near[0] + pull * both.sum() / mine.sum()) / (near[1] + pull), 0, 1.2)
         effect = effects(x[known], np.clip(seen[known], -limit, limit), 0.5 ** (age / MEMORY))
-        guess[now] = np.tensordot(x[now], effect, 1)
-        if n >= 2:
-            told = np.isin(year, order[FIRST : FIRST + n])
-            u, v = np.where(np.isfinite(moves[told]), guess[told], 0), seen[told]
-            both, mine = (u * v).sum((0, 2)), (u * u).sum((0, 2))
-            pull, both, mine = 0.5 * mine.mean(), *blur(np.stack([both, mine]))
-            share = np.clip((both + pull * (u * v).sum() / (u * u).sum()) / (mine + pull), 0, 1.2)
-        learned[y] = effect * share[None, :, None]
-    told = np.full(moves.shape, np.nan)
-    for y, effect in learned.items():
-        told[year == y] = np.tensordot(x[year == y], effect, 1)
+        guess = np.tensordot(x[now], effect, 1)
+        both += (guess * seen[now]).sum((0, 2))
+        mine += (np.where(np.isfinite(moves[now]), guess, 0) ** 2).sum((0, 2))
+        learned[m] = effect * share[None, :, None]
+        told[now] = np.tensordot(x[now], learned[m], 1)
     return told, learned
 
 
@@ -168,9 +172,10 @@ def stretches(place, money, x, order, pairs):
         side = np.sign(told[day, i + h] - told[day, i])
         price = leg(path, pair[:3]) - leg(path, pair[3:])
         why = np.empty(len(day), object)
-        for y, effect in learned.items():
+        month = (DAYS.year * 12 + DAYS.month).to_numpy()[day]
+        for m, effect in learned.items():
             part = np.concatenate([np.zeros((len(effect), 1)), np.cumsum((leg(effect, pair[:3]) - leg(effect, pair[3:])), 1)], 1)
-            g = np.flatnonzero(DAYS.year[day] == y)
+            g = np.flatnonzero(month == m)
             why[g] = x.columns[(side[g] * x.to_numpy()[day[g]].T * (part[:, (i + h)[g]] - part[:, i[g]])).argmax(0)]
         rows.append(pd.DataFrame({"place": place, "pair": pair, "day": DAYS[day], "start": clock[i], "end": clock[i + h], "side": side, "why": why, "hope": np.abs(told[day, i + h] - told[day, i]) - COST[pair],
                                   "swing": swing[day] * np.sqrt(h), "net": side * (price[day, i + h] - price[day, i]) - COST[pair]}))
@@ -215,9 +220,9 @@ SPANS = ((2012, 2016), (2017, 2020), (2021, 2024))
 
 
 def years(folder):
-    t = bucket(folder, load(folder), list(range(2005, 2025)))
+    t = bucket(folder, load(folder), months(2005, 2024))
     t = t[t["day"].dt.year >= SPANS[0][0]]
-    print(f"every year forecast from the years before it; a risk is the stop, {STOP} usual swings of the stretch")
+    print(f"every month forecast from the months before it; a risk is the stop, {STOP} usual swings of the stretch")
     tell("all", t, SPANS)
     by_year(t)
     for what in ("place", "pair"):
@@ -236,15 +241,22 @@ def names(folder, least=20):
     print(f"   {len(found)} strategies, {sum(g['risk'].sum() > 0 for _, g in found)} of them up")
 
 
-def check(folder, tries=40):
-    """The causes of a day must not change when every price from 09:00 in Tokyo on is taken away."""
-    money, shares, rng = load(folder), stocks(folder), np.random.default_rng(1)
-    whole, worst = causes(money, shares), 0.0
-    for d in rng.integers(len(DAYS) // 3, len(DAYS), tries):
-        cut = int((DAYS[d].tz_localize("Asia/Tokyo").timestamp() + 9 * 3600 - ORIGIN) // 300)
-        less = causes({c: np.r_[p[:cut], np.full(len(p) - cut, np.nan)] for c, p in money.items()}, shares.where(DAYS < DAYS[d]).ffill())
-        worst = max(worst, np.abs(less.iloc[d] - whole.iloc[d]).max())
-    print(f"   {tries} days with everything after 09:00 in Tokyo taken away: the largest difference in any cause is {worst:.1e}")
+def check(folder, tries=8):
+    """Does the map look ahead? On a few days every price from the opening of the trading place on is taken away, and everything is learned again:
+    pair, times, side, what is hoped for and the stop of that day must stay the same."""
+    money, shares, rng = load(folder), stocks(folder), np.random.default_rng(7)
+    x, seen, columns = causes(money, shares), 0, ["start", "end", "side", "hope", "swing"]
+    whole = {place: stretches(place, money, x, months(2005, 2024), COST) for place in PLACES}
+    for day in DAYS[rng.integers(DAYS.searchsorted(pd.Timestamp("2012-01-02")), len(DAYS), tries)]:
+        for place, (zone, start, _) in PLACES.items():
+            cut = int((day.tz_localize(zone).timestamp() + start * 60 - ORIGIN) // 300)
+            less = {c: np.r_[p[:cut], np.full(len(p) - cut, np.nan)] for c, p in money.items()}
+            order = [m for m in months(2005, 2024) if m <= day.year * 12 + day.month]
+            short = stretches(place, less, causes(less, shares.where(DAYS < day).ffill()), order, COST)
+            a, b = (t[t["day"] == day].set_index("pair")[columns].sort_index().astype(float) for t in (short, whole[place]))
+            assert a.index.equals(b.index) and np.allclose(a, b, rtol=1e-9), (day, place, a, b)
+            seen += len(b)
+    print(f"   {tries} days with every price after the opening taken away: all {seen} stretches chosen for them stay the same")
 
 
 def wrong(folder, tries=5):
@@ -252,7 +264,7 @@ def wrong(folder, tries=5):
     x = causes(money, stocks(folder))
     for n in range(tries):
         other = x.iloc[rng.permutation(len(x))].set_axis(DAYS).assign(**{"every day": 1.0})
-        t = bucket(folder, money, list(range(2005, 2025)), x=other)
+        t = bucket(folder, money, months(2005, 2024), x=other)
         tell(f"causes of other days, draw {n + 1}", t[t["day"].dt.year >= 2012], SPANS)
 
 
@@ -306,10 +318,10 @@ def filled(folder):
 def back(folder, first=2005):
     """What the map learns from later years about earlier ones."""
     first, money = int(first), load(folder)
-    t = bucket(folder, money, list(range(2024, first - 1, -1)))
+    t = bucket(folder, money, months(first, 2024)[::-1])
     t = t[t["day"].dt.year <= 2017]
     spans = [(a, b) for a, b in ((2000, 2004), (2005, 2008), (2009, 2012), (2013, 2017)) if a >= first]
-    print("the map run backwards: every year forecast from the years after it")
+    print("the map run backwards: every month forecast from the months after it")
     tell("all", t, spans)
     by_year(t)
     for name, g in t.groupby("place"):
@@ -328,7 +340,7 @@ def final(folder, approval, first=2025, last="2026-12", quotes="2026-08"):
         whole = marks(ms // 1000, price, end)
         whole[:cut] = np.load(Path(folder) / f"{pair}.npy")[:cut]
         np.save(new / f"{pair}.npy", whole)
-    t = bucket(new, load(new), list(range(2005, end.year + 1)))
+    t = bucket(new, load(new), months(2005, end.year))
     t = t[t["day"].dt.year >= first]
     also, rows = fill(t)
     collect("/dev/null", also, pairs=[f"{pair[:3]}_{pair[3:]}".lower() for pair in COST], months=(f"{first}-01", quotes), sealed=False)
