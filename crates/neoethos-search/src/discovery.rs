@@ -4757,8 +4757,15 @@ struct DiscoveryTemporalPolicy<'a> {
 /// See [`DiscoveryTemporalPolicy::mtf_alignment`].
 const MTF_ALIGNMENT_POLICY_VERSION: &str = "closed-htf-bar-only-v2";
 
+/// Share of each walk-forward window before its test rows.
+const WALKFORWARD_TRAIN_RATIO: f64 = 0.70;
+
+/// Which walk-forward results a candidate must pass, hashed into the policy.
+const WALKFORWARD_PASS_RULE_VERSION: &str = "all-folds-and-folds-outside-ga-training-v1";
+
 #[derive(Debug, Serialize)]
 struct DiscoveryWalkforwardPolicy {
+    pass_rule: &'static str,
     train_ratio: f64,
     walkforward_splits: usize,
     embargo_minutes: usize,
@@ -4793,7 +4800,8 @@ fn discovery_temporal_contract(
         &config.timeframe_label,
     ))?;
     let walk_forward_policy_hash = stable_json_hash(&DiscoveryWalkforwardPolicy {
-        train_ratio: 0.70,
+        pass_rule: WALKFORWARD_PASS_RULE_VERSION,
+        train_ratio: WALKFORWARD_TRAIN_RATIO,
         walkforward_splits: config.walkforward_splits,
         embargo_minutes: config.embargo_minutes,
         enable_cpcv: config.enable_cpcv,
@@ -4889,6 +4897,8 @@ fn embargo_bars_from_timestamps(timestamps: &[i64], embargo_minutes: usize) -> u
     ((embargo_ms + step_ms - 1) / step_ms).max(0) as usize
 }
 
+/// The all-window half of the rule. A run decides through `WalkforwardGate`.
+#[cfg(test)]
 fn walkforward_summary_passed(summary: &WalkforwardSummary, mode: DiscoveryMode) -> bool {
     walkforward_rejection_reasons(summary, mode).is_empty()
 }
@@ -4944,6 +4954,100 @@ fn walkforward_rejection_reasons(
         reasons.push("minimum_trading_days_failed");
     }
     reasons
+}
+
+/// The walk-forward pass rule of one run. The same fixed strategy is replayed
+/// on every window, so a window whose test rows the GA trained on only repeats
+/// the search's own fit. Profitability must therefore hold over all windows and
+/// again over the windows outside the training rows.
+struct WalkforwardGate {
+    mode: DiscoveryMode,
+    /// Split numbers whose test rows lie wholly outside the training rows.
+    /// Empty when the training rows are unknown or reach every test window.
+    outside_training: std::collections::BTreeSet<usize>,
+}
+
+impl WalkforwardGate {
+    fn new(
+        features: &FeatureFrame,
+        config: &DiscoveryConfig,
+        training: Option<&std::ops::Range<usize>>,
+    ) -> Result<Self> {
+        let n = features.n_samples();
+        let windows = crate::validation::walkforward_test_windows(
+            n,
+            config.walkforward_splits.max(1),
+            WALKFORWARD_TRAIN_RATIO,
+            embargo_bars_from_timestamps(&features.timestamps[..n], config.embargo_minutes),
+        )?;
+        let outside_training = training
+            .map(|training| {
+                windows
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, test)| test.end <= training.start || test.start >= training.end)
+                    .map(|(index, _)| index + 1)
+                    .collect::<std::collections::BTreeSet<_>>()
+            })
+            .unwrap_or_default();
+        if training.is_some() && !windows.is_empty() {
+            if outside_training.is_empty() {
+                tracing::warn!(
+                    target: "neoethos_search::funnel",
+                    test_windows = windows.len(),
+                    "every walk-forward test window reaches the GA's training rows, so \
+                     walk-forward says nothing about unseen data in this run"
+                );
+            } else {
+                tracing::info!(
+                    target: "neoethos_search::funnel",
+                    test_windows = windows.len(),
+                    outside_training = outside_training.len(),
+                    "walk-forward profitability is also required outside the GA's training rows"
+                );
+            }
+        }
+        Ok(Self {
+            mode: config.mode,
+            outside_training,
+        })
+    }
+
+    fn rejection_reasons(&self, summary: &WalkforwardSummary) -> Vec<&'static str> {
+        let mut reasons = walkforward_rejection_reasons(summary, self.mode);
+        if self.outside_training.is_empty()
+            || summary.walk_forward_splits == 0
+            || summary.walk_forward_splits != summary.splits.len()
+        {
+            return reasons;
+        }
+        let pnls: Vec<f64> = summary
+            .splits
+            .iter()
+            .filter(|split| self.outside_training.contains(&split.split))
+            .map(|split| split.pnl)
+            .collect();
+        if pnls.len() != self.outside_training.len() {
+            reasons.push("missing_folds_outside_training");
+            return reasons;
+        }
+        let total: f64 = pnls.iter().sum();
+        if !total.is_finite() || total <= 0.0 {
+            reasons.push("nonpositive_average_pnl_outside_training");
+        }
+        // Prop rules already demand every window; Risky demands a majority.
+        if matches!(self.mode, DiscoveryMode::Risky) {
+            let positive = pnls.iter().filter(|&&pnl| pnl > 0.0).count();
+            if (positive as f64) < 0.60 * pnls.len() as f64 {
+                reasons.push("positive_fold_fraction_below_60_percent_outside_training");
+            }
+        }
+        reasons
+    }
+
+    fn passed(&self, summary: &WalkforwardSummary) -> bool {
+        self.rejection_reasons(summary).is_empty()
+    }
 }
 
 /// What one CPCV layout measured: its test folds, how many of them each
@@ -5809,10 +5913,10 @@ struct WalkforwardVerdict {
 }
 
 impl WalkforwardVerdict {
-    fn from_summary(summary: &WalkforwardSummary, mode: DiscoveryMode) -> Self {
+    fn from_summary(summary: &WalkforwardSummary, gate: &WalkforwardGate) -> Self {
         Self {
             tested: summary.walk_forward_splits > 0,
-            passed: walkforward_summary_passed(summary, mode),
+            passed: gate.passed(summary),
         }
     }
 }
@@ -5821,10 +5925,10 @@ fn walkforward_selection_trial(
     candidate_archive_index: usize,
     gene: &Gene,
     summary: &WalkforwardSummary,
-    mode: DiscoveryMode,
+    gate: &WalkforwardGate,
 ) -> Result<crate::funnel_profile::WalkforwardSelectionTrial> {
     use crate::funnel_profile::{WalkforwardFoldDiagnostic, WalkforwardSelectionTrial};
-    let verdict = WalkforwardVerdict::from_summary(summary, mode);
+    let verdict = WalkforwardVerdict::from_summary(summary, gate);
     Ok(WalkforwardSelectionTrial {
         candidate_archive_index,
         strategy_identity: ValidationStrategyIdentityV2::from_gene(gene)?,
@@ -5834,7 +5938,8 @@ fn walkforward_selection_trial(
         avg_pnl: summary.avg_pnl.is_finite().then_some(summary.avg_pnl),
         positive_folds: summary.splits.iter().filter(|s| s.pnl > 0.0).count(),
         trading_folds: summary.splits.iter().filter(|s| s.trades > 0).count(),
-        rejection_reasons: walkforward_rejection_reasons(summary, mode)
+        rejection_reasons: gate
+            .rejection_reasons(summary)
             .into_iter()
             .map(str::to_owned)
             .collect(),
@@ -5859,6 +5964,7 @@ fn discovery_walkforward_verdicts<F>(
     features: &FeatureFrame,
     ohlcv: &Ohlcv,
     config: &DiscoveryConfig,
+    gate: &WalkforwardGate,
     effective_smc_gate_threshold: f64,
     population_execution_run: &crate::population_execution_evidence_v1::ExactPopulationExecutionRunV1<'_>,
     mut completed_batch: F,
@@ -5878,7 +5984,7 @@ where
         |range, summaries| {
             let batch = summaries
                 .iter()
-                .map(|summary| WalkforwardVerdict::from_summary(summary, config.mode))
+                .map(|summary| WalkforwardVerdict::from_summary(summary, gate))
                 .collect::<Vec<_>>();
             completed_batch(range, &summaries, &batch)?;
             verdicts.extend(batch);
@@ -6022,7 +6128,7 @@ where
                     months: &months,
                     days: &days,
                     timestamps,
-                    train_ratio: 0.70,
+                    train_ratio: WALKFORWARD_TRAIN_RATIO,
                     n_splits: config.walkforward_splits.max(1),
                     embargo_bars,
                     gene_settings: &wf_gene_settings,
@@ -6234,6 +6340,14 @@ mod walkforward_wave_tests {
         Ok(())
     }
 
+    /// A gate that knows nothing about the training rows: the all-window rule.
+    fn gate(mode: DiscoveryMode) -> WalkforwardGate {
+        WalkforwardGate {
+            mode,
+            outside_training: std::collections::BTreeSet::new(),
+        }
+    }
+
     fn summary(pnls: &[f64], daily_loss_breach: bool) -> WalkforwardSummary {
         WalkforwardSummary {
             walk_forward_splits: pnls.len(),
@@ -6254,8 +6368,8 @@ mod walkforward_wave_tests {
             splits: pnls
                 .iter()
                 .enumerate()
-                .map(|(split, &pnl)| WalkforwardSplitResult {
-                    split,
+                .map(|(index, &pnl)| WalkforwardSplitResult {
+                    split: index + 1,
                     trades: 2,
                     pnl,
                     win_rate: 0.5,
@@ -6282,35 +6396,35 @@ mod walkforward_wave_tests {
         let minority_positive = summary(&[100.0, -10.0, -10.0], false);
         let loss = summary(&[-30.0, 10.0, 10.0], false);
         assert_eq!(
-            WalkforwardVerdict::from_summary(&no_splits, DiscoveryMode::Risky),
+            WalkforwardVerdict::from_summary(&no_splits, &gate(DiscoveryMode::Risky)),
             WalkforwardVerdict {
                 tested: false,
                 passed: false
             }
         );
         assert_eq!(
-            WalkforwardVerdict::from_summary(&risky_winner, DiscoveryMode::Risky),
+            WalkforwardVerdict::from_summary(&risky_winner, &gate(DiscoveryMode::Risky)),
             WalkforwardVerdict {
                 tested: true,
                 passed: true
             }
         );
         assert_eq!(
-            WalkforwardVerdict::from_summary(&risky_winner, DiscoveryMode::PropFirm),
+            WalkforwardVerdict::from_summary(&risky_winner, &gate(DiscoveryMode::PropFirm)),
             WalkforwardVerdict {
                 tested: true,
                 passed: false
             }
         );
         assert_eq!(
-            WalkforwardVerdict::from_summary(&minority_positive, DiscoveryMode::Risky),
+            WalkforwardVerdict::from_summary(&minority_positive, &gate(DiscoveryMode::Risky)),
             WalkforwardVerdict {
                 tested: true,
                 passed: false
             }
         );
         assert_eq!(
-            WalkforwardVerdict::from_summary(&loss, DiscoveryMode::Risky),
+            WalkforwardVerdict::from_summary(&loss, &gate(DiscoveryMode::Risky)),
             WalkforwardVerdict {
                 tested: true,
                 passed: false
@@ -6330,7 +6444,7 @@ mod walkforward_wave_tests {
                 split.trades = 0;
             }
         }
-        let trial = walkforward_selection_trial(7, &gene, &sparse, DiscoveryMode::Risky)?;
+        let trial = walkforward_selection_trial(7, &gene, &sparse, &gate(DiscoveryMode::Risky))?;
         assert!(trial.tested);
         assert!(!trial.passed);
         assert_eq!(trial.avg_pnl, Some(8.0));
@@ -6379,7 +6493,7 @@ mod walkforward_wave_tests {
         ] {
             assert!(!walkforward_summary_passed(&invalid, mode));
         }
-        let trial = walkforward_selection_trial(0, &gene, &invalid, DiscoveryMode::Risky)?;
+        let trial = walkforward_selection_trial(0, &gene, &invalid, &gate(DiscoveryMode::Risky))?;
         assert_eq!(trial.rejection_reasons, ["nonfinite_walkforward_pnl"]);
         assert_eq!(trial.folds[4].pnl, None);
         assert!(serde_json::to_string(&trial)?.contains("\"pnl\":null"));
@@ -6420,7 +6534,7 @@ mod walkforward_wave_tests {
                 verdicts.extend(
                     batch
                         .into_iter()
-                        .map(|s| WalkforwardVerdict::from_summary(&s, DiscoveryMode::Risky)),
+                        .map(|s| WalkforwardVerdict::from_summary(&s, &gate(DiscoveryMode::Risky))),
                 );
                 // The owned detailed summaries have been consumed/dropped here;
                 // admission of the next wave observes only the compact output.
@@ -6490,6 +6604,125 @@ mod walkforward_wave_tests {
             assert!(result.is_err());
         }
     }
+
+    /// Splits 1-5 replay the rows the GA trained on. A strategy may not pass
+    /// on their profit.
+    #[test]
+    fn profit_on_training_rows_is_not_walkforward_evidence() -> Result<()> {
+        let gate_for = |mode| WalkforwardGate {
+            mode,
+            outside_training: (6..=20).collect(),
+        };
+        let folds = |training: f64, winners: usize, losers: usize, loss: f64| {
+            let mut pnls = vec![training; 5];
+            pnls.extend(vec![10.0; winners]);
+            pnls.extend(vec![loss; losers]);
+            summary(&pnls, false)
+        };
+
+        // 12 of 20 folds are positive, but only 7 of the 15 unseen ones.
+        let carried_by_training = folds(10.0, 7, 8, -1.0);
+        assert!(walkforward_summary_passed(
+            &carried_by_training,
+            DiscoveryMode::Risky
+        ));
+        assert_eq!(
+            gate_for(DiscoveryMode::Risky).rejection_reasons(&carried_by_training),
+            ["positive_fold_fraction_below_60_percent_outside_training"]
+        );
+
+        // A positive average bought by the training folds alone.
+        let profit_from_training = folds(1_000.0, 9, 6, -20.0);
+        for mode in [DiscoveryMode::Risky, DiscoveryMode::PropFirm] {
+            assert!(walkforward_summary_passed(&profit_from_training, mode));
+            assert_eq!(
+                gate_for(mode).rejection_reasons(&profit_from_training),
+                ["nonpositive_average_pnl_outside_training"]
+            );
+        }
+
+        // Profit that holds without the training folds still passes, and the
+        // rule never admits what the all-window rule rejects.
+        let holds_unseen = folds(10.0, 9, 6, -1.0);
+        assert!(gate_for(DiscoveryMode::Risky).passed(&holds_unseen));
+        let loses_overall = folds(-1_000.0, 15, 0, 0.0);
+        assert!(!gate_for(DiscoveryMode::Risky).passed(&loses_overall));
+
+        // The persisted trial names the same reason the gate used.
+        let gene = Gene {
+            strategy_id: "carried-by-training".to_owned(),
+            ..Gene::default()
+        };
+        let trial = walkforward_selection_trial(
+            0,
+            &gene,
+            &carried_by_training,
+            &gate_for(DiscoveryMode::Risky),
+        )?;
+        assert!(!trial.passed);
+        assert_eq!(
+            trial.rejection_reasons,
+            ["positive_fold_fraction_below_60_percent_outside_training"]
+        );
+
+        // A fold the rule needs but the summary lacks is not a pass.
+        let mut renumbered = holds_unseen;
+        renumbered.splits[19].split = 3;
+        assert_eq!(
+            gate_for(DiscoveryMode::Risky).rejection_reasons(&renumbered),
+            ["missing_folds_outside_training"]
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn walkforward_gate_reads_the_training_rows_on_the_backtest_windows() -> Result<()> {
+        let rows = 4_000_usize;
+        let timestamps = (0..rows as i64)
+            .map(|row| 1_577_836_800_000 + row * 3_600_000)
+            .collect::<Vec<_>>();
+        let features =
+            neoethos_data::test_fixtures::ctrader_test_normalized_feature_frame_from_columns(
+                timestamps,
+                vec![neoethos_data::FeatureColumnF64::new(
+                    "signal",
+                    (0..rows).map(|row| row as f64 + 1.0).collect(),
+                    vec![neoethos_data::FeatureCellValidity::Valid; rows],
+                )?],
+                neoethos_data::FeatureBuildOptions {
+                    normalization_training_rows: Some(0..rows),
+                    ..Default::default()
+                },
+            )?;
+        let config = DiscoveryConfig::default();
+        let outside = |training: Option<std::ops::Range<usize>>| -> Result<Vec<usize>> {
+            let gate = WalkforwardGate::new(&features, &config, training.as_ref())?;
+            Ok(gate.outside_training.into_iter().collect())
+        };
+
+        // The GA trains on the earliest quarter: windows 1-5 reach into it.
+        assert_eq!(outside(Some(0..rows / 4))?, (6..=20).collect::<Vec<_>>());
+        // A trailing training block leaves the earlier windows unseen.
+        assert_eq!(
+            outside(Some(rows * 3 / 4..rows))?,
+            (1..=15).collect::<Vec<_>>()
+        );
+        // Training on everything, or not knowing the rows, leaves none.
+        assert!(outside(Some(0..rows))?.is_empty());
+        assert!(outside(None)?.is_empty());
+
+        // The split numbers are the ones the backtest reports.
+        let windows = crate::validation::walkforward_test_windows(
+            rows,
+            config.walkforward_splits,
+            WALKFORWARD_TRAIN_RATIO,
+            2,
+        )?;
+        assert_eq!(windows.len(), 20);
+        assert_eq!(windows[0], 142..200);
+        assert_eq!(windows[5], 1_142..1_200);
+        Ok(())
+    }
 }
 
 fn build_discovery_validation_artifacts(
@@ -6542,6 +6775,7 @@ fn build_discovery_validation_artifacts(
     let temporal_contract_hash = temporal_contract.temporal_contract_hash();
     let (months, days) = month_day_indices(&features.timestamps);
     let timestamps = &features.timestamps[..n];
+    let walkforward_gate = WalkforwardGate::new(features, config, training_rows.as_ref())?;
 
     let mut canonical_backtest_artifacts = Vec::with_capacity(portfolio.len());
     let mut walkforward_validation_artifacts = Vec::with_capacity(portfolio.len());
@@ -6606,7 +6840,7 @@ fn build_discovery_validation_artifacts(
             metrics,
         )?);
 
-        let gene_wf_passed = walkforward_summary_passed(&walkforward_summary, config.mode);
+        let gene_wf_passed = walkforward_gate.passed(&walkforward_summary);
         walkforward_passed &= gene_wf_passed;
         per_gene_wf.push(gene_wf_passed);
         walkforward_validation_artifacts.push(WalkforwardValidationArtifactFile::new(
@@ -17422,11 +17656,17 @@ where
         search_config_hash: search_state_config_hash.to_owned(),
         trials: Vec::with_capacity(wf_candidates.len()),
     };
+    let stage1_rows = funnel
+        .stage1_evaluation_window
+        .as_ref()
+        .map(|window| window.start_row..window.end_row_exclusive);
+    let walkforward_gate = WalkforwardGate::new(features, config, stage1_rows.as_ref())?;
     let candidate_wf = discovery_walkforward_verdicts(
         &wf_candidates,
         features,
         ohlcv,
         config,
+        &walkforward_gate,
         effective_smc_gate_threshold,
         population_execution_run,
         |range, detailed, summaries| {
@@ -17435,7 +17675,8 @@ where
                     .iter()
                     .position(|archived| archived.strategy_id == gene.strategy_id)
                     .ok_or_else(|| anyhow::anyhow!("WF candidate is absent from its archive"))?;
-                let trial = walkforward_selection_trial(archive_index, gene, summary, config.mode)?;
+                let trial =
+                    walkforward_selection_trial(archive_index, gene, summary, &walkforward_gate)?;
                 trial
                     .strategy_identity
                     .validate_against(&ranked_candidate_genes[archive_index])?;
