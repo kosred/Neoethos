@@ -556,8 +556,10 @@ fn finalization_milestone_config() -> DiscoveryConfig {
         evaluation_commission_per_trade: 0.0,
         mode: DiscoveryMode::Risky,
         // This test isolates milestone ordering and the broker-truth boundary;
-        // cost-band and candidate-level stress have their own tests.
+        // cost-band, candidate-level stress and the luck test (which refuses a
+        // span this short) have their own tests.
         cost_band_pips: None,
+        min_deflated_sharpe: 0.0,
         // This ordering/authority fixture must not write trial returns into the
         // repository or user cache; persisted-ledger behavior has separate tests.
         discovery_ledger_enabled: false,
@@ -1443,6 +1445,29 @@ fn validation_v2_refuses_role_config_and_strategy_substitution() {
 }
 
 #[test]
+fn a_failed_census_does_not_stop_the_run_but_a_cancel_does() {
+    use crate::population_execution_evidence_v1::ExactPopulationExecutionErrorV1 as Execution;
+    let ordinary = anyhow::anyhow!("too few rows").context("fold census");
+    assert!(super::census_unavailable(ordinary).is_ok());
+    let cancel = anyhow::anyhow!("__DISCOVERY_CANCELLED__ in a fold");
+    assert!(super::census_unavailable(cancel).is_err());
+    let broken = anyhow::Error::new(Execution::authority_for_tests()).context("fold census");
+    assert!(super::census_unavailable(broken).is_err());
+}
+
+#[test]
+fn an_unmeasured_pbo_is_not_shown_as_passed() {
+    let mut gates = DiscoveryValidationGates::pending();
+    (gates.pbo_candidates, gates.trials_tested) = (7, 100);
+    assert!(gates.pbo_passed);
+    assert_eq!(gates.pbo_summary(), "not measured (pool 7, 100 ranked)");
+    (gates.pbo, gates.pbo_candidates) = (Some(0.0), 8);
+    assert_eq!(gates.pbo_summary(), "0.00 passed (pool 8, 100 ranked)");
+    (gates.pbo, gates.pbo_passed) = (Some(0.625), false);
+    assert!(gates.pbo_summary().contains("failed"));
+}
+
+#[test]
 fn validation_v2_wire_rejects_unknown_fields_and_legacy_weak_scope() {
     let (_receipt, selection_scope, _holdout_scope) = sample_split_search_scopes();
     let gene = profitable_gene("strict-alpha");
@@ -2135,6 +2160,34 @@ fn discovery_runtime_overrides_defaults_match_legacy_env_defaults() {
 }
 
 #[test]
+fn prefilter_ranking_stops_where_the_search_training_rows_stop() {
+    let fit = |insample: f64, stage1: f64, window: Stage1Window| {
+        DiscoveryRuntimeOverrides {
+            prefilter_insample_frac: insample,
+            funnel_stage1_pct: stage1,
+            stage1_window: window,
+            ..DiscoveryRuntimeOverrides::default()
+        }
+        .prefilter_fit_frac()
+    };
+    // Shipped values: the ranking used to read the whole selection window.
+    assert_eq!(fit(1.0, 0.25, Stage1Window::Earliest), 0.25);
+    // A tighter configured bound still wins.
+    assert_eq!(fit(0.2, 0.25, Stage1Window::Earliest), 0.2);
+    // Full-window research training keeps the full window.
+    assert_eq!(fit(1.0, 1.0, Stage1Window::Earliest), 1.0);
+    // A leading prefix cannot follow a most-recent slice; unchanged there.
+    assert_eq!(fit(1.0, 0.25, Stage1Window::MostRecent), 1.0);
+    // So a run that would rank refuses that slice unless it is the whole window.
+    let refused = |stage1: f64, window: Stage1Window| {
+        ensure_ranking_can_follow_stage1(&stage1_row_range(1_000, stage1, window)).is_err()
+    };
+    assert!(refused(0.25, Stage1Window::MostRecent));
+    assert!(!refused(1.0, Stage1Window::MostRecent));
+    assert!(!refused(0.25, Stage1Window::Earliest));
+}
+
+#[test]
 fn discovery_runtime_overrides_clamp_invalid_values() {
     let overrides = DiscoveryRuntimeOverrides {
         risky_survival_only: false,
@@ -2153,6 +2206,7 @@ fn discovery_runtime_overrides_clamp_invalid_values() {
         // as the explicit "skip" sentinel (see ensure_sufficient_history).
         min_history_years: 0,
         prefilter_direction_only_ranking: false,
+        prefilter_over_error_ranking: false,
         prefilter_purge_prefixes: Vec::new(),
         label_cost_symmetric: false,
     };
@@ -2175,6 +2229,7 @@ fn discovery_runtime_overrides_clamp_invalid_values() {
         stage1_window: Stage1Window::Earliest,
         min_history_years: 0,
         prefilter_direction_only_ranking: false,
+        prefilter_over_error_ranking: false,
         prefilter_purge_prefixes: Vec::new(),
         label_cost_symmetric: false,
     };
@@ -2229,6 +2284,7 @@ fn discovery_profile_exports_runtime_override_resolution() {
         // Tests opt-out of the 10y minimum (synthetic fixtures, no real data).
         min_history_years: 0,
         prefilter_direction_only_ranking: false,
+        prefilter_over_error_ranking: false,
         prefilter_purge_prefixes: Vec::new(),
         label_cost_symmetric: false,
     };
@@ -2257,7 +2313,9 @@ fn discovery_profile_exports_runtime_override_resolution() {
 
     let profile = build_discovery_profile(&config, &result);
     assert_eq!(profile.prefilter_top_k, 17);
-    assert!((profile.prefilter_insample_frac - 0.6).abs() < 1e-9);
+    // The profile records the share the ranking really used: the configured
+    // 0.6 stops at the stage-1 training window, 0.5.
+    assert!((profile.prefilter_insample_frac - 0.5).abs() < 1e-9);
     assert_eq!(profile.prefilter_min_per_timeframe, 6);
     assert!((profile.funnel_stage1_pct - 0.5).abs() < 1e-9);
 }
@@ -2314,15 +2372,8 @@ fn timeframe_group_classifies_multitimeframe_prefixes() {
     ); // 4 chars, too long
 }
 
-#[test]
-fn prefilter_per_timeframe_quota_rescues_multitimeframe_features() {
-    // The correlation prefilter ranks by |corr| with the BASE TF's 1-bar
-    // forward return. Higher-TF columns are near-constant across base bars →
-    // ~0 correlation → the global top-K discards them ALL. This test proves
-    // the per-TF quota (min_per_tf > 0) force-keeps each higher-TF group, while
-    // min_per_tf == 0 reproduces the legacy base-only behaviour.
-    let n = 60usize;
-    // Close series whose 1-bar returns alternate sign deterministically.
+/// Closes whose one-bar return alternates sign, with no intrabar range.
+fn alternating_close_ohlcv(n: usize) -> (Vec<i64>, Ohlcv) {
     let mut close = vec![100.0f64; n];
     for i in 1..n {
         let dir = if (i - 1) % 2 == 0 { 1.0 } else { -1.0 };
@@ -2337,6 +2388,36 @@ fn prefilter_per_timeframe_quota_rescues_multitimeframe_features() {
         close: close.clone(),
         volume: Some(vec![1.0; n]),
     };
+    (timestamps, ohlcv)
+}
+
+/// A correlation prefilter over the whole span, without purge or audit.
+fn plain_prefilter_spec(top_k: usize, min_per_tf: usize) -> PrefilterSpec {
+    PrefilterSpec {
+        top_k,
+        insample_frac: 1.0,
+        min_per_tf,
+        max_hold_bars: 8,
+        atr_period: 14,
+        sl_atr_mult: 1.0,
+        rr: 2.0,
+        round_trip_cost_px: 0.0,
+        score: PrefilterScoreV1::Correlation,
+        purge_prefixes: Vec::new(),
+        audit_ranking: false,
+        cost_symmetric: false,
+    }
+}
+
+#[test]
+fn prefilter_per_timeframe_quota_rescues_multitimeframe_features() {
+    // The correlation prefilter ranks by |corr| with the BASE TF's 1-bar
+    // forward return. Higher-TF columns are near-constant across base bars →
+    // ~0 correlation → the global top-K discards them ALL. This test proves
+    // the per-TF quota (min_per_tf > 0) force-keeps each higher-TF group, while
+    // min_per_tf == 0 reproduces the legacy base-only behaviour.
+    let n = 60usize;
+    let (timestamps, ohlcv) = alternating_close_ohlcv(n);
 
     let names = vec![
         "base_a".to_string(),
@@ -2366,20 +2447,7 @@ fn prefilter_per_timeframe_quota_rescues_multitimeframe_features() {
     // the 1-bar forward return, which is exactly the target this test was
     // written against — so the quota assertions below still measure the quota
     // and nothing else. The first-passage target has its own tests.
-    let spec = |top_k: usize, min_per_tf: usize| PrefilterSpec {
-        top_k,
-        insample_frac: 1.0,
-        min_per_tf,
-        max_hold_bars: 8,
-        atr_period: 14,
-        sl_atr_mult: 1.0,
-        rr: 2.0,
-        round_trip_cost_px: 0.0,
-        direction_only_ranking: false,
-        purge_prefixes: Vec::new(),
-        audit_ranking: false,
-        cost_symmetric: false,
-    };
+    let spec = plain_prefilter_spec;
 
     // Legacy (no quota): top-3 by |corr| are the 3 base columns; no HTF.
     let (legacy, _) =
@@ -2415,6 +2483,88 @@ fn prefilter_per_timeframe_quota_rescues_multitimeframe_features() {
             .count()
             >= 3
     );
+}
+
+/// Five columns that copy the alternating label sign, `probe` exactly and the
+/// others less well. `probe` has no value on the last `late_gap` bars.
+fn late_gap_frame(timestamps: Vec<i64>, late_gap: usize) -> FeatureFrame {
+    let n = timestamps.len();
+    let names = ["probe", "base_b", "base_c", "base_d", "base_e"]
+        .map(String::from)
+        .to_vec();
+    let data = ndarray::Array2::from_shape_fn((n, names.len()), |(i, j)| {
+        let sign = if i % 2 == 0 { 1.0f64 } else { -1.0 };
+        match j {
+            0 if i + late_gap >= n => f64::NAN,
+            0 => sign,
+            // Column j flips every (8 - j)th sign.
+            _ if i % (8 - j) == 0 => -sign,
+            _ => sign,
+        }
+    });
+    neoethos_data::test_fixtures::ctrader_test_feature_frame_from_matrix(timestamps, names, data)
+        .expect("valid f64 late-gap fixture")
+}
+
+#[test]
+fn prefilter_coverage_gate_ignores_rows_after_the_fit_window() {
+    use neoethos_data::core::features::{FeatureCellValidity, FeatureColumnF64};
+    // 2,400 bars, fit window = the first 600. 48 late bars without a value
+    // leave 98.0% coverage over the whole column, 49 leave 97.96%.
+    let passes = |late_gap: usize| {
+        let mut validity = vec![FeatureCellValidity::Valid; 2_400];
+        validity[2_400 - late_gap..].fill(FeatureCellValidity::NonFinite);
+        let values = validity
+            .iter()
+            .map(|v| if v.is_valid() { 1.0 } else { f64::NAN })
+            .collect();
+        let column = FeatureColumnF64::new("probe".to_string(), values, validity)
+            .expect("valid f64 late-gap column");
+        post_warmup_coverage(&column, 600) >= PREFILTER_MIN_POST_WARMUP_COVERAGE
+    };
+    assert_eq!(passes(48), passes(49));
+}
+
+#[test]
+fn prefilter_selection_ignores_rows_after_the_fit_window() {
+    let (timestamps, ohlcv) = alternating_close_ohlcv(2_400);
+    let spec = PrefilterSpec {
+        insample_frac: 0.25,
+        ..plain_prefilter_spec(3, 0)
+    };
+    let selected = |late_gap: usize| {
+        let frame = late_gap_frame(timestamps.clone(), late_gap);
+        let (kept, _) = prefilter_features(&frame, &ohlcv, &spec).expect("prefilter succeeds");
+        kept.names
+    };
+    assert_eq!(selected(48), selected(49));
+    assert!(selected(49).iter().any(|name| name == "probe"));
+}
+
+#[test]
+fn prefilter_label_fallback_ignores_rows_after_the_fit_window() {
+    let (timestamps, quiet) = alternating_close_ohlcv(2_400);
+    // Same first 600 bars; afterwards `trending` rises 1% per bar, so only
+    // its later bars reach a barrier.
+    let mut trending = quiet.clone();
+    for i in 600..2_400 {
+        let close = trending.close[i - 1] * 1.01;
+        trending.open[i] = close;
+        trending.high[i] = close;
+        trending.low[i] = close;
+        trending.close[i] = close;
+    }
+    let spec = PrefilterSpec {
+        insample_frac: 0.25,
+        sl_atr_mult: 3.0,
+        ..plain_prefilter_spec(3, 0)
+    };
+    let frame = late_gap_frame(timestamps, 0);
+    let run = |ohlcv: &Ohlcv| {
+        let (kept, census) = prefilter_features(&frame, ohlcv, &spec).expect("prefilter succeeds");
+        (census.label_fell_back_to_forward_return, kept.names)
+    };
+    assert_eq!(run(&quiet), run(&trending));
 }
 
 /// Synthetic block fixture for the volatility-decoupling tests: bars
@@ -2498,7 +2648,11 @@ fn volatility_decoupling_spec(
         sl_atr_mult: 3.0,
         rr: 1.5,
         round_trip_cost_px: 0.0,
-        direction_only_ranking: direction_only,
+        score: if direction_only {
+            PrefilterScoreV1::DirectionOnly
+        } else {
+            PrefilterScoreV1::Correlation
+        },
         purge_prefixes: purge,
         audit_ranking: true,
         cost_symmetric: false,
@@ -2531,8 +2685,8 @@ fn direction_only_ranking_scores_direction_on_decided_rows_only() {
     let default_score = |name: &str| {
         default_ranking
             .iter()
-            .find(|entry| entry.1 == name)
-            .map(|entry| entry.2)
+            .find(|entry| entry.name == name)
+            .map(|entry| entry.score)
             .unwrap_or(f64::NAN)
     };
     // Full-window correlation of the direction signal is diluted by the
@@ -2556,25 +2710,85 @@ fn direction_only_ranking_scores_direction_on_decided_rows_only() {
     let direction_entry = |name: &str| {
         direction_ranking
             .iter()
-            .find(|entry| entry.1 == name)
+            .find(|entry| entry.name == name)
             .cloned()
     };
     let dir = direction_entry("dir_signal").expect("dir_signal present");
     assert!(
-        dir.2 > 0.9,
+        dir.score > 0.9,
         "direction-only ranking must score the direction signal near 1.0, got {}",
-        dir.2
+        dir.score
     );
     assert!(
-        dir.2 > full + 0.1,
+        dir.score > full + 0.1,
         "direction-only ranking must beat the diluted full-window score ({full})"
     );
     let vol = direction_entry("vol_proxy").expect("vol_proxy present");
     assert!(
-        vol.2.abs() < 0.05,
+        vol.score.abs() < 0.05,
         "direction-only ranking must not manufacture directional content for the range proxy, got {}",
-        vol.2
+        vol.score
     );
+}
+
+#[test]
+fn the_over_error_score_prefers_many_rows_to_a_few_lucky_ones() {
+    // 1,500 bars that swing: a column that knows a little about every bar,
+    // against a daily one with values on the last ten days only.
+    let n = 1_500usize;
+    let close: Vec<f64> = (0..n)
+        .map(|i| 100.0 + (i as f64 / 9.0).sin() + (i as f64 / 23.0).cos())
+        .collect();
+    let timestamps = neoethos_data::test_fixtures::canonical_test_timestamps(n);
+    let ohlcv = Ohlcv {
+        timestamp: Some(timestamps.clone()),
+        open: close.clone(),
+        high: close.iter().map(|c| c + 0.02).collect(),
+        low: close.iter().map(|c| c - 0.02).collect(),
+        close: close.clone(),
+        volume: Some(vec![1.0; n]),
+    };
+    let ahead = |i: usize| close[(i + 4).min(n - 1)] - close[i];
+    let noise = |i: usize| ((i * 7_919) % 1_009) as f64 / 1_009.0 - 0.5;
+    let names = ["weak", "lucky", "filler"].map(String::from).to_vec();
+    let data = ndarray::Array2::from_shape_fn((n, 3), |(i, j)| match j {
+        0 => ahead(i) + 5.0 * noise(i),
+        1 if i < n - 240 => f64::NAN,
+        1 => close[(i / 24 * 24 + 26).min(n - 1)] - close[i / 24 * 24 + 2],
+        _ => noise(i + 77),
+    });
+    let frame = neoethos_data::test_fixtures::ctrader_test_feature_frame_from_matrix(
+        timestamps, names, data,
+    )
+    .expect("fixture");
+    let mut spec = volatility_decoupling_spec(1, false, Vec::new());
+    let mut table = |score: PrefilterScoreV1| {
+        spec.score = score;
+        let (kept, _, ranking) =
+            prefilter_features_with_ranking(&frame, &ohlcv, &spec).expect("ranking");
+        assert_eq!(ranking.iter().filter(|c| c.competitive).count(), 1);
+        for column in &ranking {
+            assert_eq!(column.kept, kept.names.contains(&column.name));
+            assert!(!column.forced && !column.purged);
+        }
+        ranking
+    };
+    let (bare, over_error) = (
+        table(PrefilterScoreV1::Correlation),
+        table(PrefilterScoreV1::OverError),
+    );
+    assert_eq!(
+        (bare[0].name.as_str(), over_error[0].name.as_str()),
+        ("lucky", "weak")
+    );
+    let rows = |name: &str| {
+        over_error
+            .iter()
+            .find(|c| c.name == name)
+            .expect("column")
+            .rows
+    };
+    assert!(rows("weak") == n - 10 && rows("lucky") < 240);
 }
 
 #[test]
@@ -2656,7 +2870,7 @@ fn first_passage_labels_decide_on_a_trending_series_and_are_fully_counted() {
         sl_atr_mult: 1.0,
         rr: 2.0,
         round_trip_cost_px: 0.0,
-        direction_only_ranking: false,
+        score: PrefilterScoreV1::Correlation,
         purge_prefixes: Vec::new(),
         audit_ranking: false,
         cost_symmetric: false,
@@ -2732,7 +2946,7 @@ fn the_round_trip_cost_moves_both_barriers_the_same_way() {
         sl_atr_mult: 1.0,
         rr: 2.0,
         round_trip_cost_px: cost,
-        direction_only_ranking: false,
+        score: PrefilterScoreV1::Correlation,
         purge_prefixes: Vec::new(),
         audit_ranking: false,
         cost_symmetric: false,
@@ -2818,7 +3032,7 @@ fn label_cost_symmetric_balances_decided_census_while_default_tilts_toward_losse
         sl_atr_mult: 1.0,
         rr: 1.0,
         round_trip_cost_px: cost,
-        direction_only_ranking: false,
+        score: PrefilterScoreV1::Correlation,
         purge_prefixes: Vec::new(),
         audit_ranking: false,
         cost_symmetric: symmetric,
@@ -2883,7 +3097,7 @@ fn default_label_cost_treatment_is_byte_identical_to_legacy_barrier_math() {
         sl_atr_mult: 1.0,
         rr: 1.0,
         round_trip_cost_px: cost,
-        direction_only_ranking: false,
+        score: PrefilterScoreV1::Correlation,
         purge_prefixes: Vec::new(),
         audit_ranking: false,
         cost_symmetric: false,
@@ -2986,7 +3200,7 @@ fn prefilter_uses_one_label_safe_selection_window() {
         sl_atr_mult: 1.0,
         rr: 2.0,
         round_trip_cost_px: 0.0,
-        direction_only_ranking: false,
+        score: PrefilterScoreV1::Correlation,
         purge_prefixes: Vec::new(),
         audit_ranking: false,
         cost_symmetric: false,
@@ -3040,7 +3254,7 @@ fn a_nan_prefixed_column_is_ranked_on_its_finite_rows_not_scored_zero() {
         sl_atr_mult: 1.0,
         rr: 2.0,
         round_trip_cost_px: 0.0,
-        direction_only_ranking: false,
+        score: PrefilterScoreV1::Correlation,
         purge_prefixes: Vec::new(),
         audit_ranking: false,
         cost_symmetric: false,
@@ -4647,7 +4861,7 @@ fn desktop_preflight_risk_profile_is_the_discovery_config_source() {
     settings.risk.min_risk_per_trade = 0.002;
     settings.risk.max_risk_per_trade = 0.025;
     settings.risk.risky_min_risk_per_trade = Some(0.04);
-    settings.risk.risky_max_risk_per_trade = Some(0.22);
+    settings.risk.risky_search_max_risk_per_trade = Some(0.22);
     settings.risk.prop_firm_min_risk_per_trade = Some(0.001);
     settings.risk.prop_firm_max_risk_per_trade = Some(0.008);
     settings.risk.high_quality_confidence = 0.72;
@@ -4843,7 +5057,7 @@ fn risk_band_is_clamped_and_ordered() {
     // A config-load failure must keep the primary Risky mode and its band.
     let d = DiscoveryConfig::default();
     assert!((d.risk_per_trade_min - 0.0).abs() < 1e-12);
-    assert!((d.risk_per_trade_max - 0.30).abs() < 1e-12);
+    assert!((d.risk_per_trade_max - 0.02).abs() < 1e-12);
     let from_settings = DiscoveryConfig::from_settings(&neoethos_core::Settings::default());
     assert!((d.risk_per_trade_min - from_settings.risk_per_trade_min).abs() < 1e-12);
     assert!((d.risk_per_trade_max - from_settings.risk_per_trade_max).abs() < 1e-12);
@@ -4860,7 +5074,7 @@ fn each_mode_keeps_its_own_risk_band() {
     let mut settings = neoethos_core::Settings::default();
     settings.risk.min_risk_per_trade = 0.0;
     settings.risk.max_risk_per_trade = 0.03; // shared fallback
-    settings.risk.risky_max_risk_per_trade = Some(0.30);
+    settings.risk.risky_search_max_risk_per_trade = Some(0.30);
     settings.risk.prop_firm_max_risk_per_trade = Some(0.01);
 
     let risky = DiscoveryConfig {
@@ -4895,7 +5109,7 @@ fn risky_survival_policy_keeps_deep_drawdown_and_full_risk_without_prop_rules() 
     settings.system.trading_mode = "risky".into();
     settings.models.discovery_runtime.risky_survival_only = true;
     settings.risk.risky_min_risk_per_trade = Some(0.0);
-    settings.risk.risky_max_risk_per_trade = Some(1.0);
+    settings.risk.risky_search_max_risk_per_trade = Some(1.0);
     let risky = DiscoveryConfig::from_settings(&settings);
     assert_eq!(
         (risky.risk_per_trade_min, risky.risk_per_trade_max),
@@ -5403,6 +5617,27 @@ fn prop_firm_mode_does_not_reimpose_a_fitness_sign_floor() {
 }
 
 #[test]
+fn risky_search_judges_at_two_percent_and_leaves_the_live_ceiling_alone() {
+    let mut settings = neoethos_core::Settings::default();
+    settings.system.trading_mode = "risky".to_string();
+    assert_eq!(settings.risk.risky_max_risk_per_trade, Some(0.30));
+    let band = |settings: &neoethos_core::Settings| {
+        let c = DiscoveryConfig::from_settings(settings).apply_mode_overrides();
+        (c.risk_per_trade_min, c.risk_per_trade_max)
+    };
+    assert_eq!(band(&settings), (0.0, 0.02));
+
+    // Unset: judged at the live ceiling, as before the two were separated.
+    settings.risk.risky_search_max_risk_per_trade = None;
+    assert_eq!(band(&settings), (0.0, 0.30));
+
+    // A fixed-band experiment sets the floor too and keeps its band.
+    settings.risk.risky_search_max_risk_per_trade = Some(0.02);
+    settings.risk.risky_min_risk_per_trade = Some(0.30);
+    assert_eq!(band(&settings), (0.30, 0.30));
+}
+
+#[test]
 fn unset_mode_band_inherits_the_shared_one() {
     // Behaviour when NO per-mode band is set must be pure inheritance of the
     // shared band. The Risky 30% ceiling is now a default (operator decision
@@ -5413,6 +5648,7 @@ fn unset_mode_band_inherits_the_shared_one() {
     settings.risk.max_risk_per_trade = 0.05;
     settings.risk.risky_min_risk_per_trade = None;
     settings.risk.risky_max_risk_per_trade = None;
+    settings.risk.risky_search_max_risk_per_trade = None;
     settings.risk.prop_firm_min_risk_per_trade = None;
     settings.risk.prop_firm_max_risk_per_trade = None;
 
@@ -5438,21 +5674,22 @@ fn mode_band_rejects_nonsense_and_orders_itself() {
     settings.risk.max_risk_per_trade = 0.03;
 
     // A zero / negative / non-finite max means "not set" -> inherit.
+    settings.risk.risky_max_risk_per_trade = None;
     for bad in [Some(0.0), Some(-0.5), Some(f64::NAN)] {
-        settings.risk.risky_max_risk_per_trade = bad;
+        settings.risk.risky_search_max_risk_per_trade = bad;
         let c = DiscoveryConfig::from_settings(&settings);
         assert!((c.risk_per_trade_max - 0.03).abs() < 1e-12, "bad={bad:?}");
     }
 
     // min above max cannot invert the band, and nothing exceeds 100%.
     settings.risk.risky_min_risk_per_trade = Some(0.9);
-    settings.risk.risky_max_risk_per_trade = Some(0.2);
+    settings.risk.risky_search_max_risk_per_trade = Some(0.2);
     let c = DiscoveryConfig::from_settings(&settings);
     assert!(c.risk_per_trade_max >= c.risk_per_trade_min);
     assert!(c.risk_per_trade_max <= 1.0 && c.risk_per_trade_min >= 0.0);
 
     settings.risk.risky_min_risk_per_trade = None;
-    settings.risk.risky_max_risk_per_trade = Some(9.0);
+    settings.risk.risky_search_max_risk_per_trade = Some(9.0);
     let c = DiscoveryConfig::from_settings(&settings);
     assert_eq!(c.risk_per_trade_max, 1.0, "capped at 100% of the account");
 }
@@ -8172,6 +8409,7 @@ fn prefilter_force_keep_and_seed_templates_preserve_unprefixed_base_and_higher_r
             prefix_base_features: false,
             higher_tfs: vec!["H1".to_string()],
             normalization_training_rows: None,
+            normalization_fit_rows: None,
             drop_columns_without_normalization_training_support: false,
             classic_ta_working_set: None,
             quantitative_semantics: neoethos_data::QuantitativeFeatureSemantics::LegacyV2,
@@ -8187,7 +8425,7 @@ fn prefilter_force_keep_and_seed_templates_preserve_unprefixed_base_and_higher_r
         sl_atr_mult: 1.0,
         rr: 2.0,
         round_trip_cost_px: 0.0,
-        direction_only_ranking: false,
+        score: PrefilterScoreV1::Correlation,
         purge_prefixes: Vec::new(),
         audit_ranking: false,
         cost_symmetric: false,
@@ -8968,4 +9206,387 @@ fn risky_training_episode_utility_keeps_inactivity_neutral_and_refuses_corruptio
     assert!(([1., -1., -1., -1.].iter().sum::<f64>() / 4.) < 0.2);
     assert_eq!([1., 0., 0., 0.].iter().sum::<f64>() / 4., 0.25);
     Ok(())
+}
+
+#[test]
+fn prefilter_drops_columns_that_are_missing_on_many_bars_after_warmup() {
+    // A gene cannot signal on a bar where any of its columns has no value, so a
+    // column that exists only on some bars silences every gene that samples it.
+    use neoethos_data::core::features::{FeatureCellValidity, FeatureColumnF64};
+    let n = 200usize;
+    let (timestamps, ohlcv) = alternating_close_ohlcv(n);
+    let column = |name: &str, valid: &dyn Fn(usize) -> bool| {
+        let validity: Vec<_> = (0..n)
+            .map(|i| match valid(i) {
+                true => FeatureCellValidity::Valid,
+                false if i < 50 => FeatureCellValidity::Warmup,
+                false => FeatureCellValidity::NonFinite,
+            })
+            .collect();
+        let values = (0..n)
+            .map(|i| match validity[i].is_valid() {
+                true if i % 2 == 0 => 1.0,
+                true => -1.0,
+                false => f64::NAN,
+            })
+            .collect();
+        FeatureColumnF64::new(name, values, validity).expect("fixture column")
+    };
+    let frame = neoethos_data::test_fixtures::ctrader_test_feature_frame_from_columns(
+        timestamps,
+        vec![
+            column("always", &|_| true),
+            column("after_warmup", &|i| i >= 50),
+            column("sometimes", &|i| i % 4 < 2),
+            column("smc_ob_strength", &|i| i % 4 < 2),
+        ],
+    )
+    .expect("fixture frame");
+    let (kept, census) = prefilter_features(&frame, &ohlcv, &plain_prefilter_spec(3, 0))
+        .expect("prefilter succeeds");
+    assert_eq!(kept.names, ["always", "after_warmup"]);
+    assert_eq!(census.columns_unrankable, 2);
+    assert_eq!(census.unrankable_sample, ["sometimes", "smc_ob_strength"]);
+}
+
+#[test]
+fn luck_test_counts_every_scored_gene_and_refuses_without_the_record() {
+    let census = |slots: u64| crate::genetic::GenerationCensusV1 {
+        schema_version: 1,
+        generation_evaluation_slots: slots,
+        signal_screen_slots: None,
+        // Re-pricing the handed-over genes is not another try.
+        final_policy_replay_evaluation_slots: 200,
+        total_evaluation_slots: slots + 200,
+        whole_run_distinct_genomes: None,
+        archive_entries: 0,
+        final_population: 200,
+        returned_candidates: 200,
+        duplicate_handoff_entries: 0,
+        weekly_vector_archive: None,
+    };
+    assert_eq!(luck_trial_count(Some(&census(600)), 200), Ok(600));
+    assert!(luck_trial_count(None, 200).is_err());
+    assert!(luck_trial_count(Some(&census(199)), 200).is_err());
+
+    let series: Vec<Vec<f64>> = (0..20)
+        .map(|k| {
+            (0..48)
+                .map(|m| f64::from((m * 7 + k * 3) % 11) - 4.0)
+                .collect()
+        })
+        .collect();
+    let ga = |rows: usize| -> Vec<(bool, &[f64])> {
+        series
+            .iter()
+            .take(rows)
+            .map(|row| (false, row.as_slice()))
+            .collect()
+    };
+    let label = |census: Option<&crate::genetic::GenerationCensusV1>, trials: &[(bool, &[f64])]| {
+        luck_benchmark(census, 200, trials)
+            .err()
+            .map(|(label, _)| label)
+    };
+    assert_eq!(label(None, &ga(20)), Some("luck_census_refused"));
+    assert_eq!(
+        label(Some(&census(600)), &ga(5)),
+        Some("luck_benchmark_refused")
+    );
+    assert_eq!(label(Some(&census(600)), &ga(20)), None);
+
+    // A family with too few series to measure refuses the whole test.
+    let mut thin_screen = ga(20);
+    thin_screen[0].0 = true;
+    assert_eq!(
+        label(Some(&census(600)), &thin_screen),
+        Some("luck_family_refused")
+    );
+    // So does a family whose series are all flat.
+    let flat = [0.0; 48];
+    let mut flat_screen = ga(20);
+    flat_screen.extend(std::iter::repeat_n((true, flat.as_slice()), 10));
+    assert_eq!(
+        label(Some(&census(600)), &flat_screen),
+        Some("luck_family_refused")
+    );
+    assert_eq!(
+        crate::deflated::computable_sharpes(flat_screen.iter().map(|(_, returns)| *returns)),
+        20
+    );
+}
+
+#[test]
+fn luck_bar_is_the_highest_of_the_pool_and_each_family() {
+    // The screen's Sharpes spread widely. Two hundred GA genes that all score
+    // about the same shrink the pooled spread, and the bar with it.
+    let wave = |shift: f64| -> Vec<f64> {
+        (0..48)
+            .map(|m| f64::from(m * 7 % 11) - 5.0 + shift)
+            .collect()
+    };
+    let screen: Vec<Vec<f64>> = (0..20).map(|k| wave(f64::from(k) * 0.2 - 2.0)).collect();
+    let ga: Vec<Vec<f64>> = (0..200).map(|k| wave(f64::from(k) * 0.0001)).collect();
+    let mut trials: Vec<(bool, &[f64])> = Vec::new();
+    trials.extend(screen.iter().map(|row| (true, row.as_slice())));
+    trials.extend(ga.iter().map(|row| (false, row.as_slice())));
+    let alone = |rows: &[(bool, &[f64])]| {
+        crate::deflated::LuckBenchmark::from_trials(rows.iter().map(|(_, r)| *r), 600)
+            .expect("benchmark")
+            .expected_max_sharpe_per_period
+    };
+    let census = crate::genetic::GenerationCensusV1 {
+        schema_version: 1,
+        generation_evaluation_slots: 600,
+        signal_screen_slots: Some(20),
+        final_policy_replay_evaluation_slots: 0,
+        total_evaluation_slots: 600,
+        whole_run_distinct_genomes: None,
+        archive_entries: 0,
+        final_population: 220,
+        returned_candidates: 220,
+        duplicate_handoff_entries: 0,
+        weekly_vector_archive: None,
+    };
+    let bars = luck_benchmark(Some(&census), 220, &trials).expect("benchmark");
+    let (binding, bar) = bars.strictest();
+    assert_eq!(binding, "screen");
+    assert!(alone(&trials) < alone(&trials[..20]));
+    assert_eq!(bar.expected_max_sharpe_per_period, alone(&trials[..20]));
+    assert_eq!(bar.trials_n, 600);
+}
+
+#[test]
+fn luck_test_months_exclude_every_month_the_search_trained_on() {
+    let ms = |year: i32, month: u32| {
+        chrono::NaiveDate::from_ymd_opt(year, month, 15)
+            .expect("date")
+            .and_hms_opt(12, 0, 0)
+            .expect("time")
+            .and_utc()
+            .timestamp_millis()
+    };
+    let keys = crate::trial_returns::month_keys_spanning(ms(2020, 1), ms(2020, 12));
+    let window = |first: i64, last: i64| crate::funnel_profile::Stage1EvaluationWindow {
+        selection_rows: 100,
+        start_row: 0,
+        end_row_exclusive: 25,
+        first_timestamp_ms: Some(first),
+        last_timestamp_ms: Some(last),
+    };
+    // Trained on the oldest part: the partly-trained month March is excluded too.
+    let oldest = window(ms(2020, 1), ms(2020, 3));
+    assert_eq!(
+        months_outside_training(&keys, Some(&oldest)),
+        (3..12).collect::<Vec<_>>()
+    );
+    // Trained on the most recent part: the months before it are the unseen ones.
+    let recent = window(ms(2020, 10), ms(2020, 12));
+    assert_eq!(
+        months_outside_training(&keys, Some(&recent)),
+        (0..9).collect::<Vec<_>>()
+    );
+    assert!(months_outside_training(&keys, None).is_empty());
+}
+
+/// The fits the search starts from read the Stage-1 rows of the history that is
+/// searched (after either row cap), and nothing outside them moves them
+/// (synthetic bars).
+#[test]
+fn pre_search_fits_read_only_the_searched_stage1_rows() {
+    const ROWS: usize = 800;
+    let fits = |config: &DiscoveryConfig, size_of: &dyn Fn(usize) -> f64| {
+        let (timestamps, mut ohlcv) = alternating_close_ohlcv(ROWS);
+        let mut data = ndarray::Array2::<f64>::zeros((ROWS, 16));
+        for row in 0..ROWS {
+            let size = (1.0 + (row % 7) as f64 / 10.0) * size_of(row);
+            ohlcv.high[row] = ohlcv.close[row] + size;
+            ohlcv.low[row] = ohlcv.close[row] - size;
+            for column in 0..16 {
+                data[[row, column]] = size * (column + 1) as f64 / 20.0;
+            }
+        }
+        let names = (0..16).map(|column| format!("f{column}")).collect();
+        let features = neoethos_data::test_fixtures::ctrader_test_feature_frame_from_matrix(
+            timestamps, names, data,
+        )
+        .expect("feature fixture");
+        let rows = SearchRows::resolve(&features, &ohlcv, config, false).expect("search rows");
+        let fit = rows.stage1_ohlcv();
+        let ladder = crate::genetic::derive_adaptive_threshold_ladder_from_features(
+            &rows.stage1_features().expect("stage-1 features"),
+        )
+        .expect("ladder")
+        .expect("distinct levels");
+        let atr = crate::stop_target::median_atr_pips(&fit.high, &fit.low, &fit.close, 0.0001, 14)
+            .expect("ATR");
+        (fit.timestamp.expect("timestamps"), ladder, atr)
+    };
+    let timestamps = alternating_close_ohlcv(ROWS).0;
+    for window in [Stage1Window::Earliest, Stage1Window::MostRecent] {
+        // No cap, the global cap, the per-timeframe cap: rows searched.
+        for (global, per_timeframe, kept) in [(0, 0, 800), (400, 0, 400), (0, 200, 200)] {
+            let mut config = DiscoveryConfig::default();
+            config.max_rows = global;
+            config.timeframe_label = "M1".to_string();
+            config.max_rows_by_timeframe =
+                std::collections::HashMap::from([("M1".to_string(), per_timeframe)]);
+            config.runtime_overrides.funnel_stage1_pct = 0.25;
+            config.runtime_overrides.stage1_window = window;
+            let stage1 = match window {
+                Stage1Window::Earliest => ROWS - kept..ROWS - kept + kept / 4,
+                Stage1Window::MostRecent => ROWS - kept / 4..ROWS,
+            };
+            let case = format!("{window:?}, {kept} rows");
+            let reference = fits(&config, &|_| 1.0);
+            assert_eq!(reference.0, timestamps[stage1.clone()], "{case}");
+            let outside = fits(&config, &|row| {
+                if stage1.contains(&row) { 1.0 } else { 3.0 }
+            });
+            assert_eq!(reference, outside, "{case}");
+            let inside = fits(&config, &|row| {
+                if stage1.contains(&row) { 3.0 } else { 1.0 }
+            });
+            assert_ne!(reference.1, inside.1, "{case}: ladder");
+            assert_ne!(reference.2, inside.2, "{case}: ATR");
+        }
+    }
+}
+
+/// The commission of a USDJPY trade is worth more pips at 180 than at 120. A
+/// price after Stage 1 must not reach the labels that choose the columns.
+#[test]
+fn prefilter_costs_use_the_last_stage1_price() {
+    let config = DiscoveryConfig {
+        evaluation_symbol: "USDJPY".to_string(),
+        evaluation_account_currency: "USD".to_string(),
+        evaluation_spread_pips: 1.0,
+        evaluation_commission_per_trade: 7.0,
+        ..DiscoveryConfig::default()
+    };
+    let cost = |inside: f64, after: f64| {
+        let (_, mut ohlcv) = alternating_close_ohlcv(800);
+        ohlcv.close.fill(150.0);
+        ohlcv.close[199] = inside;
+        ohlcv.close[799] = after;
+        stage1_prefilter_geometry(&config, &ohlcv, &(0..200)).round_trip_cost_price
+    };
+    assert_eq!(cost(150.0, 120.0), cost(150.0, 180.0));
+    assert!(cost(120.0, 150.0) < cost(180.0, 150.0));
+}
+
+/// Bars outside Stage 1 cannot change what the single-signal screen measures,
+/// and so cannot change which genes the GA breeds from (synthetic bars).
+#[test]
+fn signal_screen_scores_read_only_the_stage1_bars() {
+    const ROWS: usize = 800;
+    const STAGE1: std::ops::Range<usize> = 0..200;
+    let mut config = DiscoveryConfig::default();
+    config.runtime_overrides.funnel_stage1_pct = 0.25;
+    config.runtime_overrides.stage1_window = Stage1Window::Earliest;
+    let scores = |factor_of: &dyn Fn(usize) -> f64| {
+        let (timestamps, mut ohlcv) = alternating_close_ohlcv(ROWS);
+        let mut data = ndarray::Array2::<f64>::zeros((ROWS, 3));
+        for row in 0..ROWS {
+            let wave = ((row as f64) * 0.35).sin() * factor_of(row);
+            ohlcv.close[row] = 1.10 + wave * 0.004;
+            ohlcv.open[row] = ohlcv.close[row];
+            ohlcv.high[row] = ohlcv.close[row] + 0.0005;
+            ohlcv.low[row] = ohlcv.close[row] - 0.0005;
+            for column in 0..3 {
+                data[[row, column]] = wave * (column + 1) as f64;
+            }
+        }
+        let names = (0..3).map(|column| format!("f{column}")).collect();
+        let features = neoethos_data::test_fixtures::ctrader_test_feature_frame_from_matrix(
+            timestamps, names, data,
+        )
+        .expect("feature fixture");
+        let rows = SearchRows::resolve(&features, &ohlcv, &config, false).expect("search rows");
+        let mut costs = EvaluationConfig::for_symbol("EURUSD", "USD", Some(1.10), None, None);
+        costs.pip_value = 0.0001;
+        costs.pip_value_per_lot = 10.0;
+        costs.spread_pips = 1.0;
+        costs.commission_per_trade = 0.0;
+        costs.swap_long_pips_per_day = 0.0;
+        costs.swap_short_pips_per_day = 0.0;
+        costs.pnl_conversion_fee_rate = 0.0;
+        crate::genetic::search_engine::evaluate_genes_test_oracle(
+            &rows.stage1_features().expect("stage-1 features"),
+            &rows.stage1_ohlcv(),
+            &crate::genetic::signal_screen::single_signal_genes(3, &[0]),
+            &costs,
+        )
+        .expect("scores")
+    };
+    let reference = scores(&|_| 1.0);
+    assert_eq!(reference.len(), 24);
+    assert!(reference.iter().any(|metrics| metrics[8] > 0.0), "trades");
+    assert_eq!(
+        reference,
+        scores(&|row| if STAGE1.contains(&row) { 1.0 } else { -3.0 })
+    );
+    assert_ne!(
+        reference,
+        scores(&|row| if STAGE1.contains(&row) { -3.0 } else { 1.0 })
+    );
+}
+
+/// A normalized recipe fits on the Stage-1 rows of the searched history, and a
+/// run refuses a fit made for other rows (synthetic bars).
+#[test]
+fn normalization_fits_exactly_the_searched_stage1_rows() {
+    const ROWS: usize = 800;
+    let recipe = |fit: Option<std::ops::Range<usize>>| neoethos_data::FeatureBuildOptions {
+        normalization_training_rows: Some(0..ROWS),
+        normalization_fit_rows: fit,
+        ..Default::default()
+    };
+    let base = (0..1_000_i64).map(|row| row * 60_000).collect::<Vec<_>>();
+    let mut config = DiscoveryConfig::default();
+    config.runtime_overrides.funnel_stage1_pct = 0.25;
+    let fit_rows =
+        |config: &DiscoveryConfig| stage1_fit_rows(&recipe(None), config, &base).expect("fit rows");
+    assert_eq!(fit_rows(&config), Some(0..200));
+    config.max_rows = 400;
+    assert_eq!(fit_rows(&config), Some(400..500));
+    let mut full = config.clone();
+    full.max_rows = 0;
+    full.runtime_overrides.funnel_stage1_pct = 1.0;
+    assert_eq!(fit_rows(&full), None);
+
+    let (timestamps, ohlcv) = alternating_close_ohlcv(ROWS);
+    let data =
+        ndarray::Array2::from_shape_fn((ROWS, 2), |(row, column)| (row % (7 + column)) as f64);
+    let names = vec!["a".to_string(), "b".to_string()];
+    let raw = std::sync::Arc::new(
+        neoethos_data::test_fixtures::ctrader_test_feature_frame_from_matrix(
+            timestamps, names, data,
+        )
+        .expect("feature fixture"),
+    );
+    let state = raw
+        .fit_normalization(400..500, false, &Default::default())
+        .expect("fit");
+    let frame = raw.with_fitted_normalization(&state).expect("normalized");
+    let rows = SearchRows::resolve(&frame, &ohlcv, &config, false).expect("search rows");
+    assert!(
+        rows.check_normalization_fit(Some(&recipe(Some(400..500))))
+            .is_ok()
+    );
+    assert!(
+        rows.check_normalization_fit(Some(&recipe(Some(0..200))))
+            .is_err()
+    );
+    // A recipe saved before the Stage-1 fit still runs; it is only reported.
+    assert!(rows.check_normalization_fit(Some(&recipe(None))).is_ok());
+}
+
+#[test]
+fn a_fold_is_cut_only_where_it_skips_rows() {
+    assert_eq!(
+        cuts_between(&[4, 5, 6, 9, 10, 20]).as_ref(),
+        [false, false, false, true, false, true]
+    );
+    assert!(cuts_between(&[]).is_empty());
 }

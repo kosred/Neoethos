@@ -132,6 +132,7 @@ impl<'a> ArchivedGeneVotes<'a> {
             "portfolio vote count exceeds its exact accumulator"
         );
         for gene in genes {
+            gene.refuse_hold_override("the archived signal replay")?;
             ensure!(
                 [gene.sl_pips, gene.tp_pips]
                     .iter()
@@ -825,6 +826,7 @@ mod tests {
         // Explicit numerical signal fixture: no private Search constructor,
         // ambient broker metadata or runtime-policy defaults are involved.
         let evaluation = EvaluationConfig {
+            next_open_fills: None,
             symbol: "EURUSD".into(),
             account_currency: "USD".into(),
             initial_equity: 1_000.0,

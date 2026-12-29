@@ -485,6 +485,14 @@ fn moments(xs: &[f64]) -> Option<(f64, f64, f64, f64)> {
     Some((mean, sd_sample, skew, kurt))
 }
 
+/// How many of these series have a Sharpe at all.
+pub(crate) fn computable_sharpes<'a>(series: impl IntoIterator<Item = &'a [f64]>) -> usize {
+    series
+        .into_iter()
+        .filter(|returns| per_period_sharpe(returns).is_some())
+        .count()
+}
+
 /// Per-period Sharpe of a return series, or `None` when it is constant/degenerate.
 fn per_period_sharpe(xs: &[f64]) -> Option<f64> {
     if xs.len() < 2 || xs.iter().any(|v| !v.is_finite()) {
@@ -493,7 +501,8 @@ fn per_period_sharpe(xs: &[f64]) -> Option<f64> {
     let nf = xs.len() as f64;
     let mean = xs.iter().sum::<f64>() / nf;
     let var = xs.iter().map(|x| (x - mean) * (x - mean)).sum::<f64>() / (nf - 1.0);
-    if var <= 0.0 || !var.is_finite() {
+    // Equality too: a rounded mean leaves equal values a tiny variance.
+    if var <= 0.0 || !var.is_finite() || xs.iter().all(|&x| x == xs[0]) {
         return None;
     }
     let sr = mean / var.sqrt();
@@ -601,6 +610,90 @@ fn dsr_from_moments(
         return Err("REFUSED: the DSR evaluated to a non-finite value.".to_string());
     }
     Ok(dsr)
+}
+
+/// The Sharpe the best of one selection pool is expected to reach by luck,
+/// against which every member of that pool can be tested.
+///
+/// [`deflated_sharpe`] judges only the champion. A portfolio is chosen by other
+/// objectives (growth, correlation), so each member needs the same question
+/// asked of it: is its own Sharpe beyond what `trials_n` tries produce from
+/// nothing?
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LuckBenchmark {
+    /// `SR*`, per period.
+    pub expected_max_sharpe_per_period: f64,
+    pub trials_n: usize,
+}
+
+impl LuckBenchmark {
+    /// Estimate the benchmark from every trial's per-period returns. Refuses
+    /// under the same conditions as [`deflated_sharpe`].
+    pub fn from_trials<'a>(
+        series: impl IntoIterator<Item = &'a [f64]>,
+        trials_offered: usize,
+    ) -> Result<Self, String> {
+        let (mut rows, mut periods) = (0usize, usize::MAX);
+        let mut sharpes = Vec::new();
+        for returns in series {
+            rows += 1;
+            periods = periods.min(returns.len());
+            sharpes.extend(per_period_sharpe(returns));
+        }
+        if sharpes.len() < MIN_TRIALS_FOR_DSR || periods < MIN_PERIODS_FOR_DSR {
+            return Err(format!(
+                "REFUSED: the luck benchmark needs at least {MIN_TRIALS_FOR_DSR} trials with a \
+                 computable Sharpe over {MIN_PERIODS_FOR_DSR} monthly periods; got {} over {}.",
+                sharpes.len(),
+                if rows == 0 { 0 } else { periods }
+            ));
+        }
+        let n = sharpes.len() as f64;
+        let mean = sharpes.iter().sum::<f64>() / n;
+        let variance = sharpes.iter().map(|s| (s - mean).powi(2)).sum::<f64>() / (n - 1.0);
+        if variance <= 0.0 || !variance.is_finite() || sharpes.iter().all(|&s| s == sharpes[0]) {
+            return Err("REFUSED: the trial Sharpe estimates have no variance.".to_string());
+        }
+        let trials_n = trials_offered.max(rows);
+        Ok(Self {
+            expected_max_sharpe_per_period: expected_max_sharpe(variance, trials_n)?,
+            trials_n,
+        })
+    }
+
+    /// The same bar for a search that found nothing: the spread of the trials is
+    /// the sampling error of a Sharpe of zero over `periods` separate months.
+    /// [`Self::from_trials`] measures the spread instead, so good candidates in
+    /// the pool raise its bar. Reported beside it, no gate reads it.
+    pub fn without_skill(trials_n: usize, periods: usize) -> Result<Self, String> {
+        if periods < MIN_PERIODS_FOR_DSR {
+            return Err(format!(
+                "REFUSED: {periods} months, at least {MIN_PERIODS_FOR_DSR} are needed."
+            ));
+        }
+        Ok(Self {
+            expected_max_sharpe_per_period: expected_max_sharpe(
+                1.0 / (periods as f64 - 1.0),
+                trials_n,
+            )?,
+            trials_n,
+        })
+    }
+
+    /// `P(true Sharpe > SR*)` for one member. `None` when the statistic is
+    /// undefined for this series, which is never a pass.
+    pub fn probability(&self, returns: &[f64]) -> Option<f64> {
+        let sharpe = per_period_sharpe(returns)?;
+        let (_, _, skew, kurt) = moments(returns)?;
+        dsr_from_moments(
+            sharpe,
+            self.expected_max_sharpe_per_period,
+            skew,
+            kurt,
+            returns.len(),
+        )
+        .ok()
+    }
 }
 
 /// Re-deflate an existing report against a LARGER trial count, **without the
@@ -726,7 +819,7 @@ pub fn deflated_sharpe(
     let nf = sharpes.len() as f64;
     let sr_mean = sharpes.iter().sum::<f64>() / nf;
     let sr_var = sharpes.iter().map(|s| (s - sr_mean).powi(2)).sum::<f64>() / (nf - 1.0);
-    if sr_var <= 0.0 || !sr_var.is_finite() {
+    if sr_var <= 0.0 || !sr_var.is_finite() || sharpes.iter().all(|&s| s == sharpes[0]) {
         return Err(format!(
             "REFUSED: the Sharpe estimates across the {} trials have zero (or non-finite) \
              variance, so the expected maximum from the search is undefined. Every trial scoring \
@@ -1527,6 +1620,108 @@ mod tests {
         };
         let refs: Vec<&TrialReturnRow> = matrix.rows.iter().collect();
         decode(&encode(&matrix, &refs)).expect("decode round-trip")
+    }
+
+    #[test]
+    fn the_luck_benchmark_passes_a_real_edge_and_not_the_best_of_noise() {
+        // 500 trials with no edge at all, and one that earns every month.
+        let m = build(501, 60, |i| if i == 500 { 0.012 } else { 0.0 });
+        let luck = LuckBenchmark::from_trials(m.rows.iter().map(|row| row.returns.as_slice()), 501)
+            .expect("enough trials and periods");
+        assert!(luck.probability(&m.rows[500].returns).expect("defined") >= 0.95);
+        let best_noise = m.rows[..500]
+            .iter()
+            .filter_map(|row| luck.probability(&row.returns))
+            .fold(0.0_f64, f64::max);
+        assert!(best_noise < 0.95, "best of noise scored {best_noise}");
+        assert_eq!(
+            luck.probability(&[0.0; 60]),
+            None,
+            "a flat series never passes"
+        );
+    }
+
+    /// Half the pool with a real edge: the measured bar rises above all of them,
+    /// the bar without skill stays where pure noise puts it.
+    #[test]
+    fn good_candidates_raise_the_measured_bar_and_not_the_one_without_skill() {
+        use rand::{Rng, SeedableRng, rngs::StdRng};
+        let mut rng = StdRng::seed_from_u64(11);
+        let mut pool = |edge: f64| -> Vec<Vec<f64>> {
+            let mut month = || (0..12).map(|_| rng.random::<f64>()).sum::<f64>() - 6.0;
+            (0..300)
+                .map(|_| (0..43).map(|_| edge + month()).collect())
+                .collect()
+        };
+        let (noise, good) = (pool(0.0), pool(1.0));
+        let measured = |rows: &[&Vec<Vec<f64>>]| {
+            let series = rows.iter().flat_map(|pool| pool.iter().map(Vec::as_slice));
+            LuckBenchmark::from_trials(series, 40_000).expect("benchmark")
+        };
+        let plain = LuckBenchmark::without_skill(40_000, 43).expect("benchmark");
+        let passed = |bar: LuckBenchmark, rows: &[Vec<f64>]| {
+            let sure = |r: &&Vec<f64>| bar.probability(r).is_some_and(|p| p >= 0.95);
+            rows.iter().filter(sure).count()
+        };
+        let (alone, mixed) = (measured(&[&noise]), measured(&[&noise, &good]));
+        assert!(
+            (alone.expected_max_sharpe_per_period / plain.expected_max_sharpe_per_period - 1.0)
+                .abs()
+                < 0.1
+        );
+        assert!(mixed.expected_max_sharpe_per_period > 2.0 * plain.expected_max_sharpe_per_period);
+        assert_eq!((passed(plain, &noise), passed(mixed, &good)), (0, 0));
+        assert!(passed(plain, &good) > 50, "{}", passed(plain, &good));
+        assert!(LuckBenchmark::without_skill(40_000, 3).is_err());
+    }
+
+    #[test]
+    fn the_luck_benchmark_refuses_a_short_span_and_grows_with_the_trial_count() {
+        let short = build(40, 4, |_| 0.0);
+        let refused =
+            LuckBenchmark::from_trials(short.rows.iter().map(|row| row.returns.as_slice()), 40);
+        assert!(refused.unwrap_err().starts_with("REFUSED:"));
+        let m = build(40, 36, |_| 0.0);
+        let series = || m.rows.iter().map(|row| row.returns.as_slice());
+        let few = LuckBenchmark::from_trials(series(), 40).expect("benchmark");
+        let many = LuckBenchmark::from_trials(series(), 40_000).expect("benchmark");
+        assert!(many.expected_max_sharpe_per_period > few.expected_max_sharpe_per_period);
+    }
+
+    /// Equal values can leave a tiny non-zero variance behind the rounding of
+    /// their mean, which would read as a spread and pass the gate.
+    #[test]
+    fn identical_values_have_no_variance_however_the_sum_rounds() {
+        assert_eq!(per_period_sharpe(&[0.01; 48]), None);
+        let mut m = build(20, 48, |_| 0.0);
+        let one: Vec<f64> = (0..48).map(|i| f64::from((i * 7) % 11) - 4.0).collect();
+        for row in &mut m.rows {
+            row.returns.clone_from(&one);
+        }
+        let series = m.rows.iter().map(|row| row.returns.as_slice());
+        assert!(LuckBenchmark::from_trials(series, 600).is_err());
+        assert!(deflated_sharpe(&m, 600).is_err());
+
+        // This refusal also lets others pass: the huge Sharpe of a constant
+        // series no longer inflates the bar for the rest.
+        let mut rows: Vec<Vec<f64>> = (0..20)
+            .map(|j| {
+                let shift = f64::from(j) / 1000.0;
+                one.iter().map(|&x| (x + shift) / 128.0).collect()
+            })
+            .collect();
+        let bar = |rows: &[Vec<f64>]| {
+            LuckBenchmark::from_trials(rows.iter().map(Vec::as_slice), 600).expect("benchmark")
+        };
+        let clean = bar(&rows);
+        rows.push(vec![0.01; 48]);
+        let mixed = bar(&rows);
+        assert_eq!(
+            mixed.expected_max_sharpe_per_period,
+            clean.expected_max_sharpe_per_period
+        );
+        assert!(mixed.probability(&rows[0]).expect("defined") >= 0.95);
+        assert_eq!(mixed.probability(&rows[20]), None);
     }
 
     #[test]

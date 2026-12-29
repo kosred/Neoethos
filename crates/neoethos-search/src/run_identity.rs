@@ -978,6 +978,50 @@ pub struct PopulationAutoSelectionSemanticsV1 {
     weekly_search_limits: Option<crate::scoring::weekly_cadence::WeeklySearchLimitsV1>,
     #[serde(skip_serializing_if = "Option::is_none")]
     weekly_scoring_identity: Option<WeeklyScoringIdentityV1>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    holding_search: Option<HoldingSearchV1>,
+}
+
+/// When the search opens a position, how long it may hold it, and which times
+/// its single-signal screen tries. Two searches that differ here must not share a ledger: one
+/// would skip genes the other tried under another exit.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HoldingSearchV1 {
+    /// The run's own limit in bars; 0 is none.
+    max_hold_bars: usize,
+    /// `None` when the screen is off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    signal_screen_hold_bars: Option<Vec<usize>>,
+    /// Fills at the open after the signal. Absent for fills one bar later.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    next_open_fills: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    next_open_bar_ms: Option<i64>,
+    /// Cross-validation folds end positions where they skip rows.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    cpcv_cut_folds: bool,
+}
+
+impl HoldingSearchV1 {
+    /// `None` when nothing here differs from a plain run, so such a run keeps
+    /// the hash it had before this was recorded.
+    fn resolve(
+        config: &DiscoveryConfig,
+        knobs: &crate::genetic::GeneticSearchRuntimeOverrides,
+    ) -> Option<Self> {
+        let next_open_fills = config.next_open_fills.is_some();
+        let plain = config.max_hold_bars == 0 && !next_open_fills && !config.cpcv_cut_folds;
+        (!plain || knobs.signal_screen).then(|| Self {
+            max_hold_bars: config.max_hold_bars,
+            next_open_fills,
+            next_open_bar_ms: config.next_open_fills.as_ref().map(|f| f.width_ms()),
+            cpcv_cut_folds: config.cpcv_cut_folds,
+            signal_screen_hold_bars: knobs
+                .signal_screen
+                .then(|| knobs.signal_screen_hold_bars.clone()),
+        })
+    }
 }
 
 /// Strict persisted authority for the selection-changing population decision.
@@ -1003,6 +1047,8 @@ pub struct PopulationAutoSearchAuthorityV1 {
     weekly_search_limits: Option<crate::scoring::weekly_cadence::WeeklySearchLimitsV1>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     weekly_scoring_identity: Option<WeeklyScoringIdentityV1>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    holding_search: Option<HoldingSearchV1>,
 }
 
 impl PopulationAutoSearchAuthorityV1 {
@@ -1072,6 +1118,7 @@ impl PopulationAutoSearchAuthorityV1 {
             growth_goal: self.growth_goal,
             weekly_search_limits: self.weekly_search_limits,
             weekly_scoring_identity: self.weekly_scoring_identity.clone(),
+            holding_search: self.holding_search.clone(),
         })
     }
 
@@ -1094,6 +1141,13 @@ impl PopulationAutoSearchAuthorityV1 {
             "unsupported population-auto search authority schema {}",
             self.schema_version
         );
+        if let Some(rule) = &self.holding_search {
+            anyhow::ensure!(
+                matches!((rule.next_open_fills, rule.next_open_bar_ms), (false, None))
+                    || (rule.next_open_fills && rule.next_open_bar_ms.is_some_and(|ms| ms > 0)),
+                "inconsistent or missing next-open bar width"
+            );
+        }
         self.resolved_config_stamp.validate()?;
         self.population_auto_sizing_receipt
             .validate()
@@ -1226,6 +1280,10 @@ pub fn build_population_auto_search_authority_v1(
         growth_goal,
         weekly_search_limits: weekly_limits,
         weekly_scoring_identity,
+        holding_search: HoldingSearchV1::resolve(
+            config,
+            &crate::genetic::current_genetic_search_runtime_overrides(),
+        ),
     };
     authority.search_config_hash = authority.computed_search_config_hash_v1()?;
     authority.validate()?;
@@ -1333,7 +1391,7 @@ pub fn stamp_resolved_config(
         session_spread_pips: config.session_spread_pips,
         cost_band_pips: config.cost_band_pips,
         prefilter_top_k: config.runtime_overrides.prefilter_top_k,
-        prefilter_insample_frac: config.runtime_overrides.resolved_prefilter_insample_frac(),
+        prefilter_insample_frac: config.runtime_overrides.prefilter_fit_frac(),
         prefilter_min_per_timeframe: config.runtime_overrides.prefilter_min_per_timeframe,
         enable_cpcv: config.enable_cpcv,
         cpcv_n_splits: config.cpcv_n_splits,
@@ -2033,6 +2091,62 @@ mod tests {
                 .to_string()
                 .contains("self-hash mismatch")
         );
+    }
+
+    /// Searches that hold positions for other times may not share a ledger.
+    #[test]
+    fn holding_search_changes_the_search_hash_only_when_it_is_used() {
+        let (config, receipt) = cpu_selection_authority_fixture();
+        let authority =
+            build_population_auto_search_authority_v1(&config, &receipt, 10.0, false).unwrap();
+        let bars = neoethos_data::Ohlcv {
+            timestamp: Some(vec![1, 3]),
+            open: vec![1.0; 2],
+            high: vec![1.0; 2],
+            low: vec![1.0; 2],
+            close: vec![1.0; 2],
+            volume: None,
+        };
+        let hash = |max_hold_bars: usize, rule: &str, screen: Option<&[usize]>| {
+            let config = DiscoveryConfig {
+                max_hold_bars,
+                next_open_fills: rule.strip_prefix("next open, bar ").map(|width| {
+                    crate::eval::NextOpenFills::new(&bars, width.parse().unwrap()).unwrap()
+                }),
+                cpcv_cut_folds: rule == "cut folds",
+                ..config.clone()
+            };
+            let knobs = crate::genetic::GeneticSearchRuntimeOverrides {
+                signal_screen: screen.is_some(),
+                signal_screen_hold_bars: screen.unwrap_or(&[0]).to_vec(),
+                ..Default::default()
+            };
+            let mut changed = authority.clone();
+            changed.holding_search = HoldingSearchV1::resolve(&config, &knobs);
+            changed.search_config_hash = changed.computed_search_config_hash_v1().unwrap();
+            let encoded = serde_json::to_vec(&changed).unwrap();
+            let restored: PopulationAutoSearchAuthorityV1 =
+                serde_json::from_slice(&encoded).unwrap();
+            restored.validate().unwrap();
+            assert_eq!(restored, changed);
+            restored.search_config_hash
+        };
+        assert_eq!(hash(0, "", None), authority.search_config_hash);
+        let distinct: std::collections::HashSet<String> = [
+            hash(0, "", None),
+            hash(8, "", None),
+            hash(0, "", Some(&[0])),
+            hash(8, "", Some(&[0])),
+            hash(0, "", Some(&[0, 1, 2, 4, 8, 16, 24])),
+            hash(0, "", Some(&[24, 16, 8, 4, 2, 1, 0])),
+            hash(0, "next open, bar 1", None),
+            hash(0, "next open, bar 2", None),
+            hash(8, "next open, bar 1", None),
+            hash(0, "cut folds", None),
+        ]
+        .into_iter()
+        .collect();
+        assert_eq!(distinct.len(), 10);
     }
 
     #[test]

@@ -20,6 +20,11 @@ entries, the funnel stage rename introduced by the measured GA census commit
 (which had left the checked-in pair stale on this branch) and the derived
 evidence identity hash; the compact portfolio bytes stayed identical.
 
+The 2026-12-26 refresh adds the `passed_luck_test` funnel stage (the Deflated
+Sharpe screen on months the search never trained on). Review confirmed that
+only that stage entry and the derived evidence identity hash changed; the
+compact portfolio bytes stayed identical.
+
 The pair uses the existing external `embedded-ctrader-fixture-unverified`
 two-column receipt with 80/10/10 scopes, typed selection evidence constructors,
 the real research-result constructor and the real compact V6 portfolio writer.

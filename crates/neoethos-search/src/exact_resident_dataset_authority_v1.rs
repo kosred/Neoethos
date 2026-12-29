@@ -316,6 +316,9 @@ fn hash_settings(hasher: &mut ExactHasherV1, settings: &BacktestSettings) {
         adaptive_base_pips,
         adaptive_vol_mult,
         adaptive_rr,
+        hold_overrides,
+        next_open_fills,
+        cut_before,
     } = settings;
 
     // Bind the effective account money, not merely the optional override tag.
@@ -353,6 +356,25 @@ fn hash_settings(hasher: &mut ExactHasherV1, settings: &BacktestSettings) {
     }
     hasher.f64(*adaptive_vol_mult);
     hasher.f64(*adaptive_rr);
+    // Absent when no gene has its own holding time, so older identities hold.
+    if let Some(overrides) = hold_overrides {
+        hasher.u8(0xa2);
+        hasher.u64(overrides.len() as u64);
+        for bars in overrides.iter() {
+            hasher.u64(bars.map_or(u64::MAX, |bars| bars as u64));
+        }
+    }
+    if let Some(fills) = next_open_fills {
+        hasher.u8(0xa3);
+        fills.hash_into(|value| hasher.u64(value));
+    }
+    if let Some(cuts) = cut_before {
+        hasher.u8(0xa4);
+        hasher.u64(cuts.len() as u64);
+        for cut in cuts.iter() {
+            hasher.bool(*cut);
+        }
+    }
     // None retains the historical settings identity. The opt-in CPU policy
     // must never alias the full-window/whole-bar legacy experiment.
     if let Some(policy) = risky_account_experiment {

@@ -205,7 +205,7 @@ pub(crate) fn prepare_resident_feature_screening_v2(
         .map_err(anyhow::Error::new)
         .context("bind resident prefilter schema to Data's immutable parent recipe")?;
 
-    let insample_fraction = config.runtime_overrides.resolved_prefilter_insample_frac();
+    let insample_fraction = config.runtime_overrides.prefilter_fit_frac();
     ensure!(
         insample_fraction.is_finite() && insample_fraction > 0.0 && insample_fraction <= 1.0,
         "resident screening requires a resolved fit fraction in (0, 1]"
@@ -270,6 +270,19 @@ pub(crate) fn prepare_resident_feature_screening_v2(
     // CPU Discovery keeps all columns when this one label-safe fit has fewer
     // than three rows. Charge the identical keep-all native allocation path.
     let prefilter_active = resolved_top_k > 0 && resolved_top_k < parent_columns && fit_rows >= 3;
+    ResidentFeatureScreeningScopeV2::from_screening_plan_v2(
+        parent_row_count,
+        selection_row_start,
+        outer_split_at,
+        outer_split_at,
+        parent_row_count,
+    )
+    .ensure_prefix_ranking_follows_stage1_v2(
+        config.runtime_overrides.resolved_funnel_stage1_pct(),
+        config.runtime_overrides.stage1_window,
+        prefilter_active,
+    )
+    .map_err(anyhow::Error::msg)?;
     // The symmetric-cost label barriers are CPU-only for now: the resident
     // device-side first-passage label still applies the legacy cost tilt, so
     // an opt-in must refuse here rather than silently run a label that

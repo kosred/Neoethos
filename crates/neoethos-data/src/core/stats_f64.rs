@@ -152,6 +152,54 @@ pub fn pearson_pairwise(x: &[f64], y: &[f64]) -> PearsonOutcome {
     }
 }
 
+/// [`pearson_pairwise`], and |r| divided by the standard error it has when both
+/// series repeat themselves.
+///
+/// Neighbouring rows are not separate observations: a daily indicator on hourly
+/// bars says the same thing 24 times, and labels of trades that overlap share
+/// their outcome. The variance of r is about
+/// `(1 + 2 * sum((1 - k/horizon) * rx(k) * ry(k))) / used` over the lags `k`
+/// below `horizon`, with `rx` and `ry` the autocorrelations. The bracket is
+/// never taken below 1. Lags count original rows: a row without a pair stays a
+/// hole and is not closed up. A correlation that may not be ranked gives 0.
+pub fn pearson_over_error(x: &[f64], y: &[f64], horizon: usize) -> (PearsonOutcome, f64) {
+    let outcome = pearson_pairwise(x, y);
+    if !outcome.is_rankable() {
+        return (outcome, 0.0);
+    }
+    let paired = |a: f64, b: f64| a.is_finite() && b.is_finite();
+    let centred = |series: &[f64]| -> Vec<f64> {
+        let pairs = || series.iter().zip(x.iter().zip(y));
+        let sum: f64 = pairs()
+            .filter(|(_, (a, b))| paired(**a, **b))
+            .map(|(v, _)| v)
+            .sum();
+        let mean = sum / outcome.used as f64;
+        pairs()
+            .map(|(v, (a, b))| if paired(*a, *b) { v - mean } else { 0.0 })
+            .collect()
+    };
+    let (dx, dy) = (centred(x), centred(y));
+    let echo = |d: &[f64], lag: usize| -> f64 {
+        d[lag.min(d.len())..]
+            .iter()
+            .zip(d)
+            .map(|(a, b)| a * b)
+            .sum()
+    };
+    let (sxx, syy) = (echo(&dx, 0), echo(&dy, 0));
+    let shared: f64 = (1..horizon)
+        .map(|lag| {
+            (1.0 - lag as f64 / horizon as f64) * echo(&dx, lag) / sxx * echo(&dy, lag) / syy
+        })
+        .sum();
+    let inflation = (1.0 + 2.0 * shared).max(1.0);
+    (
+        outcome,
+        outcome.abs() * (outcome.used as f64 / inflation).sqrt(),
+    )
+}
+
 /// [`pearson_pairwise`] over f32 storage.
 ///
 /// The feature cube is stored f32 (`lib.rs` documents that narrowing), so the
@@ -375,5 +423,75 @@ mod tests {
             "10 rows is below MIN_PAIRWISE_SAMPLES — a perfect r on 10 of 100 rows must not \
              outrank a real one"
         );
+    }
+
+    fn uneven(n: usize, step: u64) -> Vec<f64> {
+        let mut state = 12_345u64;
+        (0..n)
+            .map(|_| {
+                state = state
+                    .wrapping_mul(6_364_136_223_846_793_005)
+                    .wrapping_add(step);
+                (state >> 33) as f64 / (1u64 << 31) as f64 - 0.5
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_repeated_value_is_not_a_new_observation() {
+        let (x, y) = (uneven(4_000, 1), uneven(4_000, 3));
+        let y: Vec<f64> = x.iter().zip(&y).map(|(a, b)| 0.2 * a + b).collect();
+        let (plain, alone) = pearson_over_error(&x, &y, 35);
+        assert!((alone / (plain.abs() * 4_000f64.sqrt()) - 1.0).abs() < 0.1);
+        // The same pairs, each said 24 times: the same correlation, and about
+        // the same evidence, not the root of 24 times as much.
+        let stretch = |v: &[f64]| -> Vec<f64> { v.iter().flat_map(|&a| [a; 24]).collect() };
+        let (held, long) = pearson_over_error(&stretch(&x), &stretch(&y), 96);
+        assert!((held.abs() - plain.abs()).abs() < 1e-9);
+        assert!(
+            (0.8..1.35).contains(&(long / alone)),
+            "{long} against {alone}"
+        );
+        // Twelve daily values cannot outrank a weak relation over every row.
+        let (few, short) = pearson_over_error(&stretch(&x[..12]), &stretch(&y[..12]), 35);
+        assert!(few.used == 288 && short < few.abs() * 288f64.sqrt() / 3.0);
+    }
+
+    #[test]
+    fn the_error_counts_original_rows_and_only_pairs() {
+        let (mut x, mut y) = (uneven(600, 5), uneven(600, 7));
+        for row in 1..600 {
+            x[row] += 0.9 * x[row - 1];
+            y[row] += 0.8 * y[row - 1];
+        }
+        for row in (0..600).filter(|row| row % 7 == 3 || (200..260).contains(row)) {
+            x[row] = f64::NAN;
+        }
+        y[411] = f64::NAN;
+        let horizon = 9;
+        let (outcome, ratio) = pearson_over_error(&x, &y, horizon);
+        let rows: Vec<usize> = (0..600)
+            .filter(|&row| x[row].is_finite() && y[row].is_finite())
+            .collect();
+        let mean = |v: &[f64]| rows.iter().map(|&row| v[row]).sum::<f64>() / rows.len() as f64;
+        let (mx, my) = (mean(&x), mean(&y));
+        let echo = |v: &[f64], m: f64, lag: usize| -> f64 {
+            rows.iter()
+                .filter(|&&row| row >= lag && rows.binary_search(&(row - lag)).is_ok())
+                .map(|&row| (v[row] - m) * (v[row - lag] - m))
+                .sum()
+        };
+        let mut inflation = 1.0;
+        for lag in 1..horizon {
+            let own = echo(&x, mx, lag) / echo(&x, mx, 0) * echo(&y, my, lag) / echo(&y, my, 0);
+            inflation += 2.0 * (1.0 - lag as f64 / horizon as f64) * own;
+        }
+        let expected = outcome.abs() / (inflation.max(1.0) / rows.len() as f64).sqrt();
+        assert_eq!(outcome.used, rows.len());
+        assert!(
+            (ratio - expected).abs() < 1e-9 && inflation > 1.5,
+            "{ratio} {expected}"
+        );
+        assert_eq!(pearson_over_error(&[1.0; 50], &y[..50], 5).1, 0.0);
     }
 }

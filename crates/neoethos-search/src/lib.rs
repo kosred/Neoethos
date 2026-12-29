@@ -477,3 +477,6 @@ pub fn install_search_runtime_overrides_from_settings(s: &neoethos_core::Setting
 // Reviewed-run bridge entrypoint re-export. Kept outside the export-list
 // blocks so the duplicate gate's list pairing sees no shifted list window.
 pub use discovery::run_reviewed_discovery_cycle_with_quote_validated_outer_holdout_and_progress;
+
+// The CPU producers fit the normalizer on the Stage-1 rows before a search.
+pub use discovery::fit_discovery_normalization_on_stage1_rows;

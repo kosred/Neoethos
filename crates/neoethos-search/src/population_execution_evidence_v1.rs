@@ -59,6 +59,11 @@ pub(crate) struct ExactPopulationExecutionErrorV1 {
 
 impl ExactPopulationExecutionErrorV1 {
     #[cfg(test)]
+    pub(crate) fn authority_for_tests() -> Self {
+        error(ExactPopulationExecutionErrorCodeV1::Authority, "test")
+    }
+
+    #[cfg(test)]
     pub(crate) const fn code(&self) -> ExactPopulationExecutionErrorCodeV1 {
         self.code
     }
@@ -379,6 +384,16 @@ impl ExactPopulationExecutionRunV1<'_> {
         view: ExactResidentDatasetViewRequestV1<'_>,
         timestamp_mode: ExactPopulationTimestampModeV1,
     ) -> Result<ExactPopulationEvaluationV1<'_>, ExactPopulationExecutionErrorV1> {
+        if (settings.hold_overrides.is_some()
+            || settings.next_open_fills.is_some()
+            || settings.cut_before.is_some())
+            && let Err(source) = self.strict_device_route.require_cpu_route_receipt_v1()
+        {
+            return Err(error(
+                ExactPopulationExecutionErrorCodeV1::DeviceRoute,
+                format!("per-gene holding times, next-open fills and cut folds run on the CPU route only: {source}"),
+            ));
+        }
         let authority = derive_exact_resident_dataset_authority_v1(
             ExactResidentDatasetAuthorityDeriveRequestV1 {
                 parent: &self.parent,

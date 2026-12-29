@@ -2282,6 +2282,9 @@ fn restore_recorded_feature_options(
     );
     let mut expected = requested;
     expected.classic_ta_working_set = recorded.classic_ta_working_set.clone();
+    // A recorded recipe keeps the fit it was built with, so research saved
+    // before the Stage-1 fit still replays. Search refuses a mismatched fit.
+    expected.normalization_fit_rows = recorded.normalization_fit_rows.clone();
     expected.quantitative_semantics = recorded.quantitative_semantics;
     anyhow::ensure!(
         expected == *recorded,
@@ -2812,7 +2815,7 @@ fn cmd_discover_on_budgeted_pool(
                         base_ohlcv.close.len(),
                     )?
                 };
-            let feature_options = neoethos_data::FeatureBuildOptions {
+            let mut feature_options = neoethos_data::FeatureBuildOptions {
                 higher_tfs: higher_list.clone(),
                 prefix_base_features: settings_ref.system.multi_resolution_prefix_base,
                 normalization_training_rows: Some(normalization_training_rows),
@@ -2825,6 +2828,16 @@ fn cmd_discover_on_budgeted_pool(
                     neoethos_data::QuantitativeFeatureSemantics::RollingValidityV5,
                 ..neoethos_data::FeatureBuildOptions::default()
             };
+            neoethos_search::fit_discovery_normalization_on_stage1_rows(
+                &mut feature_options,
+                settings_ref,
+                &base,
+                None,
+                base_ohlcv
+                    .timestamp
+                    .as_deref()
+                    .context("canonical CPU research base has no timestamps")?,
+            )?;
 
             // Resume the recorded working set, including a later streaming
             // batch. Today's free RAM must not select a different vocabulary.

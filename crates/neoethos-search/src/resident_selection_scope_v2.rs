@@ -86,6 +86,29 @@ impl ResidentFeatureScreeningScopeV2 {
             stage1_row_end,
         })
     }
+
+    /// The resident ranking fits a leading prefix of the retained selection
+    /// rows. A Stage 1 that does not start there leaves that prefix in months
+    /// the luck test counts as unseen, so an active ranking is refused.
+    pub(crate) fn ensure_prefix_ranking_follows_stage1_v2(
+        self,
+        stage1_pct: f64,
+        stage1_window: Stage1Window,
+        ranking_active: bool,
+    ) -> Result<(), &'static str> {
+        if ranking_active
+            && self
+                .resolve_stage1_v2(stage1_pct, stage1_window)?
+                .stage1_row_start
+                != self.selection_row_start
+        {
+            return Err(
+                "the resident ranking cannot follow a most_recent Stage-1 window: set \
+                 models.discovery_runtime.stage1_window to earliest, or prefilter_top_k to 0",
+            );
+        }
+        Ok(())
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -259,6 +282,18 @@ mod tests {
             .resolve_stage1_v2(0.25, Stage1Window::MostRecent)
             .expect_err("detached screening scope must fail closed");
         assert!(error.contains("exact selection/holdout partition"));
+    }
+
+    #[test]
+    fn prefix_ranking_is_refused_for_a_partial_most_recent_stage1() {
+        let scope = screening_scope_fixture_v2(200, 800, 800);
+        let check = |pct, window, active| {
+            scope.ensure_prefix_ranking_follows_stage1_v2(pct, window, active)
+        };
+        assert!(check(0.25, Stage1Window::MostRecent, true).is_err());
+        assert!(check(0.25, Stage1Window::MostRecent, false).is_ok());
+        assert!(check(1.0, Stage1Window::MostRecent, true).is_ok());
+        assert!(check(0.25, Stage1Window::Earliest, true).is_ok());
     }
 
     #[test]

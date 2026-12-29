@@ -2984,7 +2984,7 @@ pub fn prepare_multitimeframe_features_with_fitted_normalization_and_control(
 ) -> Result<FeatureFrame> {
     control.checkpoint()?;
     state.validate()?;
-    if let Some(recorded_rows) = &opts.normalization_training_rows {
+    if let Some(recorded_rows) = opts.effective_normalization_fit_rows() {
         anyhow::ensure!(
             *recorded_rows == state.training_rows()?,
             "fitted normalization replay recipe declares a different training scope"
@@ -3242,11 +3242,20 @@ fn prepare_multitimeframe_features_with_feature_math_authority_v3(
             "normalization is enabled but no explicit in-sample training row range was supplied"
         );
     }
+    if let Some(fit) = &opts.normalization_fit_rows {
+        anyhow::ensure!(
+            opts.normalization_training_rows
+                .as_ref()
+                .is_some_and(|training| training.start <= fit.start && fit.end <= training.end),
+            "normalization fit rows {fit:?} must lie inside the training rows"
+        );
+    }
+    // From here on the training rows of the normalizer are the rows it fits on.
     let normalization_training_rows = match fitted_normalization {
         Some(state) => Some(state.training_rows()?),
         None => opts
-            .normalization_training_rows
-            .clone()
+            .effective_normalization_fit_rows()
+            .cloned()
             .filter(|_| normalize),
     };
     if let Some(training_rows) = &normalization_training_rows {
@@ -4460,38 +4469,41 @@ mod cube_assembly_tests {
     #[test]
     fn stop_inside_base_production_never_starts_a_higher_timeframe_or_returns_a_cube() -> Result<()>
     {
-        use std::sync::{
-            Arc,
-            atomic::{AtomicBool, AtomicUsize, Ordering},
-        };
-        let (_root, dataset) = tiny_dataset(100);
-        let options = FeatureBuildOptions {
-            higher_tfs: vec!["M5".into()],
-            ..Default::default()
-        };
-        let flag = Arc::new(AtomicBool::new(false));
-        let stop = Arc::clone(&flag);
-        let outputs = Arc::new(AtomicUsize::new(0));
-        let counted = Arc::clone(&outputs);
-        let control = FeatureBuildControl::new(flag).with_observer(move |event| {
-            assert_ne!(
-                event.timeframe, "M5",
-                "higher TF started after base cancellation"
-            );
-            if event.stage == "indicator" && event.completed == 1 {
-                counted.fetch_add(1, Ordering::Relaxed);
-                stop.store(true, Ordering::Release);
-            }
-        });
-        let pool = rayon::ThreadPoolBuilder::new().num_threads(2).build()?;
-        let error = pool
-            .install(|| {
-                prepare_multitimeframe_features_with_control(&dataset, "M1", &options, &control)
-            })
-            .expect_err("a stopped producer must not return a partial feature cube");
-        assert!(FeatureBuildCancelled::matches(&error), "{error:#}");
-        assert!(outputs.load(Ordering::Relaxed) > 0);
-        Ok(())
+        // Reads the process-wide test modes, so it shares their lock.
+        with_test_cube_mode(0, 0, || -> Result<()> {
+            use std::sync::{
+                Arc,
+                atomic::{AtomicBool, AtomicUsize, Ordering},
+            };
+            let (_root, dataset) = tiny_dataset(100);
+            let options = FeatureBuildOptions {
+                higher_tfs: vec!["M5".into()],
+                ..Default::default()
+            };
+            let flag = Arc::new(AtomicBool::new(false));
+            let stop = Arc::clone(&flag);
+            let outputs = Arc::new(AtomicUsize::new(0));
+            let counted = Arc::clone(&outputs);
+            let control = FeatureBuildControl::new(flag).with_observer(move |event| {
+                assert_ne!(
+                    event.timeframe, "M5",
+                    "higher TF started after base cancellation"
+                );
+                if event.stage == "indicator" && event.completed == 1 {
+                    counted.fetch_add(1, Ordering::Relaxed);
+                    stop.store(true, Ordering::Release);
+                }
+            });
+            let pool = rayon::ThreadPoolBuilder::new().num_threads(2).build()?;
+            let error = pool
+                .install(|| {
+                    prepare_multitimeframe_features_with_control(&dataset, "M1", &options, &control)
+                })
+                .expect_err("a stopped producer must not return a partial feature cube");
+            assert!(FeatureBuildCancelled::matches(&error), "{error:#}");
+            assert!(outputs.load(Ordering::Relaxed) > 0);
+            Ok(())
+        })
     }
 
     /// Exercise the storage boundary directly with multiple shards and every
@@ -5003,6 +5015,48 @@ mod cube_assembly_tests {
             );
         }
         Ok(())
+    }
+
+    #[test]
+    fn normalization_fit_rows_bound_what_the_normalizer_reads() -> Result<()> {
+        // In memory, with normalization on.
+        with_test_cube_mode(1, 1, || -> Result<()> {
+            let (_root, ds) = tiny_dataset(512);
+            let opts = FeatureBuildOptions {
+                higher_tfs: vec!["M5".to_string()],
+                normalization_training_rows: Some(0..400),
+                normalization_fit_rows: Some(0..200),
+                drop_columns_without_normalization_training_support: true,
+                ..Default::default()
+            };
+            let frame = prepare_multitimeframe_features_with_options(&ds, "M1", &opts)?;
+            let state = frame.normalization_fitted_state().expect("normalized");
+            assert_eq!(state.training_rows()?, 0..200);
+            assert_eq!(frame.feature_build_options(), Some(&opts));
+            prepare_multitimeframe_features_with_fitted_normalization(&ds, "M1", &opts, state)?;
+
+            // Exactly the fit of a recipe whose training rows end there.
+            let narrow = FeatureBuildOptions {
+                normalization_training_rows: Some(0..200),
+                normalization_fit_rows: None,
+                ..opts.clone()
+            };
+            let narrow = prepare_multitimeframe_features_with_options(&ds, "M1", &narrow)?;
+            assert_eq!(narrow.normalization_fitted_state(), Some(state));
+            let wide = FeatureBuildOptions {
+                normalization_fit_rows: None,
+                ..opts.clone()
+            };
+            let wide = prepare_multitimeframe_features_with_options(&ds, "M1", &wide)?;
+            assert_ne!(wide.normalization_fitted_state(), Some(state));
+
+            let outside = FeatureBuildOptions {
+                normalization_fit_rows: Some(300..450),
+                ..opts
+            };
+            assert!(prepare_multitimeframe_features_with_options(&ds, "M1", &outside).is_err());
+            Ok(())
+        })
     }
 
     /// Full end-to-end acceptance proof: the in-RAM assembly (allocate once,

@@ -1425,6 +1425,41 @@ pub fn embargoed_walkforward_backtest(
     embargoed_walkforward_backtest_core(input)
 }
 
+/// The test rows of every walk-forward split, the geometry both backtest paths
+/// and the pass rule share: `n_splits` equal windows over `n` rows, each tested
+/// after its train share and the embargo. Element `k` belongs to split `k + 1`.
+/// Every window has the same shape, so either all splits qualify or none does.
+pub(crate) fn walkforward_test_windows(
+    n: usize,
+    n_splits: usize,
+    train_ratio: f64,
+    embargo_bars: usize,
+) -> Result<Vec<std::ops::Range<usize>>> {
+    let window = (n / n_splits.max(1)).max(1);
+    // The 80-bar floor is timeframe-agnostic by design (80 M1 bars = 80 min,
+    // 80 D1 bars = 80 days).
+    if window < 80 {
+        tracing::warn!(
+            target: "neoethos_search::validation",
+            bars_in_window = window,
+            n_splits,
+            "walkforward window below 80-bar floor; dropping all splits. \
+             Consider reducing n_splits or expanding the input window."
+        );
+        return Ok(Vec::new());
+    }
+    let train_rows = ((window as f64) * train_ratio) as usize;
+    let test_offset = train_rows
+        .checked_add(embargo_bars)
+        .ok_or_else(|| anyhow::anyhow!("walk-forward embargo offset overflow"))?;
+    if test_offset >= window || train_rows < 40 || window - test_offset < 40 {
+        return Ok(Vec::new());
+    }
+    Ok((0..n_splits)
+        .map(|split| split * window + test_offset..((split + 1) * window).min(n))
+        .collect())
+}
+
 fn settings_for_walkforward_window(
     settings: &BacktestSettings,
     high: &[f64],
@@ -1495,47 +1530,14 @@ fn embargoed_walkforward_backtest_core(
         bail!("train_ratio must be finite and in the open interval (0, 1)");
     }
 
-    let window = (n / n_splits).max(1);
-
-    // `window` is constant across splits: with floor division
-    // n_splits*window <= n, so `end` == (i+1)*window for every split (the
-    // `.min(n)` clamp never bites) and `end - start` == window for ALL splits.
-    // The 80-bar floor and the train/embargo validity checks below are
-    // therefore split-INDEPENDENT — either every split qualifies or none does.
-    // Each split's backtest reads disjoint slices with NO RNG, so the
-    // qualifying splits evaluate in parallel bit-identically to the old serial
-    // loop. This saturates idle cores when the outer candidate axis has shrunk
-    // below the core count (the validation-tail idle-core leak).
-    //
-    // F-020 + F-021: the 80-bar floor is timeframe-AGNOSTIC by design (80
-    // M1-bars = 80 min, 80 D1-bars = 80 days). Phase B (deferred): replace
-    // `< 80` with a calendar-day minimum from the timestamps array via an
-    // operator-tunable `min_window_days` knob.
-    if window < 80 {
-        tracing::warn!(
-            target: "neoethos_search::validation",
-            bars_in_window = window,
-            n_splits,
-            "walkforward window below 80-bar floor; dropping all splits. \
-             Consider reducing n_splits or expanding the input window."
-        );
-    }
-    let mut split_results: Vec<WalkforwardSplitResult> = if window < 80 {
-        Vec::new()
-    } else {
-        (0..n_splits)
+    // Each split's backtest reads disjoint slices with no RNG, so the splits
+    // evaluate in parallel bit-identically to a serial loop.
+    let mut split_results: Vec<WalkforwardSplitResult> =
+        walkforward_test_windows(n, n_splits, train_ratio, embargo_bars)?
             .into_par_iter()
-            .map(|i| -> Result<Option<WalkforwardSplitResult>> {
-                let start = i * window;
-                let end = ((i + 1) * window).min(n);
-
-                let train_end = start + ((window as f64) * train_ratio) as usize;
-                let test_start = train_end + embargo_bars;
-
-                if test_start >= end || (train_end - start) < 40 || (end - test_start) < 40 {
-                    return Ok(None);
-                }
-
+            .enumerate()
+            .map(|(i, rows)| -> Result<WalkforwardSplitResult> {
+                let (test_start, end) = (rows.start, rows.end);
                 let slice_close = &close[test_start..end];
                 let slice_high = &high[test_start..end];
                 let slice_low = &low[test_start..end];
@@ -1564,16 +1566,10 @@ fn embargoed_walkforward_backtest_core(
                     None,
                 )?;
 
-                // Map metrics [net_profit, 0.0, peak_equity, max_dd, win_rate, pf, expectancy, 0.0, trade_count, consistency, max_daily_dd]
-                let net_profit = metrics[0];
-                let max_dd = metrics[3];
-                let win_rate = metrics[4];
-                let trade_count = metrics[8] as usize;
-                let max_daily_dd = metrics[10];
                 let risk = walkforward_risk_diagnostics_from_trades(
                     &trades,
                     slice_days,
-                    max_daily_dd,
+                    metrics[10],
                     max_daily_loss_pct,
                     max_daily_profit_pct,
                     min_trading_days,
@@ -1581,34 +1577,42 @@ fn embargoed_walkforward_backtest_core(
                     initial_balance,
                 );
 
-                Ok(Some(WalkforwardSplitResult {
-                    split: i + 1,
-                    trades: trade_count,
-                    pnl: net_profit,
-                    win_rate,
-                    max_dd,
-                    max_consec_losses: risk.max_consec_losses,
-                    daily_min_dd: risk.daily_min_dd,
-                    max_daily_loss: risk.max_daily_loss,
-                    daily_loss_breach: risk.daily_loss_breach,
-                    consistency_violation: risk.consistency_violation,
-                    trade_limit_violation: risk.trade_limit_violation,
-                    min_trading_days_ok: risk.min_trading_days_ok,
-                    daily_returns: risk.daily_returns,
-                    max_daily_dd_pct: risk.max_daily_dd_pct,
-                    prop_compliant: risk.prop_compliant,
-                }))
+                Ok(walkforward_split_result(i + 1, &metrics, risk))
             })
-            .collect::<Result<Vec<_>>>()?
-            .into_iter()
-            .flatten()
-            .collect()
-    };
+            .collect::<Result<Vec<_>>>()?;
     // par collect preserves range order, but make the ascending-split
     // invariant explicit for downstream consumers.
     split_results.sort_by_key(|r| r.split);
 
     Ok(summarize_walkforward_splits(split_results))
+}
+
+/// One split's result from its metric row `[net_profit, 0, peak_equity, max_dd,
+/// win_rate, pf, expectancy, 0, trade_count, consistency, max_daily_dd]` and its
+/// risk walk. Both walk-forward paths use it, so they read the same slots
+/// (the trade count is truncated, not rounded, in both).
+fn walkforward_split_result(
+    split: usize,
+    metrics: &[f64; 11],
+    risk: WalkforwardRiskDiagnostics,
+) -> WalkforwardSplitResult {
+    WalkforwardSplitResult {
+        split,
+        trades: metrics[8] as usize,
+        pnl: metrics[0],
+        win_rate: metrics[4],
+        max_dd: metrics[3],
+        max_consec_losses: risk.max_consec_losses,
+        daily_min_dd: risk.daily_min_dd,
+        max_daily_loss: risk.max_daily_loss,
+        daily_loss_breach: risk.daily_loss_breach,
+        consistency_violation: risk.consistency_violation,
+        trade_limit_violation: risk.trade_limit_violation,
+        min_trading_days_ok: risk.min_trading_days_ok,
+        daily_returns: risk.daily_returns,
+        max_daily_dd_pct: risk.max_daily_dd_pct,
+        prop_compliant: risk.prop_compliant,
+    }
 }
 
 /// Reduce a per-gene list of qualifying [`WalkforwardSplitResult`]s into a
@@ -1888,17 +1892,10 @@ where
     }
 
     // Same window geometry and qualifying splits as the single-gene backtest.
-    let window = (n / n_splits).max(1);
-    if window < 80 {
-        tracing::warn!(
-            target: "neoethos_search::validation",
-            bars_in_window = window,
-            n_splits,
-            "walkforward window below 80-bar floor; dropping all splits. \
-             Consider reducing n_splits or expanding the input window."
-        );
-        // No qualifying splits → every gene gets the empty-splits summary, exactly
-        // like the single-gene path returns when `window < 80`.
+    let windows = walkforward_test_windows(n, n_splits, train_ratio, embargo_bars)?;
+    if windows.is_empty() {
+        // Every gene gets the empty-splits summary, exactly like the
+        // single-gene path.
         return Ok((0..n_genes)
             .map(|_| summarize_walkforward_splits(Vec::new()))
             .collect());
@@ -1925,24 +1922,12 @@ where
         );
     }
 
-    // Floor division gives every split the same length. Keep the existing
-    // qualification and embargo geometry, without admitting empty windows.
-    let train_rows = ((window as f64) * train_ratio) as usize;
-    let test_offset = train_rows
-        .checked_add(embargo_bars)
-        .ok_or_else(|| anyhow::anyhow!("walk-forward embargo offset overflow"))?;
-    if test_offset >= window || train_rows < 40 || window - test_offset < 40 {
-        return Ok(per_gene_splits
-            .into_iter()
-            .map(summarize_walkforward_splits)
-            .collect());
-    }
     let charged_window_rows =
         if parallel_cpu_windows {
             // One active window owns scratch for the WHOLE candidate wave, not
             // just one gene. The shared feature/signal inputs already occupy RAM.
             // Reuse post-GA's conservative ledger/array estimate for this product.
-            Some((window - test_offset).checked_mul(n_genes).ok_or_else(|| {
+            Some(windows[0].len().checked_mul(n_genes).ok_or_else(|| {
                 anyhow::anyhow!("walk-forward window allocation estimate overflow")
             })?)
         } else {
@@ -1951,11 +1936,7 @@ where
 
     let evaluate_window = |i: usize| -> Result<Vec<WalkforwardSplitResult>> {
         check_cancel()?;
-        let start = i * window;
-        let end = ((i + 1) * window).min(n);
-
-        let train_end = start + ((window as f64) * train_ratio) as usize;
-        let test_start = train_end + embargo_bars;
+        let (test_start, end) = (windows[i].start, windows[i].end);
 
         // One population launch over all genes with their actual sizing policy.
         let window = metrics_fn(test_start, end)?;
@@ -2027,14 +2008,6 @@ where
             .map(|g| -> Result<WalkforwardSplitResult> {
                 check_cancel()?;
                 let m = gpu_metrics[g];
-                // Metric slots read EXACTLY as the single-gene path
-                // (validation.rs:1138-1142): trade_count via `as usize`, NOT the
-                // `BacktestMetrics::from_metric_array` rounding, so the population
-                // path stays byte-identical to `embargoed_walkforward_backtest`.
-                let net_profit = m[0];
-                let max_dd = m[3];
-                let win_rate = m[4];
-                let trade_count = m[8] as usize;
                 let max_daily_dd = m[10];
 
                 let slice_sig = &signals_per_gene[g][test_start..end];
@@ -2093,23 +2066,7 @@ where
                     }
                 };
 
-                Ok(WalkforwardSplitResult {
-                    split: i + 1,
-                    trades: trade_count,
-                    pnl: net_profit,
-                    win_rate,
-                    max_dd,
-                    max_consec_losses: risk.max_consec_losses,
-                    daily_min_dd: risk.daily_min_dd,
-                    max_daily_loss: risk.max_daily_loss,
-                    daily_loss_breach: risk.daily_loss_breach,
-                    consistency_violation: risk.consistency_violation,
-                    trade_limit_violation: risk.trade_limit_violation,
-                    min_trading_days_ok: risk.min_trading_days_ok,
-                    daily_returns: risk.daily_returns,
-                    max_daily_dd_pct: risk.max_daily_dd_pct,
-                    prop_compliant: risk.prop_compliant,
-                })
+                Ok(walkforward_split_result(i + 1, &m, risk))
             })
             .collect::<Result<Vec<_>>>()?;
 
@@ -2419,6 +2376,9 @@ mod tests {
             adaptive_base_pips: None,
             adaptive_vol_mult: 0.0,
             adaptive_rr: 2.0,
+            hold_overrides: None,
+            next_open_fills: None,
+            cut_before: None,
         }
     }
 

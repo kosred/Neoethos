@@ -62,6 +62,7 @@ pub(crate) fn canonical_discovery_config_digest_v1(
         cpcv_min_phi,
         cpcv_max_rows,
         max_pbo,
+        min_deflated_sharpe,
         filtering,
         initial_balance,
         risk_per_trade_min,
@@ -90,6 +91,8 @@ pub(crate) fn canonical_discovery_config_digest_v1(
         discovery_ledger_enabled,
         discovery_ledger_cache_dir,
         discovery_ledger_archive_top_n,
+        next_open_fills,
+        cpcv_cut_folds,
     } = config;
 
     let mut encoder = CanonicalDigestEncoderV1::new();
@@ -171,6 +174,16 @@ pub(crate) fn canonical_discovery_config_digest_v1(
     }
     if *holding_horizon_bars != 0 {
         encoder.usize("max_hold_bars", *holding_horizon_bars)?;
+    }
+    if let Some(fills) = next_open_fills {
+        encoder.boolean("next_open_fills_v1", true)?;
+        encoder.string("next_open_bar_ms", &fills.width_ms().to_string())?;
+    }
+    if *cpcv_cut_folds {
+        encoder.boolean("cpcv_cut_folds_v2", true)?;
+    }
+    if *min_deflated_sharpe > 0.0 {
+        encoder.f64("min_deflated_sharpe", *min_deflated_sharpe)?;
     }
     if let Some(policy) = risky_limits_policy {
         encoder.string("risky_limits_policy", policy.name())?;
@@ -279,6 +292,7 @@ fn encode_runtime_overrides_v1(
         risky_weekly_entries_report_only,
         risky_lot_constraints,
         prefilter_direction_only_ranking,
+        prefilter_over_error_ranking,
         prefilter_purge_prefixes,
         label_cost_symmetric,
     } = runtime;
@@ -327,6 +341,9 @@ fn encode_runtime_overrides_v1(
     // artifacts stay comparable.
     if *prefilter_direction_only_ranking {
         encoder.boolean("prefilter_direction_only_ranking_v1", true)?;
+    }
+    if *prefilter_over_error_ranking {
+        encoder.boolean("prefilter_over_error_ranking_v1", true)?;
     }
     if !prefilter_purge_prefixes.is_empty() {
         encoder.record_start("prefilter_purge_prefixes_v1")?;
@@ -626,6 +643,10 @@ mod tests {
             mode: DiscoveryMode::PropFirm,
             initial_balance: 100_000.0,
             risk_per_trade_max: 0.01,
+            // The historical recipe searched Risky at the live 30% ceiling.
+            risky_risk_band: Some((0.0, 0.30)),
+            // The historical recipe had no luck test.
+            min_deflated_sharpe: 0.0,
             ..DiscoveryConfig::default()
         })
         .unwrap();
@@ -688,6 +709,26 @@ mod tests {
             legacy,
             canonical_discovery_config_digest_v1(&config).unwrap()
         );
+    }
+
+    #[test]
+    fn next_open_width_changes_canonical_config_digest() {
+        let bars = neoethos_data::Ohlcv {
+            timestamp: Some(vec![1, 3]),
+            open: vec![1.0; 2],
+            high: vec![1.0; 2],
+            low: vec![1.0; 2],
+            close: vec![1.0; 2],
+            volume: None,
+        };
+        let digest = |ms| {
+            let config = DiscoveryConfig {
+                next_open_fills: Some(crate::eval::NextOpenFills::new(&bars, ms).unwrap()),
+                ..DiscoveryConfig::default()
+            };
+            canonical_discovery_config_digest_v1(&config).unwrap()
+        };
+        assert_ne!(digest(1), digest(2));
     }
 
     #[test]

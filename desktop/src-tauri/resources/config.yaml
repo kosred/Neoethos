@@ -80,6 +80,7 @@ risk:
   risk_per_trade: 0.03
   risky_min_risk_per_trade: null
   risky_max_risk_per_trade: 0.3
+  risky_search_max_risk_per_trade: 0.02
   prop_firm_min_risk_per_trade: null
   prop_firm_max_risk_per_trade: 0.01
   max_portfolio_risk: 0.34
@@ -314,10 +315,13 @@ models:
   require_walkforward_for_export: true
   prop_firm_min_pass_rate: 0.4
   search_runtime:
+    signal_screen: false
+    signal_screen_hold_bars:
+    - 0
     seed: null
     novelty_weight: 0.0
     novelty_neighbors: 15
-    stagnation_patience: 2
+    stagnation_patience: 50
     tournament_size_override: null
     archive_cap_override: null
     seen_retry_attempts: 16
@@ -481,6 +485,7 @@ models:
     enabled: false
     minDemoTrades: 100
     forwardTolerance: 0.2
+  prop_search_min_deflated_sharpe: 0.95
 news:
   news_trading_mode: block_on_news
   news_calendar_enabled: true

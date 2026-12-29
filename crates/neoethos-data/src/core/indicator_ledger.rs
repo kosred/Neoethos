@@ -116,6 +116,11 @@ pub const EXPECTED_NON_PRODUCING: &[(&str, &str)] = &[
 /// identifies one declared output of a multi-output indicator.
 pub const PRODUCTION_OUTPUT_EXCLUSIONS: &[(&str, Option<&str>, &str)] = &[
     (
+        "zig_zag_channels",
+        None,
+        "segments are written back onto past bars only after a later pivot confirms, and the last segment uses close[n - 1]",
+    ),
+    (
         "minmax",
         Some("is_min"),
         "centered pivot reads low[i + order] but writes at i; no confirmation delay exists in the production adapter",
@@ -984,6 +989,12 @@ mod tests {
         assert_eq!(&high[..=4], &future_changed[..=4]);
         assert!(output_ids_for("minmax").is_empty());
         assert_eq!(planned_output_count("minmax"), 0);
+    }
+
+    #[test]
+    fn repainting_zig_zag_channels_is_not_a_production_feature() {
+        assert!(output_ids_for("zig_zag_channels").is_empty());
+        assert_eq!(planned_output_count("zig_zag_channels"), 0);
     }
 
     #[test]

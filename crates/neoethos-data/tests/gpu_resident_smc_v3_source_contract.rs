@@ -263,21 +263,18 @@ fn resident_smc_pins_canonical_order_validity_and_parent_slot_derivation() {
 }
 
 #[test]
-fn resident_smc_semantic_v3_is_an_explicit_content_identity_migration() {
+fn resident_smc_semantic_version_is_an_explicit_content_identity_migration() {
     let cpu = read("crates/neoethos-data/src/core/smc.rs");
     let exact_log = read("crates/neoethos-data/src/core/smc_log1p_exact_v1.rs");
     let registry = read("crates/neoethos-data/src/core/feature_registry.rs");
     let native = read("crates/neoethos-gpu-cuda/native/resident_smc_v3.cu");
     for token in [
-        "pub const SMC_SEMANTIC_VERSION: u32 = 3",
+        "pub const SMC_SEMANTIC_VERSION: u32 = 5",
         "SMC_V2_ARTIFACT_MIGRATION_POLICY",
         "refuse semantic-v2 SMC artifacts",
         "smc_log1p_exact_v1((i - born) as u64)",
     ] {
-        assert!(
-            cpu.contains(token),
-            "SMC v3 CPU authority omitted `{token}`"
-        );
+        assert!(cpu.contains(token), "SMC CPU authority omitted `{token}`");
     }
     assert!(registry.contains("super::smc::SMC_SEMANTIC_VERSION"));
     assert!(registry.contains("smc_log1p_exact_v1.rs"));

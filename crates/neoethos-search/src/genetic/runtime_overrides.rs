@@ -108,7 +108,7 @@ impl Default for SelectionPolicyOverrides {
     fn default() -> Self {
         Self {
             parent: ParentSelectionPolicy::RankWeighted,
-            survivor: SurvivorSelectionPolicy::RankWeighted,
+            survivor: SurvivorSelectionPolicy::Elitist,
             immigrant_ratio: 0.25,
             survivor_fraction: 0.10,
             temperature: 0.75,
@@ -190,6 +190,18 @@ pub struct GeneticSearchRuntimeOverrides {
     pub smc_gate: SmcGateOverrides,
     pub archive_scoring: ArchiveScoringOverrides,
     pub selection: SelectionPolicyOverrides,
+    /// Try each column alone in the first generation
+    /// ([`super::signal_screen`]). Absent from the identity when off, so runs
+    /// recorded before it existed keep theirs.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub signal_screen: bool,
+    /// Holding times the screen tries, in bars; 0 is the run's own policy.
+    #[serde(skip_serializing_if = "is_run_policy_only")]
+    pub signal_screen_hold_bars: Vec<usize>,
+}
+
+fn is_run_policy_only(hold_bars: &Vec<usize>) -> bool {
+    hold_bars == &[0]
 }
 
 impl Default for GeneticSearchRuntimeOverrides {
@@ -198,7 +210,7 @@ impl Default for GeneticSearchRuntimeOverrides {
             seed: None,
             novelty_weight: 0.0,
             novelty_neighbors: 15,
-            stagnation_patience: 2,
+            stagnation_patience: 50,
             convergence_patience: 250,
             min_improvement: 1e-12,
             convergence_min_elapsed_fraction: 0.5,
@@ -209,6 +221,8 @@ impl Default for GeneticSearchRuntimeOverrides {
             smc_gate: SmcGateOverrides::default(),
             archive_scoring: ArchiveScoringOverrides::default(),
             selection: SelectionPolicyOverrides::default(),
+            signal_screen: false,
+            signal_screen_hold_bars: vec![0],
         }
     }
 }
@@ -280,6 +294,8 @@ impl GeneticSearchRuntimeOverrides {
                 survivor_fraction: c.survivor_fraction,
                 temperature: c.selection_temperature,
             },
+            signal_screen: c.signal_screen,
+            signal_screen_hold_bars: c.signal_screen_hold_bars.clone(),
         }
     }
 
@@ -850,12 +866,12 @@ mod tests {
     }
 
     #[test]
-    fn defaults_match_legacy_env_defaults() {
+    fn defaults_are_the_documented_ones() {
         let defaults = GeneticSearchRuntimeOverrides::default();
         assert_eq!(defaults.seed, None);
         assert!((defaults.novelty_weight - 0.0).abs() < 1e-9);
         assert_eq!(defaults.novelty_neighbors, 15);
-        assert_eq!(defaults.stagnation_patience, 2);
+        assert_eq!(defaults.stagnation_patience, 50);
         assert_eq!(defaults.convergence_patience, 250);
         assert!((defaults.min_improvement - 1e-12).abs() < 1e-18);
         assert!((defaults.convergence_min_elapsed_fraction - 0.5).abs() < 1e-9);
@@ -870,6 +886,10 @@ mod tests {
         assert!((defaults.archive_scoring.min_net - 0.0).abs() < 1e-9);
         assert!((defaults.archive_scoring.min_pf - 1.0).abs() < 1e-9);
         assert!((defaults.archive_scoring.min_sharpe - 0.0).abs() < 1e-9);
+        assert_eq!(
+            defaults.selection.survivor,
+            SurvivorSelectionPolicy::Elitist
+        );
         assert!((defaults.selection.immigrant_ratio - 0.25).abs() < 1e-9);
         assert!((defaults.selection.survivor_fraction - 0.10).abs() < 1e-9);
         assert!((defaults.selection.temperature - 0.75).abs() < 1e-9);

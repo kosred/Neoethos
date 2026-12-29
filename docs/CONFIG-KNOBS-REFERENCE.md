@@ -190,12 +190,14 @@ at the bottom.
 
 ### `NEOETHOS_BOT_PROP_STAGNATION_GENS`
 - **Type:** `usize`, `>= 1`
-- **Default:** `2`
-- **Effect:** number of stagnant generations the search tolerates
-  before triggering early-stop or gate-relaxation.
-- **Conservative:** `1` (stop early; save compute)
-- **Balanced:** `2`
-- **Aggressive:** `5` (let the search push through stagnation)
+- **Default:** `50`
+- **Effect:** number of generations without a better gene before the soft
+  kick: a relaxed SMC gate, half of every generation drawn at random and
+  fewer survivors, until a better gene appears. A new best is rare, so with
+  the old default `2` nearly the whole run was random search.
+- **Conservative:** `25`
+- **Balanced:** `50`
+- **Aggressive:** `100` (let the search push through stagnation)
 
 ### `NEOETHOS_BOT_PROP_TOURNAMENT_SIZE`
 - **Type:** `usize`, `>= 2`
@@ -245,12 +247,13 @@ at the bottom.
 - **Aggressive:** `mode: pf, min_pf: 1.1` (more candidates archived)
 
 ### `NEOETHOS_BOT_PROP_PARENT_SELECTION` / `_SURVIVOR_SELECTION`
-- **Type:** enum `rank_weighted` | `tournament` | `truncation`
-- **Defaults:** both `rank_weighted`
+- **Type:** parents `rank_weighted` | `tournament` | `softmax` | `uniform`;
+  survivors `elitist` | `rank_weighted` | `tournament` | `generational`
+- **Defaults:** parents `rank_weighted`, survivors `elitist`
 - **Effect:** how the GA picks parents (for crossover) and survivors
-  (for the next generation). `rank_weighted` is the default-stable
-  choice; `tournament` is faster on large populations; `truncation`
-  is most aggressive (deterministic top-K).
+  (for the next generation). `elitist` carries the top genes over. The other
+  survivor policies draw lots or keep nobody, so the best gene is usually lost
+  after one generation and a real signal does not spread.
 - **Recommendation:** keep at default unless you know what you're doing.
 
 ### `NEOETHOS_BOT_PROP_RANDOM_IMMIGRANTS` / `_SURVIVOR_FRACTION` / `_SELECTION_TEMPERATURE`

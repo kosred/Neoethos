@@ -835,11 +835,11 @@ mod tests {
         let portfolio = research.join("actual.research.live_portfolio.json");
         let bytes = include_bytes!(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../neoethos-search/test_fixtures/strategy_report_v6/d2c6a8f8e68b52c49d81b409734b8acc2250c9875d4aa04e56c41b43f65f2588.research.live_portfolio.json"
+            "/../neoethos-search/test_fixtures/strategy_report_v6/287ebadd96b9621e5caa479b79d9f53e402212b42846ad7cd31f3a39f9a0d162.research.live_portfolio.json"
         ));
         std::fs::write(&portfolio, bytes).unwrap();
         std::fs::write(research.join("actual.research.json"), include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"),
-            "/../neoethos-search/test_fixtures/strategy_report_v6/d2c6a8f8e68b52c49d81b409734b8acc2250c9875d4aa04e56c41b43f65f2588.research.json"))).unwrap();
+            "/../neoethos-search/test_fixtures/strategy_report_v6/287ebadd96b9621e5caa479b79d9f53e402212b42846ad7cd31f3a39f9a0d162.research.json"))).unwrap();
         std::fs::write(research.join("actual.research.costs.json"), b"{}").unwrap();
         let invalid = research.join("invalid.live_portfolio.json");
         std::fs::write(&invalid, br#"{"payload":[{},{}],"candidates":[{},{}]}"#).unwrap();

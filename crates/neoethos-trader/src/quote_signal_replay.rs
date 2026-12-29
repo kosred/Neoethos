@@ -175,6 +175,7 @@ impl BorrowedSignalQuoteLane<'_> {
                 "quote signal lane has mismatched OHLC column lengths"
             );
         }
+        self.gene.refuse_hold_override("the quote signal lane")?;
         ensure!(
             self.entry_brackets.is_some() || self.gene.stop_vol_mult == 0.0,
             "fixed-stop quote lane cannot replace adaptive per-bar strategy brackets"

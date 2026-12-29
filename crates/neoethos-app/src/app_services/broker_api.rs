@@ -88,6 +88,37 @@ impl RecentTrendbarPurpose {
         );
         Ok(())
     }
+
+    /// Period after which a bar counts as closed for this caller, or `None` to
+    /// keep every bar the broker returned.
+    ///
+    /// Features may only see closed bars, as in every backtest. cTrader does not
+    /// document whether a trendbar reply includes the bar still forming, and the
+    /// live loop asks a few seconds after each boundary. The chart keeps it.
+    /// D1/W1/MN1 have no fixed period and keep their newest row, which
+    /// calendar alignment never reads.
+    fn completed_bar_period_ms(self, timeframe: neoethos_core::CanonicalTimeframe) -> Option<i64> {
+        match self {
+            Self::CanonicalEvidence => timeframe.fixed_duration_ms(),
+            Self::DisplayOnly => None,
+        }
+    }
+}
+
+/// Drop bars whose period has not ended at `as_of_ms` (only when
+/// `completed_period_ms` is set), then keep the newest `limit`.
+fn trim_recent_bars(
+    bars: &mut Vec<HistoricalBar>,
+    limit: usize,
+    completed_period_ms: Option<i64>,
+    as_of_ms: i64,
+) {
+    if let Some(period_ms) = completed_period_ms {
+        bars.retain(|bar| bar.timestamp_ms.saturating_add(period_ms) <= as_of_ms);
+    }
+    if bars.len() > limit {
+        bars.drain(0..bars.len() - limit);
+    }
 }
 
 /// What `/broker/symbols` ultimately returns over the wire — kept here
@@ -743,6 +774,13 @@ fn fetch_recent_broker_trendbar_snapshot_at_inner(
         "recent cTrader trendbar limit {limit} exceeds the one-page ceiling {CTRADER_RECENT_TRENDBAR_LIMIT}; use paged canonical history capture"
     );
     anyhow::ensure!(as_of_ms >= 0, "recent cTrader as-of timestamp is negative");
+    let requested_timeframe = parse_canonical_timeframe(timeframe)?;
+    let completed_period_ms = purpose.completed_bar_period_ms(requested_timeframe);
+    // One extra row keeps the requested depth when the forming bar is dropped.
+    let request_limit = match completed_period_ms {
+        Some(_) => (limit + 1).min(CTRADER_RECENT_TRENDBAR_LIMIT),
+        None => limit,
+    };
     let creds = resolve_creds()?;
     let from_ms = chart_fetch_from_ms(timeframe, as_of_ms, limit)?;
     // Window wide enough to contain `limit` bars with generous headroom
@@ -760,7 +798,9 @@ fn fetch_recent_broker_trendbar_snapshot_at_inner(
         timeframe: timeframe.to_string(),
         from_timestamp_ms: from_ms,
         to_timestamp_ms: as_of_ms,
-        count: Some(u32::try_from(limit).context("recent cTrader trendbar limit exceeds u32")?),
+        count: Some(
+            u32::try_from(request_limit).context("recent cTrader trendbar limit exceeds u32")?,
+        ),
     };
     let CTraderHistoricalBarsFetchResult {
         symbol: resolved_symbol,
@@ -775,10 +815,7 @@ fn fetch_recent_broker_trendbar_snapshot_at_inner(
     purpose.validate_pagination(has_more)?;
     validate_broker_bar_order(&bars, "recent cTrader chart response")?;
     // The broker may return a few more than requested — keep trailing N.
-    if bars.len() > limit {
-        bars.drain(0..bars.len() - limit);
-    }
-    let requested_timeframe = parse_canonical_timeframe(timeframe)?;
+    trim_recent_bars(&mut bars, limit, completed_period_ms, as_of_ms);
     anyhow::ensure!(
         resolved_timeframe == requested_timeframe,
         "recent cTrader trendbar response timeframe {resolved_timeframe} disagrees with request {requested_timeframe}"
@@ -2892,6 +2929,55 @@ mod exact_broker_order_unit_tests {
                 .validate_pagination(true)
                 .is_err()
         );
+    }
+
+    #[test]
+    fn feature_snapshots_never_contain_the_forming_bar() {
+        use super::{RecentTrendbarPurpose, trim_recent_bars};
+        use neoethos_core::CanonicalTimeframe::{D1, H1};
+        let hour = 3_600_000;
+        let boundary = 1_700_000_000_000 / hour * hour;
+        // The live loop asks three seconds after an H1 boundary.
+        let as_of = boundary + 3_000;
+        let response: Vec<_> = [boundary - 2 * hour, boundary - hour, boundary]
+            .into_iter()
+            .map(|timestamp_ms| super::HistoricalBar {
+                timestamp_ms,
+                open: 1.1,
+                high: 1.1,
+                low: 1.1,
+                close: 1.1,
+                volume: None,
+            })
+            .collect();
+        let opens = |purpose: RecentTrendbarPurpose, timeframe| {
+            let mut bars = response.clone();
+            trim_recent_bars(
+                &mut bars,
+                2,
+                purpose.completed_bar_period_ms(timeframe),
+                as_of,
+            );
+            bars.iter().map(|bar| bar.timestamp_ms).collect::<Vec<_>>()
+        };
+        assert_eq!(
+            opens(RecentTrendbarPurpose::CanonicalEvidence, H1),
+            [boundary - 2 * hour, boundary - hour],
+            "the row opened three seconds ago must not reach features"
+        );
+        assert_eq!(
+            opens(RecentTrendbarPurpose::DisplayOnly, H1),
+            [boundary - hour, boundary]
+        );
+        // Calendar periods have no fixed close; alignment withholds their newest row.
+        assert_eq!(
+            opens(RecentTrendbarPurpose::CanonicalEvidence, D1),
+            [boundary - hour, boundary]
+        );
+        // A bar whose period ends exactly at `as_of` is closed.
+        let mut bars = response.clone();
+        trim_recent_bars(&mut bars, 3, Some(hour), boundary);
+        assert_eq!(bars.len(), 2);
     }
 
     #[test]

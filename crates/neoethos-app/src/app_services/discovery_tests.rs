@@ -757,13 +757,21 @@ fn desktop_cost_preparation_refuses_another_account_and_honors_pre_cancel() {
     assert!(request.pinned_input.pinned_series.lock().unwrap().is_some());
 }
 
+fn minute_stamps(rows: usize) -> Vec<i64> {
+    (0..rows as i64)
+        .map(|row| 1_600_000_000_000 + row * 60_000)
+        .collect()
+}
+
 #[test]
 fn feature_options_bind_the_exact_in_sample_normalization_rows() {
     let request = sample_request();
     let options = request
-        .feature_build_options(100)
+        .feature_build_options(&minute_stamps(100))
         .expect("valid 100-row input");
     assert_eq!(options.normalization_training_rows, Some(0..80));
+    // The normalizer reads the Stage-1 rows only (a quarter by default).
+    assert_eq!(options.normalization_fit_rows, Some(0..20));
     assert!(options.drop_columns_without_normalization_training_support);
 }
 
@@ -778,7 +786,7 @@ fn feature_options_honor_the_captured_base_prefix_setting() {
             .multi_resolution_prefix_base
     );
     let options = request
-        .feature_build_options(100)
+        .feature_build_options(&minute_stamps(100))
         .expect("valid 100-row input");
     assert!(
         options.prefix_base_features,
@@ -791,12 +799,12 @@ fn feature_options_reject_insufficient_rows_before_feature_computation() {
     let request = sample_request();
     for rows in [0, 1, 2, 79] {
         request
-            .feature_build_options(rows)
+            .feature_build_options(&minute_stamps(rows))
             .expect_err("invalid IS/holdout split must fail before the costly build");
     }
     assert_eq!(
         request
-            .feature_build_options(80)
+            .feature_build_options(&minute_stamps(80))
             .unwrap()
             .normalization_training_rows,
         Some(0..64)
@@ -978,7 +986,7 @@ async fn owned_cpu_producer_builds_a_real_pinned_m1_feature_receipt_in_the_admit
     );
     assert_eq!(
         request
-            .feature_build_options(100)
+            .feature_build_options(&minute_stamps(100))
             .unwrap()
             .normalization_training_rows,
         Some(0..80)

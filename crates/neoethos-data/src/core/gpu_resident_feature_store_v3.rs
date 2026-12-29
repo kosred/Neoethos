@@ -2811,8 +2811,8 @@ fn resident_smc_producer_draft_v4(row_count: usize) -> Result<ResidentProducerDr
         .map(|name| {
             resident_fixed_output_route_v4(
                 name,
-                "neoethos_smc_semantic_v3",
-                "neoethos.data.resident-smc-route.semantic-v3",
+                "neoethos_smc_semantic_v5",
+                "neoethos.data.resident-smc-route.semantic-v5",
                 vec![resident_recipe_parameter_v4(
                     "smc_semantic_version",
                     ResidentCanonicalParameterValueV4::U64(u64::from(SMC_SEMANTIC_VERSION)),

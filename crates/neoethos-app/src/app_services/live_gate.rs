@@ -90,7 +90,7 @@ mod tests {
             concat!(
                 env!("CARGO_MANIFEST_DIR"),
                 "/../neoethos-search/test_fixtures/strategy_report_v6/",
-                "d2c6a8f8e68b52c49d81b409734b8acc2250c9875d4aa04e56c41b43f65f2588.research.live_portfolio.json"
+                "287ebadd96b9621e5caa479b79d9f53e402212b42846ad7cd31f3a39f9a0d162.research.live_portfolio.json"
             )
         ))
         .expect("the unchanged Search writer fixture must validate")

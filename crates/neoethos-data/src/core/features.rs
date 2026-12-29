@@ -201,6 +201,12 @@ pub struct FeatureBuildOptions {
     /// when normalization is disabled; no production path may infer an 80%
     /// split from the full series.
     pub normalization_training_rows: Option<Range<usize>>,
+    /// Rows the normalizer fits on when they are fewer than the training rows.
+    /// Discovery fits on its Stage-1 rows, because the luck test counts the rest
+    /// of the training rows as unseen. `None` fits on all training rows and
+    /// keeps the serialized identity of earlier recipes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub normalization_fit_rows: Option<Range<usize>>,
     /// Project away columns with no valid cell in the exact normalization
     /// training range before fitting. This is opt-in because model training
     /// needs a leak-free usable schema, while discovery keeps its separately
@@ -222,6 +228,15 @@ pub struct FeatureBuildOptions {
     pub research_full_forward: bool,
 }
 
+impl FeatureBuildOptions {
+    /// The rows the normalizer fits on.
+    pub fn effective_normalization_fit_rows(&self) -> Option<&Range<usize>> {
+        self.normalization_fit_rows
+            .as_ref()
+            .or(self.normalization_training_rows.as_ref())
+    }
+}
+
 impl Default for FeatureBuildOptions {
     fn default() -> Self {
         Self {
@@ -229,6 +244,7 @@ impl Default for FeatureBuildOptions {
             prefix_base_features: false,
             higher_tfs: Vec::new(),
             normalization_training_rows: None,
+            normalization_fit_rows: None,
             drop_columns_without_normalization_training_support: false,
             classic_ta_working_set: None,
             quantitative_semantics: QuantitativeFeatureSemantics::LegacyV2,
@@ -1006,7 +1022,9 @@ impl FeatureFrame {
         let provenance =
             DatasetFeatureArtifactProvenanceV1::new(&plan, self.provenance.bindings().to_vec())?;
         let mut options = self.feature_build_options().cloned().unwrap_or_default();
+        // A new fit replaces both scopes of the recipe it is applied to.
         options.normalization_training_rows = Some(state.training_rows()?);
+        options.normalization_fit_rows = None;
         Self::build_with_authority(
             self.timestamps.clone(),
             state.column_names().to_vec(),

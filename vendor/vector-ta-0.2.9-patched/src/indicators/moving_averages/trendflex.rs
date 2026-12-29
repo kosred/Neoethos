@@ -525,7 +525,7 @@ unsafe fn trendflex_avx2_into(
                 0.0
             };
 
-            _mm_stream_sd(
+            _mm_store_sd(
                 out.get_unchecked_mut(out_off + i) as *mut f64,
                 _mm_set_sd(out_val),
             );
@@ -674,7 +674,7 @@ unsafe fn trendflex_avx512_into(
                     0.0
                 };
                 if use_stream {
-                    _mm_stream_sd(
+                    _mm_store_sd(
                         out.get_unchecked_mut(out_off + i) as *mut f64,
                         _mm_set_sd(out0),
                     );
@@ -712,7 +712,7 @@ unsafe fn trendflex_avx512_into(
                     0.0
                 };
                 if use_stream {
-                    _mm_stream_sd(
+                    _mm_store_sd(
                         out.get_unchecked_mut(out_off + i + 1) as *mut f64,
                         _mm_set_sd(out1),
                     );
@@ -756,7 +756,7 @@ unsafe fn trendflex_avx512_into(
                 0.0
             };
             if use_stream {
-                _mm_stream_sd(
+                _mm_store_sd(
                     out.get_unchecked_mut(out_off + i) as *mut f64,
                     _mm_set_sd(out_val),
                 );

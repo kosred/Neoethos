@@ -43,6 +43,8 @@ impl ParentSelectionPolicy {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SurvivorSelectionPolicy {
+    /// The best ones, always. The ranked policies draw lots: with a tenth of a
+    /// generation surviving, its best gene is lost about four times out of five.
     Elitist,
     RankWeighted,
     Tournament,
@@ -52,7 +54,7 @@ pub enum SurvivorSelectionPolicy {
 impl SurvivorSelectionPolicy {
     pub fn parse(raw: &str) -> Self {
         match raw.trim().to_ascii_lowercase().as_str() {
-            "elitist" | "elite" => Self::Elitist,
+            "elitist" | "elite" | "truncation" => Self::Elitist,
             "rank" | "rank_weighted" | "rank-weighted" => Self::RankWeighted,
             "tournament" => Self::Tournament,
             "generational" | "none" | "non_elitist" | "non-elitist" => Self::Generational,
@@ -97,7 +99,7 @@ impl Default for EvolutionSearchPolicy {
             0.10,
             0.25,
             ParentSelectionPolicy::RankWeighted,
-            SurvivorSelectionPolicy::RankWeighted,
+            SurvivorSelectionPolicy::Elitist,
             0.75,
             4,
         )
@@ -334,6 +336,11 @@ pub fn gene_signature_hash(gene: &Gene) -> u64 {
     h = fnv1a_update(h, &quantize_f64(gene.tp_pips, 100.0).to_le_bytes());
     h = fnv1a_update(h, &quantize_f64(gene.sl_pips, 100.0).to_le_bytes());
     h = fnv1a_update(h, &quantize_f64(gene.stop_vol_mult, 100.0).to_le_bytes());
+    // Tagged, and absent when unset, so older signatures keep their value.
+    if let Some(bars) = gene.hold_override {
+        h = fnv1a_update(h, b"H");
+        h = fnv1a_update(h, &(bars as u64).to_le_bytes());
+    }
     h
 }
 
@@ -1109,6 +1116,7 @@ pub fn new_random_gene(
         slice_pass_rate: 0.0,
         consistency: 0.0,
         stop_vol_mult,
+        hold_override: None,
     };
     randomize_smc_flags(&mut gene, smc_cfg, rng);
     enforce_min_structural_smc_flags(&mut gene, smc_cfg, rng);

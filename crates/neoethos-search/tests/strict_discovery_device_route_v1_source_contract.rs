@@ -423,7 +423,7 @@ fn cpu_execution_consumes_exact_sealed_route_authority_before_cpu_work() {
         .find("require_cpu_route_receipt_v1(")
         .expect("CPU dispatch must validate the exact sealed CPU route receipt");
     let work_at = dispatch
-        .find("crate::eval::validation_backtest_population_cpu(inputs)")
+        .find("crate::eval::validation_backtest_population_cpu_with_monthly(inputs)")
         .expect("CPU dispatch boundary");
     assert!(
         cpu_at < work_at,

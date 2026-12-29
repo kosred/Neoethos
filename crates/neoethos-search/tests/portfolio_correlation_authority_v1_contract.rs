@@ -300,6 +300,7 @@ fn threshold_equality_rejects_and_greedy_candidate_order_is_preserved() {
             "features,",
             "ohlcv,",
             "config,",
+            "&walkforward_gate,",
             "effective_smc_gate_threshold,",
             "population_execution_run,",
         ],
@@ -313,7 +314,20 @@ fn threshold_equality_rejects_and_greedy_candidate_order_is_preserved() {
         verdict_projection,
         &[
             "tested: summary.walk_forward_splits > 0",
-            "passed: walkforward_summary_passed(summary, mode)",
+            "passed: gate.passed(summary)",
+        ],
+    );
+    // Selection and the final replay decide with the same rule.
+    let final_replay = section(
+        &discovery,
+        "fn build_discovery_validation_artifacts(",
+        "evaluate_cpcv_gate(",
+    );
+    require_all(
+        final_replay,
+        &[
+            "WalkforwardGate::new(features, config, training_rows.as_ref())?",
+            "walkforward_gate.passed(&walkforward_summary)",
         ],
     );
 }

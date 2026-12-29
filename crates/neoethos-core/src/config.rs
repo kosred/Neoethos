@@ -387,6 +387,13 @@ pub struct RiskConfig {
     /// a field-level default would instead turn an absent key into `None`.
     pub risky_min_risk_per_trade: Option<f64>,
     pub risky_max_risk_per_trade: Option<f64>,
+    /// Risk per trade the Risky SEARCH judges a candidate at. The live ceiling
+    /// is `risky_max_risk_per_trade`, applied afterwards to the position size:
+    /// judged at 30%, even a strategy that wins 64% of its trades fails the
+    /// drawdown limit. `None` judges at the live ceiling. A higher
+    /// `risky_min_risk_per_trade` wins, so a fixed-band experiment keeps its
+    /// band.
+    pub risky_search_max_risk_per_trade: Option<f64>,
     /// Opt-in Risky-only execution semantics. None preserves legacy archives;
     /// PropFirm never resolves this policy, even in the same config file.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -606,6 +613,9 @@ impl Default for RiskConfig {
             // surfaces P(ruin) so this stays a visible bet, not a hidden one.
             risky_min_risk_per_trade: None,
             risky_max_risk_per_trade: Some(0.30),
+            // Operator decision (2026-12-27): candidates are judged at 2%, the
+            // 30% ceiling applies only to the live position size.
+            risky_search_max_risk_per_trade: Some(0.02),
             risky_limits_policy: None,
             prop_firm_min_risk_per_trade: None,
             // Operator decision (2026-08-10): a prop-firm entry may use at
@@ -1335,6 +1345,11 @@ pub struct ModelsConfig {
     /// later. `min_demo_trades: 100` and `forward_tolerance: 0.20` were
     /// unreachable literals on the last gate before real money.
     pub demo_forward_gate: crate::domain::demo_gate::DemoForwardGateConfig,
+    /// Minimum Deflated Sharpe Ratio a screened candidate needs before it may
+    /// enter a portfolio: the probability that its monthly Sharpe exceeds what
+    /// the best of all screened candidates would reach by luck alone (Bailey &
+    /// López de Prado, 2014). `0.0` disables the gate.
+    pub prop_search_min_deflated_sharpe: f64,
 }
 
 /// Genetic-search runtime knobs — the config-driven replacement for the
@@ -1352,6 +1367,16 @@ pub struct ModelsConfig {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default, deny_unknown_fields)]
 pub struct SearchRuntimeConfig {
+    /// Before the GA mixes columns, try each one alone: both directions, a few
+    /// fixed exits. Each try counts in the luck test. Off until it passes its
+    /// acceptance test (`scripts/research/STATE.md`). The resident GPU search
+    /// does not run it.
+    pub signal_screen: bool,
+    /// Holding times the screen tries for each column, in bars of the base
+    /// timeframe; 0 keeps the run's own exit policy. More values are more
+    /// tries. Any value above 0 is CPU research only: the GPU evaluators and
+    /// live trading refuse such a strategy.
+    pub signal_screen_hold_bars: Vec<usize>,
     pub seed: Option<u64>,
     pub novelty_weight: f64,
     /// Explicit neighborhood size for novelty scoring. This is versioned run
@@ -1409,7 +1434,10 @@ impl Default for SearchRuntimeConfig {
             seed: None,
             novelty_weight: 0.0,
             novelty_neighbors: 15,
-            stagnation_patience: 2,
+            // After this many generations without a better gene, half of every
+            // generation is drawn at random. A new best is rare: a low value
+            // turns nearly the whole run into random search.
+            stagnation_patience: 50,
             tournament_size_override: None,
             archive_cap_override: None,
             seen_retry_attempts: 16,
@@ -1430,6 +1458,8 @@ impl Default for SearchRuntimeConfig {
             convergence_patience: 250,
             min_improvement: 1e-12,
             convergence_min_elapsed_fraction: 0.5,
+            signal_screen: false,
+            signal_screen_hold_bars: vec![0],
         }
     }
 }
@@ -1526,8 +1556,12 @@ pub struct DiscoveryRuntimeConfig {
     /// effective pool is still exactly the 240 it has always been. `0` still
     /// disables the prefilter entirely.
     pub prefilter_top_k: usize,
-    /// Fraction of rows treated as in-sample when ranking features; must be
-    /// in `(0, 1]`. (was `NEOETHOS_BOT_PREFILTER_INSAMPLE`)
+    /// Upper bound on the fraction of selection rows used to rank features;
+    /// must be in `(0, 1]`. With `stage1_window: earliest` the ranking also
+    /// stops at `funnel_stage1_pct`, so it never reads rows the luck test
+    /// counts as unseen. A `most_recent` window with an active ranking is
+    /// refused, because a leading prefix cannot follow it.
+    /// (was `NEOETHOS_BOT_PREFILTER_INSAMPLE`)
     pub prefilter_insample_frac: f64,
     /// Minimum number of features to force-keep from EACH present higher
     /// timeframe group during the prefilter, in addition to the global
@@ -1544,7 +1578,7 @@ pub struct DiscoveryRuntimeConfig {
     /// to `[0.01, 1.0]`. (was `NEOETHOS_BOT_FUNNEL_STAGE1_PCT`)
     pub funnel_stage1_pct: f64,
     /// Where to slice the stage-1 fast-eval rows: `"earliest"` (default,
-    /// OOS-safe), `"latest"`, or `"random"`. (was
+    /// OOS-safe) or `"most_recent"`. (was
     /// `NEOETHOS_BOT_FUNNEL_STAGE1_WINDOW`)
     pub stage1_window: String,
     /// Minimum historical-data window (years) discovery requires before it
@@ -2645,6 +2679,7 @@ impl Default for ModelsConfig {
             // not carry: payoff 2.53 at expectancy -4.18 pips/trade passes a 2.0
             // payoff floor and empties the account.
             prop_search_min_net_expectancy_per_trade: 0.0,
+            prop_search_min_deflated_sharpe: 0.95,
             // Sign only, by default. Raising this is an operator decision about
             // how much in-sample noise to tolerate, not a correctness bound.
             prop_search_min_expectancy_t_stat: 0.0,

@@ -78,7 +78,7 @@ fn assert_same_evaluation_config(actual: &EvaluationConfig, expected: &Evaluatio
     compare_fields! {
         values: [symbol, account_currency, max_hold_bars, trailing_enabled,
             kill_zones_enabled, session_spread_pips, growth_objective, growth_goal, risky_limits_policy, risky_account_experiment, weekly_objective,
-            fitness_table],
+            next_open_fills, fitness_table],
         floats: [initial_equity, trailing_atr_multiplier, trailing_be_trigger_r,
             trailing_min_lock_pips, pip_value, spread_pips, commission_per_trade,
             pip_value_per_lot, swap_long_pips_per_day, swap_short_pips_per_day,
@@ -189,7 +189,7 @@ fn assert_same_resolved_discovery_config(actual: &DiscoveryConfig, expected: &Di
     compare_fields! {
         values: [
             timeframe_label, evaluation_symbol, evaluation_account_currency,
-            session_spread_pips, cost_band_pips, kill_zones_enabled, max_hold_bars,
+            session_spread_pips, cost_band_pips, kill_zones_enabled, max_hold_bars, next_open_fills, cpcv_cut_folds,
             population, population_auto, generations, max_indicators,
             candidate_count, portfolio_size, max_rows, max_rows_by_timeframe,
             target_profile, walkforward_splits, embargo_minutes, enable_cpcv,
@@ -205,7 +205,7 @@ fn assert_same_resolved_discovery_config(actual: &DiscoveryConfig, expected: &Di
             swap_long_pips_per_day, swap_short_pips_per_day,
             pnl_conversion_fee_rate, max_hours, corr_threshold,
             min_trades_per_day, cpcv_embargo_pct, cpcv_purge_pct, cpcv_min_phi,
-            max_pbo, initial_balance, risk_per_trade_min, risk_per_trade_max,
+            max_pbo, min_deflated_sharpe, initial_balance, risk_per_trade_min, risk_per_trade_max,
             high_quality_confidence, max_regime_loss_pct,
             sensitivity_spread_pips, sensitivity_commission_per_lot,
             risky_start_balance, risky_target_balance, risky_horizon_days,

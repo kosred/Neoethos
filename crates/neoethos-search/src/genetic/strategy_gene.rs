@@ -17,6 +17,13 @@ pub struct Gene {
     pub profit_factor: f64,
     pub expectancy: f64,
     pub trades_count: usize,
+    /// Close the position after this many completed bars, whatever the run's
+    /// own `max_hold_bars` says: `Some(0)` never, `None` follows the run. Only
+    /// the CPU evaluator carries it. The GPU routes, the quote replays and live
+    /// trading refuse a gene that has one, because they would hold it for a
+    /// different time than the search measured.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hold_override: Option<usize>,
     pub generation: usize,
     pub strategy_id: String,
     pub use_ob: bool,
@@ -836,6 +843,16 @@ impl Gene {
             self.stop_vol_mult = 0.0;
         }
     }
+
+    /// For a consumer that cannot close this gene's position on time.
+    pub fn refuse_hold_override(&self, consumer: &str) -> anyhow::Result<()> {
+        anyhow::ensure!(
+            self.hold_override.is_none(),
+            "{consumer} does not support a per-gene holding time (gene `{}`)",
+            self.strategy_id
+        );
+        Ok(())
+    }
 }
 
 /// Observed counts for one search invocation, independent of financial merit.
@@ -853,6 +870,10 @@ pub struct WeeklyVectorArchiveCensusV1 {
 pub struct GenerationCensusV1 {
     pub schema_version: u16,
     pub generation_evaluation_slots: u64,
+    /// How many of those slots were single-signal screen genes. None when the
+    /// screen did not run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signal_screen_slots: Option<u64>,
     pub final_policy_replay_evaluation_slots: u64,
     pub total_evaluation_slots: u64,
     /// None means the complete evaluation history was not observed.
@@ -948,6 +969,10 @@ pub struct EvaluationConfig {
     pub risky_limits_policy: Option<neoethos_core::domain::risky_mode::RiskyLimitsPolicy>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub risky_account_experiment: Option<crate::eval::RiskyAccountExperimentV1>,
+    /// See `BacktestSettings::next_open_fills`. Saving a policy that has them
+    /// fails: it could only replay other fills.
+    #[serde(skip_deserializing, skip_serializing_if = "Option::is_none")]
+    pub next_open_fills: Option<crate::eval::NextOpenFills>,
     pub weekly_objective: Option<crate::scoring::weekly_cadence::WeeklySearchObjectiveV1>,
     /// Which named scoring table the GA maximises (docs/autoresearch-loop.md
     /// section 14.7; the autoresearch search-* capability features write this).
@@ -1032,6 +1057,7 @@ impl Default for EvaluationConfig {
             growth_objective: false,
             growth_goal: None,
             risky_limits_policy: None,
+            next_open_fills: None,
             risky_account_experiment: None,
             weekly_objective: None,
             fitness_table: crate::scoring::FitnessTable::default(),

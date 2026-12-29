@@ -5,6 +5,7 @@ pub mod regime_labels;
 pub mod runtime_overrides;
 pub mod search_engine;
 pub mod seed_templates;
+pub mod signal_screen;
 pub mod smc_indicators;
 pub mod strategy_gene;
 

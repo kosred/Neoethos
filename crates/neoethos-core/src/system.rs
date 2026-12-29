@@ -1050,15 +1050,28 @@ fn preferred_cgroup_memory_limits(
     process.or(root)
 }
 
+/// What a cgroup can still hand out. `sysinfo` reports `limit − usage`, and
+/// usage includes the page cache, which the kernel gives back on demand: a
+/// container that has only read large files then looks full. Anonymous memory
+/// (`rss`) is what cannot be reclaimed. The host's own available figure still
+/// caps the result.
+fn cgroup_free_bytes(total: u64, free: u64, anonymous: u64) -> u64 {
+    free.max(total.saturating_sub(anonymous))
+}
+
 fn current_process_cgroup_memory_limits(sys: &System) -> Option<(u64, u64)> {
+    let figures = |limits: sysinfo::CGroupLimits| {
+        (
+            limits.total_memory,
+            cgroup_free_bytes(limits.total_memory, limits.free_memory, limits.rss),
+        )
+    };
     let process = get_current_pid()
         .ok()
         .and_then(|pid| sys.process(pid))
         .and_then(|process| process.cgroup_limits())
-        .map(|limits| (limits.total_memory, limits.free_memory));
-    let root = sys
-        .cgroup_limits()
-        .map(|limits| (limits.total_memory, limits.free_memory));
+        .map(figures);
+    let root = sys.cgroup_limits().map(figures);
     preferred_cgroup_memory_limits(process, root)
 }
 
@@ -2101,6 +2114,21 @@ mod tests {
         );
         assert_eq!(preferred_cgroup_memory_limits(None, Some(root)), Some(root));
         assert_eq!(preferred_cgroup_memory_limits(None, None), None);
+    }
+
+    #[test]
+    fn a_container_full_of_page_cache_is_not_out_of_memory() {
+        // Measured on a Linux build host: 6 GiB limit, all of it charged, but
+        // only 3 MiB anonymous; the rest was file cache.
+        const LIMIT: u64 = 6 * 1024 * 1024 * 1024;
+        const ANONYMOUS: u64 = 3 * 1024 * 1024;
+        assert_eq!(
+            cgroup_free_bytes(LIMIT, 192_512, ANONYMOUS),
+            LIMIT - ANONYMOUS
+        );
+        // Memory that really is in use stays in use.
+        assert_eq!(cgroup_free_bytes(LIMIT, 0, LIMIT), 0);
+        assert_eq!(cgroup_free_bytes(LIMIT, 1024, LIMIT), 1024);
     }
 
     #[cfg(target_os = "windows")]

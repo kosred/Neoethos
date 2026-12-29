@@ -362,6 +362,8 @@ impl<'a> LockedCanonicalSignalPlanV3<'a> {
             ));
         }
         for gene in portfolio {
+            gene.refuse_hold_override("the quote-validated holdout")
+                .map_err(|error| binding_error(error.to_string()))?;
             if !gene.stop_vol_mult.is_finite()
                 || gene.stop_vol_mult < 0.0
                 || !gene.sl_pips.is_finite()

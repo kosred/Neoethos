@@ -6344,6 +6344,15 @@
           "reasons_truncated": 0
         },
         {
+          "name": "passed_luck_test",
+          "count_in": 0,
+          "count_out": 0,
+          "rejected": 0,
+          "top_reasons": [],
+          "elapsed_ms": 0,
+          "reasons_truncated": 0
+        },
+        {
           "name": "passed_prop_firm_window",
           "count_in": 0,
           "count_out": 0,
@@ -6438,5 +6447,5 @@
       }
     }
   },
-  "evidence_identity_sha256": "d2c6a8f8e68b52c49d81b409734b8acc2250c9875d4aa04e56c41b43f65f2588"
+  "evidence_identity_sha256": "287ebadd96b9621e5caa479b79d9f53e402212b42846ad7cd31f3a39f9a0d162"
 }

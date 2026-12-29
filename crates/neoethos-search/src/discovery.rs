@@ -134,6 +134,11 @@ pub struct DiscoveryRuntimeOverrides {
     /// into the search runtime.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub prefilter_direction_only_ranking: bool,
+    /// Rank the columns by |correlation| over its error
+    /// (`PrefilterScoreV1::OverError`). No setting switches it on: until its
+    /// full control runs pass, only a control does.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub prefilter_over_error_ranking: bool,
     /// Family prefixes purged from the prefilter ranking; rationale and
     /// matching rules live on `DiscoveryRuntimeConfig::prefilter_purge_prefixes`.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -188,6 +193,7 @@ impl Default for DiscoveryRuntimeOverrides {
             stage1_window: Stage1Window::Earliest,
             min_history_years: 0,
             prefilter_direction_only_ranking: false,
+            prefilter_over_error_ranking: false,
             prefilter_purge_prefixes: Vec::new(),
             label_cost_symmetric: false,
         }
@@ -195,6 +201,20 @@ impl Default for DiscoveryRuntimeOverrides {
 }
 
 impl DiscoveryRuntimeOverrides {
+    fn prefilter_score(&self) -> Result<PrefilterScoreV1> {
+        Ok(
+            match (
+                self.prefilter_direction_only_ranking,
+                self.prefilter_over_error_ranking,
+            ) {
+                (false, false) => PrefilterScoreV1::Correlation,
+                (true, false) => PrefilterScoreV1::DirectionOnly,
+                (false, true) => PrefilterScoreV1::OverError,
+                (true, true) => anyhow::bail!("two prefilter scores are switched on, pick one"),
+            },
+        )
+    }
+
     /// The ONE constructor that reads operator input: `models.discovery_runtime`.
     ///
     /// There is no env reader. An out-of-range value keeps the default, and
@@ -299,6 +319,22 @@ impl DiscoveryRuntimeOverrides {
             self.prefilter_insample_frac
         } else {
             0.70
+        }
+    }
+
+    /// Share of the selection window the feature ranking may read.
+    ///
+    /// The luck test counts every month outside the stage-1 training window as
+    /// unseen. A ranking fitted on those months keeps features because they
+    /// worked there, so with the `earliest` window it ends where the search's
+    /// training rows end. `prefilter_insample_frac` stays the upper bound.
+    pub(crate) fn prefilter_fit_frac(&self) -> f64 {
+        let configured = self.resolved_prefilter_insample_frac();
+        match self.stage1_window {
+            Stage1Window::Earliest => configured.min(self.resolved_funnel_stage1_pct()),
+            // The ranking fits a leading prefix and cannot follow a
+            // most-recent training slice; a run that would rank refuses it.
+            Stage1Window::MostRecent => configured,
         }
     }
 }
@@ -746,6 +782,13 @@ pub struct DiscoveryConfig {
     /// Max-hold-horizon bars for the evaluation time stop (0 = disabled).
     /// Resolved by `from_settings` from `models.exit_policy.max_hold_bars`.
     pub max_hold_bars: usize,
+    /// Fill at the open after a signal instead of one bar later. Research only:
+    /// the caller sets it from the base bars the search runs on.
+    pub next_open_fills: Option<crate::eval::NextOpenFills>,
+    /// Close positions and drop signals where a cross-validation fold skips
+    /// rows, and give the folds their bar times. Research only; off keeps the
+    /// historical folds, which run as if their parts were adjacent.
+    pub cpcv_cut_folds: bool,
     /// Which named scoring table the GA maximises (docs/autoresearch-loop.md
     /// section 14.7; the autoresearch search-* capability features write this,
     /// read-only to the loop). GaFitness keeps the canonical
@@ -756,6 +799,9 @@ pub struct DiscoveryConfig {
     /// canonical config digest yet (the documented section 14.8 stamp gap),
     /// so a B9 run must not be deduplicated against a default run by hash.
     pub fitness_table: crate::scoring::FitnessTable,
+    /// Minimum Deflated Sharpe Ratio a screened candidate needs before it can
+    /// be selected: see [`crate::deflated::LuckBenchmark`]. `<= 0` disables it.
+    pub min_deflated_sharpe: f64,
 }
 
 /// Configuration for the prop-firm window-pass gate.
@@ -834,7 +880,11 @@ pub fn resolve_discovery_risk_profile(
         shared_band: (shared_min, shared_max),
         risky_band_override: resolve_mode_risk_band(
             settings.risk.risky_min_risk_per_trade,
-            settings.risk.risky_max_risk_per_trade,
+            settings
+                .risk
+                .risky_search_max_risk_per_trade
+                .filter(|max| max.is_finite() && *max > 0.0)
+                .or(settings.risk.risky_max_risk_per_trade),
         ),
         prop_firm_band_override: resolve_mode_risk_band(
             settings.risk.prop_firm_min_risk_per_trade,
@@ -934,6 +984,8 @@ impl Default for DiscoveryConfig {
             // max-hold exit), so the config-less fallback searches under the
             // same horizon policy as before the knob existed.
             max_hold_bars: 0,
+            next_open_fills: None,
+            cpcv_cut_folds: false,
             population: 1000,
             population_auto: true,
             generations: 10,
@@ -968,19 +1020,19 @@ impl Default for DiscoveryConfig {
             cpcv_min_phi: 0.80,
             cpcv_max_rows: 0,
             max_pbo: 0.5,
+            min_deflated_sharpe: 0.95,
             filtering: crate::genetic::FilteringConfig::default(),
             initial_balance: 100.0,
             // Keep the config-less fallback identical to
             // `DiscoveryConfig::from_settings(&Settings::default())`. A failed
             // YAML load must not silently switch the primary Risky policy.
             risk_per_trade_min: 0.0,
-            risk_per_trade_max: 0.30,
+            risk_per_trade_max: 0.02,
             high_quality_confidence: DEFAULT_HIGH_QUALITY_CONFIDENCE,
-            // Decision default (2026-08-09): the Risky 30% ceiling is operator
-            // intent, so the config-less fallback carries the same band as
-            // `from_settings` derives from `risk.risky_max_risk_per_trade`
-            // (min inherits 0.0). Kept in lockstep (divergence test).
-            risky_risk_band: Some((0.0, 0.30)),
+            // The search judges at 2% (`risk.risky_search_max_risk_per_trade`,
+            // operator decision 2026-12-27); the 30% ceiling is a live sizing
+            // limit. Kept in lockstep with `from_settings` (divergence test).
+            risky_risk_band: Some((0.0, 0.02)),
             risky_limits_policy: None,
             prop_firm_risk_band: Some((0.0, 0.01)),
             max_regime_loss_pct: 3.0,
@@ -1392,6 +1444,8 @@ impl DiscoveryConfig {
             // `models.exit_policy.max_hold_bars`. 0 = unchanged/disabled —
             // exactly the behaviour every run had before the knob existed.
             max_hold_bars: model_settings.exit_policy.max_hold_bars,
+            next_open_fills: None,
+            cpcv_cut_folds: false,
             population: model_settings.prop_search_population.max(10),
             population_auto: model_settings.prop_search_population_auto,
             generations: model_settings.prop_search_generations.max(1),
@@ -1445,6 +1499,9 @@ impl DiscoveryConfig {
             // knob (deliberate: loosening it should require editing code or
             // raw YAML, not one careless click).
             max_pbo: 0.5,
+            min_deflated_sharpe: model_settings
+                .prop_search_min_deflated_sharpe
+                .clamp(0.0, 1.0),
             filtering,
             // Risky's reference capital is the actual replay capital. A
             // PropFirm balance left in the shared settings must not turn the
@@ -1987,6 +2044,7 @@ impl DiscoveryConfig {
         // Max-hold horizon of the resolved exit policy; set AFTER the
         // research-contract seal so both branches carry the configured value.
         cfg.max_hold_bars = self.max_hold_bars;
+        cfg.next_open_fills = self.next_open_fills.clone();
         cfg
     }
 
@@ -2700,6 +2758,22 @@ impl DiscoveryValidationGates {
         // selection process is indistinguishable from luck.
         self.walkforward_passed && self.cpcv_passed && self.pbo_passed
     }
+
+    /// PBO as it should be read. A gate that was never measured does not block
+    /// either, so `pbo_passed` alone cannot tell the two apart.
+    pub fn pbo_summary(&self) -> String {
+        let verdict = match self.pbo {
+            Some(pbo) => format!(
+                "{pbo:.2} {}",
+                if self.pbo_passed { "passed" } else { "failed" }
+            ),
+            None => "not measured".to_string(),
+        };
+        format!(
+            "{verdict} (pool {}, {} ranked)",
+            self.pbo_candidates, self.trials_tested
+        )
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -2769,6 +2843,9 @@ pub struct DiscoveryRunProfile {
     /// per field indicates that artifact kind was not produced for
     /// this run.
     pub validation_evidence_hashes: DiscoveryPerKindEvidenceHashes,
+    /// The columns were ranked by |correlation| over its error (controls only).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub prefilter_over_error_ranking: bool,
     pub validation_evidence_complete: bool,
     pub validation_evidence_missing_kinds: Vec<String>,
     /// Weekly Risky cadence was measured as validation evidence only.
@@ -2887,6 +2964,13 @@ pub struct DiscoveryRunProfile {
     /// captured through the same accessors the engine reads. See
     /// [`crate::execution_profile::ExecutionEnvironmentProfile`].
     pub execution: crate::execution_profile::ExecutionEnvironmentProfile,
+    pub min_deflated_sharpe: f64,
+    /// Orders filled at the open after the signal, not one bar later.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub next_open_fills: bool,
+    /// CPCV folds with bar times and with cuts where they skip rows.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub cpcv_cut_folds: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -3033,6 +3117,11 @@ fn remedy_for_stage(stage: &str) -> &'static str {
         "passed_quality" => {
             "inspect the recorded net expectancy, Sharpe, drawdown and cost-sensitivity failures."
         }
+        "passed_luck_test" => {
+            "inspect the recorded reason, the GA census, the usable months and each candidate's \
+             DSR validity. A refusal is not a statistical verdict, and lowering the minimum does \
+             not create an edge."
+        }
         "passed_prop_firm_window" => {
             "inspect per-window losses and the exact configured prop-firm rules."
         }
@@ -3068,6 +3157,45 @@ fn row_cap_for_config(config: &DiscoveryConfig) -> usize {
         (global, 0) => global,
         (global, tf) => global.min(tf),
     }
+}
+
+/// First row the search reads: the row cap, or for Risky survival-only search
+/// the last goal-length episode.
+fn searched_history_start(
+    config: &DiscoveryConfig,
+    timestamps: &[i64],
+    full_research_training: bool,
+) -> Result<usize> {
+    let available_rows = timestamps.len();
+    anyhow::ensure!(available_rows > 0, "cannot search an empty history");
+    let mut start_idx = 0usize;
+    let row_cap = row_cap_for_config(config);
+    if row_cap > 0 && row_cap < available_rows {
+        start_idx = available_rows - row_cap;
+    }
+    if config.mode == DiscoveryMode::Risky
+        && config.runtime_overrides.risky_survival_only
+        && !full_research_training
+    {
+        // Search an actual deadline-length episode rather than require a fast
+        // compounder to survive many additional years after reaching its goal.
+        let horizon_ms = config.risky_horizon_days * 86_400_000.0;
+        anyhow::ensure!(
+            horizon_ms.is_finite() && horizon_ms >= 86_400_000.0 && horizon_ms < i64::MAX as f64,
+            "invalid Risky episode horizon"
+        );
+        let cutoff = timestamps[available_rows - 1]
+            .checked_sub(horizon_ms as i64)
+            .context("Risky episode timestamp overflow")?;
+        start_idx = start_idx.max(timestamps.partition_point(|&ts| ts < cutoff));
+        tracing::info!(target: "neoethos_search::discovery",
+            policy = "survival_only_v2", horizon_days = config.risky_horizon_days,
+            source_rows = available_rows, episode_rows = available_rows - start_idx,
+            first_timestamp_ms = timestamps[start_idx],
+            last_timestamp_ms = timestamps[available_rows - 1],
+            "Risky search uses the last in-sample goal-length episode; final holdout remains reserved");
+    }
+    Ok(start_idx)
 }
 
 fn trim_recent_history(
@@ -3109,33 +3237,7 @@ fn trim_recent_history(
         );
     }
 
-    let mut start_idx = 0usize;
-    let row_cap = row_cap_for_config(config);
-    if row_cap > 0 && row_cap < available_rows {
-        start_idx = available_rows - row_cap;
-    }
-    if config.mode == DiscoveryMode::Risky
-        && config.runtime_overrides.risky_survival_only
-        && !full_research_training
-    {
-        // Search an actual deadline-length episode rather than require a fast
-        // compounder to survive many additional years after reaching its goal.
-        let horizon_ms = config.risky_horizon_days * 86_400_000.0;
-        anyhow::ensure!(
-            horizon_ms.is_finite() && horizon_ms >= 86_400_000.0 && horizon_ms < i64::MAX as f64,
-            "invalid Risky episode horizon"
-        );
-        let cutoff = base_timestamps[available_rows - 1]
-            .checked_sub(horizon_ms as i64)
-            .context("Risky episode timestamp overflow")?;
-        start_idx = start_idx.max(base_timestamps.partition_point(|&ts| ts < cutoff));
-        tracing::info!(target: "neoethos_search::discovery",
-            policy = "survival_only_v2", horizon_days = config.risky_horizon_days,
-            source_rows = available_rows, episode_rows = available_rows - start_idx,
-            first_timestamp_ms = base_timestamps[start_idx],
-            last_timestamp_ms = base_timestamps[available_rows - 1],
-            "Risky search uses the last in-sample goal-length episode; final holdout remains reserved");
-    }
+    let start_idx = searched_history_start(config, base_timestamps, full_research_training)?;
 
     let trimmed_rows = available_rows.saturating_sub(start_idx);
     let row_budget_applied = if start_idx > 0 {
@@ -3158,6 +3260,158 @@ fn trim_recent_history(
 
 fn slice_ohlcv(ohlcv: &Ohlcv, start_idx: usize, end_idx: usize) -> Ohlcv {
     neoethos_data::slice_ohlcv(ohlcv, start_idx, end_idx, None)
+}
+
+/// Rows of the selection window that the stage-1 search trains on.
+fn stage1_row_range(
+    total_rows: usize,
+    stage1_pct: f64,
+    window: Stage1Window,
+) -> std::ops::Range<usize> {
+    let len = ((total_rows as f64 * stage1_pct) as usize).min(total_rows);
+    match window {
+        Stage1Window::MostRecent => total_rows - len..total_rows,
+        Stage1Window::Earliest => 0..len,
+    }
+}
+
+/// The rows one search run reads: the history left after the row cap (or the
+/// Risky episode) and, inside it, the Stage-1 rows. What is fitted before the
+/// search takes those same Stage-1 rows, because the luck test counts every
+/// other month as unseen.
+struct SearchRows {
+    features: FeatureFrame,
+    ohlcv: Ohlcv,
+    /// Row of the selection window at which the searched history starts.
+    start: usize,
+    stage1: std::ops::Range<usize>,
+}
+
+impl SearchRows {
+    fn resolve(
+        features: &FeatureFrame,
+        ohlcv: &Ohlcv,
+        config: &DiscoveryConfig,
+        full_research_training: bool,
+    ) -> Result<Self> {
+        let available_rows = features.n_samples();
+        let (features, ohlcv, _) =
+            trim_recent_history(features, ohlcv, config, full_research_training)?;
+        let start = available_rows - features.n_samples();
+        let stage1 = stage1_row_range(
+            ohlcv.close.len(),
+            config.runtime_overrides.resolved_funnel_stage1_pct(),
+            config.runtime_overrides.stage1_window,
+        );
+        Ok(Self {
+            features,
+            ohlcv,
+            start,
+            stage1,
+        })
+    }
+
+    /// A recipe with its own normalization fit rows must have fitted exactly
+    /// the Stage-1 rows. One without them fitted on all training rows, which
+    /// include months the luck test counts as unseen.
+    fn check_normalization_fit(
+        &self,
+        options: Option<&neoethos_data::FeatureBuildOptions>,
+    ) -> Result<()> {
+        if self.features.normalization_fitted_state().is_none() {
+            return Ok(());
+        }
+        let stage1 = self.start + self.stage1.start..self.start + self.stage1.end;
+        match options.and_then(|options| options.normalization_fit_rows.as_ref()) {
+            Some(fit) => anyhow::ensure!(
+                *fit == stage1,
+                "normalization was fitted on rows {fit:?} but this run's Stage 1 reads \
+                 {stage1:?}; build the features with the settings this run uses"
+            ),
+            None => {
+                let fitted =
+                    options.and_then(|options| options.normalization_training_rows.clone());
+                if fitted.as_ref().is_some_and(|fitted| *fitted != stage1) {
+                    tracing::warn!(
+                        target: "neoethos_search::discovery",
+                        ?fitted,
+                        ?stage1,
+                        "normalization was fitted beyond the Stage-1 rows, so later months \
+                         are not unseen to this search"
+                    );
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn stage1_features(&self) -> Result<FeatureFrame> {
+        self.features.row_window(self.stage1.start, self.stage1.end)
+    }
+
+    fn stage1_ohlcv(&self) -> Ohlcv {
+        slice_ohlcv(&self.ohlcv, self.stage1.start, self.stage1.end)
+    }
+}
+
+/// Point a normalized recipe's fit at the rows these settings will train on:
+/// the Stage-1 rows of the searched history inside the training rows. The luck
+/// test counts everything else as unseen, so the normalizer must not read it.
+pub fn fit_discovery_normalization_on_stage1_rows(
+    options: &mut neoethos_data::FeatureBuildOptions,
+    settings: &neoethos_core::Settings,
+    base_timeframe: &str,
+    max_rows_override: Option<usize>,
+    base_timestamps: &[i64],
+) -> Result<()> {
+    let mut config = DiscoveryConfig::from_settings_with_cost_diagnostics(settings, false);
+    config.timeframe_label = base_timeframe.to_owned();
+    if let Some(max_rows) = max_rows_override {
+        config.max_rows = max_rows;
+    }
+    options.normalization_fit_rows =
+        stage1_fit_rows(options, &config.apply_mode_overrides(), base_timestamps)?;
+    Ok(())
+}
+
+/// `None` when Stage 1 reads every training row, which keeps the identity of a
+/// recipe that needs no separate fit.
+fn stage1_fit_rows(
+    options: &neoethos_data::FeatureBuildOptions,
+    config: &DiscoveryConfig,
+    base_timestamps: &[i64],
+) -> Result<Option<std::ops::Range<usize>>> {
+    let training = options
+        .normalization_training_rows
+        .clone()
+        .context("a discovery recipe needs its training rows before its fit rows")?;
+    let searched = base_timestamps
+        .get(training.clone())
+        .context("discovery training rows lie outside the base series")?;
+    // The same reading of the recipe as `with_research_holdout`.
+    let full_research_training = options.research_full_forward
+        || training != canonical_discovery_normalization_training_rows(base_timestamps.len())?;
+    let start = searched_history_start(config, searched, full_research_training)?;
+    let stage1 = stage1_row_range(
+        searched.len() - start,
+        config.runtime_overrides.resolved_funnel_stage1_pct(),
+        config.runtime_overrides.stage1_window,
+    );
+    let start = training.start + start;
+    let fit = start + stage1.start..start + stage1.end;
+    Ok((fit != training).then_some(fit))
+}
+
+/// The feature ranking reads a leading prefix of the searched rows. A
+/// most-recent Stage-1 slice does not start there, so the ranking would be
+/// fitted on months the luck test counts as unseen.
+fn ensure_ranking_can_follow_stage1(stage1: &std::ops::Range<usize>) -> Result<()> {
+    anyhow::ensure!(
+        stage1.start == 0,
+        "the feature ranking cannot follow a most_recent Stage-1 window: set \
+         models.discovery_runtime.stage1_window to earliest, or prefilter_top_k to 0"
+    );
+    Ok(())
 }
 
 fn quality_analyzer_for_config(config: &DiscoveryConfig) -> StrategyQualityAnalyzer {
@@ -3256,6 +3510,7 @@ fn discovery_backtest_settings(
         high_quality_confidence: config.high_quality_confidence,
         initial_equity_override: Some(config.initial_balance),
         risky_account_experiment: evaluation.risky_account_experiment,
+        next_open_fills: evaluation.next_open_fills,
         ..crate::eval::BacktestSettings::default()
     }
 }
@@ -3381,6 +3636,9 @@ impl<'c> GeneEvalSettingsResolver<'c> {
             settings.adaptive_vol_mult = gene.stop_vol_mult;
             settings.adaptive_base_pips = self.base.clone();
             settings.adaptive_rr = self.adaptive_rr;
+        }
+        if let Some(bars) = gene.hold_override {
+            settings.max_hold_bars = bars;
         }
         settings
     }
@@ -4499,8 +4757,15 @@ struct DiscoveryTemporalPolicy<'a> {
 /// See [`DiscoveryTemporalPolicy::mtf_alignment`].
 const MTF_ALIGNMENT_POLICY_VERSION: &str = "closed-htf-bar-only-v2";
 
+/// Share of each walk-forward window before its test rows.
+const WALKFORWARD_TRAIN_RATIO: f64 = 0.70;
+
+/// Which walk-forward results a candidate must pass, hashed into the policy.
+const WALKFORWARD_PASS_RULE_VERSION: &str = "all-folds-and-folds-outside-ga-training-v1";
+
 #[derive(Debug, Serialize)]
 struct DiscoveryWalkforwardPolicy {
+    pass_rule: &'static str,
     train_ratio: f64,
     walkforward_splits: usize,
     embargo_minutes: usize,
@@ -4535,7 +4800,8 @@ fn discovery_temporal_contract(
         &config.timeframe_label,
     ))?;
     let walk_forward_policy_hash = stable_json_hash(&DiscoveryWalkforwardPolicy {
-        train_ratio: 0.70,
+        pass_rule: WALKFORWARD_PASS_RULE_VERSION,
+        train_ratio: WALKFORWARD_TRAIN_RATIO,
         walkforward_splits: config.walkforward_splits,
         embargo_minutes: config.embargo_minutes,
         enable_cpcv: config.enable_cpcv,
@@ -4631,6 +4897,8 @@ fn embargo_bars_from_timestamps(timestamps: &[i64], embargo_minutes: usize) -> u
     ((embargo_ms + step_ms - 1) / step_ms).max(0) as usize
 }
 
+/// The all-window half of the rule. A run decides through `WalkforwardGate`.
+#[cfg(test)]
 fn walkforward_summary_passed(summary: &WalkforwardSummary, mode: DiscoveryMode) -> bool {
     walkforward_rejection_reasons(summary, mode).is_empty()
 }
@@ -4688,6 +4956,180 @@ fn walkforward_rejection_reasons(
     reasons
 }
 
+/// The walk-forward pass rule of one run. The same fixed strategy is replayed
+/// on every window, so a window whose test rows the GA trained on only repeats
+/// the search's own fit. Profitability must therefore hold over all windows and
+/// again over the windows outside the training rows.
+struct WalkforwardGate {
+    mode: DiscoveryMode,
+    /// Split numbers whose test rows lie wholly outside the training rows.
+    /// Empty when the training rows are unknown or reach every test window.
+    outside_training: std::collections::BTreeSet<usize>,
+}
+
+impl WalkforwardGate {
+    fn new(
+        features: &FeatureFrame,
+        config: &DiscoveryConfig,
+        training: Option<&std::ops::Range<usize>>,
+    ) -> Result<Self> {
+        let n = features.n_samples();
+        let windows = crate::validation::walkforward_test_windows(
+            n,
+            config.walkforward_splits.max(1),
+            WALKFORWARD_TRAIN_RATIO,
+            embargo_bars_from_timestamps(&features.timestamps[..n], config.embargo_minutes),
+        )?;
+        let outside_training = training
+            .map(|training| {
+                windows
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, test)| test.end <= training.start || test.start >= training.end)
+                    .map(|(index, _)| index + 1)
+                    .collect::<std::collections::BTreeSet<_>>()
+            })
+            .unwrap_or_default();
+        if training.is_some() && !windows.is_empty() {
+            if outside_training.is_empty() {
+                tracing::warn!(
+                    target: "neoethos_search::funnel",
+                    test_windows = windows.len(),
+                    "every walk-forward test window reaches the GA's training rows, so \
+                     walk-forward says nothing about unseen data in this run"
+                );
+            } else {
+                tracing::info!(
+                    target: "neoethos_search::funnel",
+                    test_windows = windows.len(),
+                    outside_training = outside_training.len(),
+                    "walk-forward profitability is also required outside the GA's training rows"
+                );
+            }
+        }
+        Ok(Self {
+            mode: config.mode,
+            outside_training,
+        })
+    }
+
+    fn rejection_reasons(&self, summary: &WalkforwardSummary) -> Vec<&'static str> {
+        let mut reasons = walkforward_rejection_reasons(summary, self.mode);
+        if self.outside_training.is_empty()
+            || summary.walk_forward_splits == 0
+            || summary.walk_forward_splits != summary.splits.len()
+        {
+            return reasons;
+        }
+        let pnls: Vec<f64> = summary
+            .splits
+            .iter()
+            .filter(|split| self.outside_training.contains(&split.split))
+            .map(|split| split.pnl)
+            .collect();
+        if pnls.len() != self.outside_training.len() {
+            reasons.push("missing_folds_outside_training");
+            return reasons;
+        }
+        let total: f64 = pnls.iter().sum();
+        if !total.is_finite() || total <= 0.0 {
+            reasons.push("nonpositive_average_pnl_outside_training");
+        }
+        // Prop rules already demand every window; Risky demands a majority.
+        if matches!(self.mode, DiscoveryMode::Risky) {
+            let positive = pnls.iter().filter(|&&pnl| pnl > 0.0).count();
+            if (positive as f64) < 0.60 * pnls.len() as f64 {
+                reasons.push("positive_fold_fraction_below_60_percent_outside_training");
+            }
+        }
+        reasons
+    }
+
+    fn passed(&self, summary: &WalkforwardSummary) -> bool {
+        self.rejection_reasons(summary).is_empty()
+    }
+}
+
+/// What one CPCV layout measured: its test folds, how many of them each
+/// portfolio gene and each PBO candidate ended in profit within the drawdown
+/// limit, and the PBO of the pool.
+struct CpcvFolds {
+    test_folds: usize,
+    gene_passes: Vec<usize>,
+    candidate_passes: Vec<usize>,
+    pbo: Option<f64>,
+    pbo_splits: usize,
+}
+
+impl CpcvFolds {
+    /// Share of test folds passed, per gene, in hundredths.
+    fn shares(&self, passes: &[usize]) -> Vec<u32> {
+        passes
+            .iter()
+            .map(|&p| ((100 * p) as f64 / self.test_folds.max(1) as f64).round() as u32)
+            .collect()
+    }
+
+    fn log(&self, layout: &str, rows: std::ops::Range<usize>) {
+        tracing::debug!(
+            target: "neoethos_search::funnel",
+            layout,
+            rows = ?rows,
+            test_folds = self.test_folds,
+            portfolio_fold_pct = ?self.shares(&self.gene_passes),
+            candidate_fold_pct = ?self.shares(&self.candidate_passes),
+            pbo = ?self.pbo,
+            "CPCV fold census"
+        );
+    }
+}
+
+/// The repeated census decides nothing, so when it cannot be measured that is
+/// said and the run goes on. A cancel and a broken execution authority still
+/// stop the run.
+fn census_unavailable(error: anyhow::Error) -> Result<()> {
+    crate::post_ga::check_cancel()?;
+    if error.is::<crate::population_execution_evidence_v1::ExactPopulationExecutionErrorV1>()
+        || format!("{error:#}").contains("__DISCOVERY_CANCELLED__")
+    {
+        return Err(error);
+    }
+    tracing::warn!(
+        target: "neoethos_search::funnel",
+        error = %format!("{error:#}"),
+        "CPCV fold census unavailable on the rows after the GA's training; no gate reads it"
+    );
+    Ok(())
+}
+
+/// Which rows of a fold do not follow the row before them in the series.
+fn cuts_between(rows: &[usize]) -> std::sync::Arc<[bool]> {
+    let follows = rows.windows(2).map(|pair| pair[1] != pair[0] + 1);
+    std::iter::once(false)
+        .take(rows.len())
+        .chain(follows)
+        .collect()
+}
+
+/// The per-bar stop base of the whole series, when any gene scales its stop by
+/// it. `None` also for a series too short to have one: fixed pips stand.
+fn cpcv_stop_base<'g>(
+    genes: impl Iterator<Item = &'g Gene>,
+    ohlcv: &Ohlcv,
+    evaluation: &EvaluationConfig,
+) -> Result<Option<Vec<f64>>> {
+    if !genes.into_iter().any(|gene| gene.stop_vol_mult > 0.0) {
+        return Ok(None);
+    }
+    let pip = crate::genetic::adaptive_pip_size(evaluation.pip_value, &evaluation.symbol);
+    match crate::stop_target::adaptive_base_pips_series(&ohlcv.high, &ohlcv.low, &ohlcv.close, pip)
+    {
+        Ok(base) => Ok(Some(base)),
+        Err(crate::stop_target::StopDistanceError::TooShort { .. }) => Ok(None),
+        Err(error) => Err(anyhow::anyhow!("adaptive stop base for CPCV: {error}")),
+    }
+}
+
 fn evaluate_cpcv_gate(
     portfolio: &[Gene],
     // AREA 2 / Stage B (2026-06-09): the GPU population path re-synthesizes each
@@ -4703,6 +5145,8 @@ fn evaluate_cpcv_gate(
     months: &[i64],
     days: &[i64],
     pbo_candidates: &[Gene],
+    // Selection rows the GA trained on; only the fold census reads them.
+    training_rows: Option<std::ops::Range<usize>>,
     population_execution_run: &crate::population_execution_evidence_v1::ExactPopulationExecutionRunV1<'_>,
 ) -> Result<(bool, usize, f64, Option<f64>, bool)> {
     if portfolio.is_empty() {
@@ -4814,8 +5258,6 @@ fn evaluate_cpcv_gate(
         );
     }
 
-    let mut fold_count = 0usize;
-    let mut profitable_folds = 0usize;
     let eval_config = config
         .evaluation_config_with_smc_gate(ohlcv.close.last().copied(), effective_smc_gate_threshold);
 
@@ -4850,7 +5292,6 @@ fn evaluate_cpcv_gate(
     } else {
         return Ok((false, 0, 0.0, None, true));
     };
-
     // Full-series indicators + SMC, computed ONCE and gathered per fold. The SMC
     // arrays carry cross-bar lookback, so they MUST be derived on the full
     // contiguous series and then gathered — never recomputed on a gathered slice.
@@ -4866,66 +5307,67 @@ fn evaluate_cpcv_gate(
         ]);
     }
 
-    for (_, test_idx) in &splits {
-        if test_idx.is_empty() {
-            continue;
+    let series_times = ohlcv.timestamp.as_deref().unwrap_or_default();
+    let cut_folds = config.cpcv_cut_folds;
+    anyhow::ensure!(
+        !(cut_folds || settings_template.next_open_fills.is_some()) || series_times.len() == full_n,
+        "cut folds and next-open fills need the time of every bar"
+    );
+    // The volatility behind adaptive stops comes from the whole series, as the
+    // SMC rows do: on gathered rows it would jump at every cut.
+    let full_stop_base = if cut_folds {
+        cpcv_stop_base(portfolio.iter().chain(pbo_candidates), ohlcv, &eval_config)?
+    } else {
+        None
+    };
+    // One population evaluation on the rows of one fold. Serialize the device
+    // launch behind GPU_LAUNCH_LOCK so the (possible) outer parallelism never
+    // spins up N GPU clients → VRAM × N → OOM. The CPU-fallback inside the
+    // helper still parallelises across genes.
+    let evaluate_fold = |genes: &[Gene], base: usize, fold: &[usize]| -> Result<Vec<[f64; 11]>> {
+        let rows: Vec<usize> = fold.iter().map(|row| base + row).collect();
+        let prices = |series: &[f64]| -> Vec<f64> { rows.iter().map(|&row| series[row]).collect() };
+        let labels = |series: &[i64]| -> Vec<i64> { rows.iter().map(|&row| series[row]).collect() };
+        let mut settings = settings_template.clone();
+        // Without times a fold has no swap, no Friday close and no gap exit.
+        let mut times = Vec::new();
+        if let Some(fills) = &settings_template.next_open_fills {
+            settings.next_open_fills = Some(fills.for_gathered_rows(series_times, &rows));
         }
-        let absolute_idx: Vec<usize> = test_idx.iter().map(|idx| offset + *idx).collect();
-        let close: Vec<f64> = absolute_idx.iter().map(|idx| ohlcv.close[*idx]).collect();
-        let high: Vec<f64> = absolute_idx.iter().map(|idx| ohlcv.high[*idx]).collect();
-        let low: Vec<f64> = absolute_idx.iter().map(|idx| ohlcv.low[*idx]).collect();
-        let fold_months: Vec<i64> = absolute_idx.iter().map(|idx| months[*idx]).collect();
-        let fold_days: Vec<i64> = absolute_idx.iter().map(|idx| days[*idx]).collect();
-
-        // ONE GPU launch over the whole portfolio on this gathered fold. Serialize
-        // the device launch behind GPU_LAUNCH_LOCK so the (possible) outer
-        // parallelism never spins up N GPU clients → VRAM × N → OOM. The
-        // CPU-fallback inside the helper still parallelises across genes.
-        let metrics_per_gene = {
-            #[cfg(feature = "gpu")]
-            let _gpu_guard = GPU_LAUNCH_LOCK.lock().unwrap_or_else(|p| p.into_inner());
-            crate::genetic::search_engine::validation_genes_population_gathered_exact(
-                full_indicators.view(),
-                &full_smc,
-                portfolio,
-                &eval_config,
-                &settings_template,
-                &absolute_idx,
-                &close,
-                &high,
-                &low,
-                &fold_months,
-                &fold_days,
-                population_execution_run,
-            )?
-        };
-        if metrics_per_gene.len() != portfolio.len() {
-            anyhow::bail!(
-                "CPCV fold eval returned {} metric rows for {} genes — internal bug",
-                metrics_per_gene.len(),
-                portfolio.len()
-            );
+        if cut_folds {
+            times = labels(series_times);
+            settings.cut_before = Some(cuts_between(&rows));
+            settings.adaptive_base_pips = full_stop_base.as_deref().map(|base| prices(base).into());
         }
+        #[cfg(feature = "gpu")]
+        let _gpu_guard = GPU_LAUNCH_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+        crate::genetic::search_engine::validation_genes_population_gathered_exact(
+            full_indicators.view(),
+            &full_smc,
+            genes,
+            &eval_config,
+            &settings,
+            &rows,
+            &prices(&ohlcv.close),
+            &prices(&ohlcv.high),
+            &prices(&ohlcv.low),
+            &labels(months),
+            &labels(days),
+            &times,
+            population_execution_run,
+        )
+    };
 
-        for m in metrics_per_gene {
-            // EXACT fold-pass criteria of the original serial loop — routed through
-            // `BacktestMetrics` so net_profit/max_drawdown/trade_count (incl. the
-            // trade-count rounding) are read identically.
-            let metrics = BacktestMetrics::from_metric_array(m);
-            fold_count += 1;
-            let drawdown_ok =
-                config.filtering.max_dd <= 0.0 || metrics.max_drawdown <= config.filtering.max_dd;
-            if metrics.trade_count > 0 && metrics.net_profit > 0.0 && drawdown_ok {
-                profitable_folds += 1;
-            }
-        }
-    }
-
-    if fold_count == 0 {
-        return Ok((false, 0, 0.0, None, true));
-    }
-    let ratio = profitable_folds as f64 / fold_count as f64;
-
+    // The fold-pass test, the same for the portfolio and the PBO pool: a trade,
+    // a profit and a drawdown within the limit.
+    let fold_passes = |m: &[f64; 11]| {
+        // Routed through `BacktestMetrics` so net_profit/max_drawdown/trade_count
+        // (incl. the trade-count rounding) are read identically everywhere.
+        let metrics = BacktestMetrics::from_metric_array(*m);
+        let drawdown_ok =
+            config.filtering.max_dd <= 0.0 || metrics.max_drawdown <= config.filtering.max_dd;
+        metrics.trade_count > 0 && metrics.net_profit > 0.0 && drawdown_ok
+    };
     // ── PBO — Probability of Backtest Overfitting (CSCV, López de Prado) ────
     // For each CPCV split: crown the IN-SAMPLE champion of the candidate pool
     // on the TRAIN side, then ask where that champion ranks OUT-of-sample on
@@ -4934,52 +5376,55 @@ fn evaluate_cpcv_gate(
     // luck" — the survivors' metrics were bought with trials, not edge.
     // Reuses the exact fold gather + population evaluator of the gate above,
     // so IS/OOS are measured with the same engine (costs, sizing, SMC).
-    let mut pbo: Option<f64> = None;
-    let mut pbo_passed = true;
-    if config.max_pbo > 0.0 && pbo_candidates.len() >= 8 {
-        let cands: Vec<Gene> = pbo_candidates.iter().take(64).cloned().collect();
-        let eval_pool = |idx: &[usize]| -> Result<Vec<f64>> {
-            let absolute_idx: Vec<usize> = idx.iter().map(|i| offset + *i).collect();
-            let close: Vec<f64> = absolute_idx.iter().map(|i| ohlcv.close[*i]).collect();
-            let high: Vec<f64> = absolute_idx.iter().map(|i| ohlcv.high[*i]).collect();
-            let low: Vec<f64> = absolute_idx.iter().map(|i| ohlcv.low[*i]).collect();
-            let m: Vec<i64> = absolute_idx.iter().map(|i| months[*i]).collect();
-            let d: Vec<i64> = absolute_idx.iter().map(|i| days[*i]).collect();
-            let metrics = {
-                #[cfg(feature = "gpu")]
-                let _gpu_guard = GPU_LAUNCH_LOCK.lock().unwrap_or_else(|p| p.into_inner());
-                crate::genetic::search_engine::validation_genes_population_gathered_exact(
-                    full_indicators.view(),
-                    &full_smc,
-                    &cands,
-                    &eval_config,
-                    &settings_template,
-                    &absolute_idx,
-                    &close,
-                    &high,
-                    &low,
-                    &m,
-                    &d,
-                    population_execution_run,
-                )?
-            };
-            Ok(metrics
-                .into_iter()
-                .map(|arr| BacktestMetrics::from_metric_array(arr).net_profit)
-                .collect())
+    let cands: Vec<Gene> = if config.max_pbo > 0.0 && pbo_candidates.len() >= 8 {
+        pbo_candidates.iter().take(64).cloned().collect()
+    } else {
+        Vec::new()
+    };
+    let measure = |base: usize, splits: &[(Vec<usize>, Vec<usize>)]| -> Result<CpcvFolds> {
+        let mut folds = CpcvFolds {
+            test_folds: 0,
+            gene_passes: vec![0; portfolio.len()],
+            candidate_passes: vec![0; cands.len()],
+            pbo: None,
+            pbo_splits: 0,
         };
-
-        let mut splits_evaluated = 0usize;
+        for (_, test_idx) in splits {
+            if test_idx.is_empty() {
+                continue;
+            }
+            let metrics_per_gene = evaluate_fold(portfolio, base, test_idx)?;
+            if metrics_per_gene.len() != portfolio.len() {
+                anyhow::bail!(
+                    "CPCV fold eval returned {} metric rows for {} genes — internal bug",
+                    metrics_per_gene.len(),
+                    portfolio.len()
+                );
+            }
+            folds.test_folds += 1;
+            for (passes, m) in folds.gene_passes.iter_mut().zip(&metrics_per_gene) {
+                *passes += usize::from(fold_passes(m));
+            }
+        }
+        if cands.is_empty() {
+            return Ok(folds);
+        }
         let mut champion_below_median = 0usize;
-        for (train_idx, test_idx) in &splits {
+        for (train_idx, test_idx) in splits {
             if train_idx.is_empty() || test_idx.is_empty() {
                 continue;
             }
-            let is_perf = eval_pool(train_idx)?;
-            let oos_perf = eval_pool(test_idx)?;
-            if is_perf.len() != cands.len() || oos_perf.len() != cands.len() {
+            let is_metrics = evaluate_fold(&cands, base, train_idx)?;
+            let oos_metrics = evaluate_fold(&cands, base, test_idx)?;
+            if is_metrics.len() != cands.len() || oos_metrics.len() != cands.len() {
                 anyhow::bail!("PBO: evaluator returned wrong candidate count — internal bug");
             }
+            for (passes, m) in folds.candidate_passes.iter_mut().zip(&oos_metrics) {
+                *passes += usize::from(fold_passes(m));
+            }
+            let net = |m: &[f64; 11]| BacktestMetrics::from_metric_array(*m).net_profit;
+            let is_perf: Vec<f64> = is_metrics.iter().map(net).collect();
+            let oos_perf: Vec<f64> = oos_metrics.iter().map(net).collect();
             let Some(champion) = is_perf
                 .iter()
                 .enumerate()
@@ -4993,40 +5438,68 @@ fn evaluate_cpcv_gate(
             // Lower-middle median; ties count AGAINST the champion — the
             // conservative direction (slightly overestimates PBO).
             let median = oos_sorted[(oos_sorted.len() - 1) / 2];
-            splits_evaluated += 1;
+            folds.pbo_splits += 1;
             if oos_perf[champion] <= median {
                 champion_below_median += 1;
             }
         }
-        if splits_evaluated > 0 {
-            let p = champion_below_median as f64 / splits_evaluated as f64;
-            pbo = Some(p);
-            pbo_passed = p <= config.max_pbo;
-            tracing::info!(
-                target: "neoethos_search::discovery",
-                pbo = format!("{p:.2}"),
-                max_pbo = config.max_pbo,
-                candidates = cands.len(),
-                splits = splits_evaluated,
-                passed = pbo_passed,
-                "PBO gate — probability the in-sample champion is luck"
-            );
-            if !pbo_passed {
-                tracing::warn!(
-                    target: "neoethos_search::discovery",
-                    "PBO {p:.2} exceeds the {:.2} ceiling — the selection looks like \
-                     overfitting; export will be BLOCKED for this unit",
-                    config.max_pbo
-                );
-            }
+        if folds.pbo_splits > 0 {
+            folds.pbo = Some(champion_below_median as f64 / folds.pbo_splits as f64);
         }
-    } else if config.max_pbo > 0.0 {
+        Ok(folds)
+    };
+
+    let selection = measure(offset, &splits)?;
+    let fold_count = selection.test_folds * portfolio.len();
+    if fold_count == 0 {
+        return Ok((false, 0, 0.0, None, true));
+    }
+    let profitable_folds: usize = selection.gene_passes.iter().sum();
+    let ratio = profitable_folds as f64 / fold_count as f64;
+    let pbo = selection.pbo;
+    let pbo_passed = pbo.is_none_or(|p| p <= config.max_pbo);
+    if let Some(p) = pbo {
+        tracing::info!(
+            target: "neoethos_search::discovery",
+            pbo = format!("{p:.2}"),
+            max_pbo = config.max_pbo,
+            candidates = cands.len(),
+            splits = selection.pbo_splits,
+            passed = pbo_passed,
+            "PBO gate — probability the in-sample champion is luck"
+        );
+        if !pbo_passed {
+            tracing::warn!(
+                target: "neoethos_search::discovery",
+                "PBO {p:.2} exceeds the {:.2} ceiling — the selection looks like \
+                 overfitting; export will be BLOCKED for this unit",
+                config.max_pbo
+            );
+        }
+    } else if config.max_pbo > 0.0 && cands.is_empty() {
         tracing::info!(
             target: "neoethos_search::discovery",
             candidates = pbo_candidates.len(),
             "PBO not computed — needs ≥8 candidates in the selection pool \
              (gate does not block)"
         );
+    }
+
+    // Census at debug level, read by no gate. The folds above contain the GA's
+    // training rows, so it repeats them on the later rows alone. The repeat
+    // costs as much as the gate, hence only on request.
+    if tracing::enabled!(target: "neoethos_search::funnel", tracing::Level::DEBUG) {
+        selection.log("selection_rows", offset..n);
+        if let Some(training) = training_rows {
+            let base = training.end.max(offset);
+            let later_splits = cv.split(n.saturating_sub(base));
+            if !later_splits.is_empty() {
+                match measure(base, &later_splits) {
+                    Ok(folds) => folds.log("rows_after_ga_training", base..n),
+                    Err(error) => census_unavailable(error)?,
+                }
+            }
+        }
     }
 
     Ok((
@@ -5440,10 +5913,10 @@ struct WalkforwardVerdict {
 }
 
 impl WalkforwardVerdict {
-    fn from_summary(summary: &WalkforwardSummary, mode: DiscoveryMode) -> Self {
+    fn from_summary(summary: &WalkforwardSummary, gate: &WalkforwardGate) -> Self {
         Self {
             tested: summary.walk_forward_splits > 0,
-            passed: walkforward_summary_passed(summary, mode),
+            passed: gate.passed(summary),
         }
     }
 }
@@ -5452,10 +5925,10 @@ fn walkforward_selection_trial(
     candidate_archive_index: usize,
     gene: &Gene,
     summary: &WalkforwardSummary,
-    mode: DiscoveryMode,
+    gate: &WalkforwardGate,
 ) -> Result<crate::funnel_profile::WalkforwardSelectionTrial> {
     use crate::funnel_profile::{WalkforwardFoldDiagnostic, WalkforwardSelectionTrial};
-    let verdict = WalkforwardVerdict::from_summary(summary, mode);
+    let verdict = WalkforwardVerdict::from_summary(summary, gate);
     Ok(WalkforwardSelectionTrial {
         candidate_archive_index,
         strategy_identity: ValidationStrategyIdentityV2::from_gene(gene)?,
@@ -5465,7 +5938,8 @@ fn walkforward_selection_trial(
         avg_pnl: summary.avg_pnl.is_finite().then_some(summary.avg_pnl),
         positive_folds: summary.splits.iter().filter(|s| s.pnl > 0.0).count(),
         trading_folds: summary.splits.iter().filter(|s| s.trades > 0).count(),
-        rejection_reasons: walkforward_rejection_reasons(summary, mode)
+        rejection_reasons: gate
+            .rejection_reasons(summary)
             .into_iter()
             .map(str::to_owned)
             .collect(),
@@ -5490,6 +5964,7 @@ fn discovery_walkforward_verdicts<F>(
     features: &FeatureFrame,
     ohlcv: &Ohlcv,
     config: &DiscoveryConfig,
+    gate: &WalkforwardGate,
     effective_smc_gate_threshold: f64,
     population_execution_run: &crate::population_execution_evidence_v1::ExactPopulationExecutionRunV1<'_>,
     mut completed_batch: F,
@@ -5509,7 +5984,7 @@ where
         |range, summaries| {
             let batch = summaries
                 .iter()
-                .map(|summary| WalkforwardVerdict::from_summary(summary, config.mode))
+                .map(|summary| WalkforwardVerdict::from_summary(summary, gate))
                 .collect::<Vec<_>>();
             completed_batch(range, &summaries, &batch)?;
             verdicts.extend(batch);
@@ -5653,7 +6128,7 @@ where
                     months: &months,
                     days: &days,
                     timestamps,
-                    train_ratio: 0.70,
+                    train_ratio: WALKFORWARD_TRAIN_RATIO,
                     n_splits: config.walkforward_splits.max(1),
                     embargo_bars,
                     gene_settings: &wf_gene_settings,
@@ -5865,6 +6340,14 @@ mod walkforward_wave_tests {
         Ok(())
     }
 
+    /// A gate that knows nothing about the training rows: the all-window rule.
+    fn gate(mode: DiscoveryMode) -> WalkforwardGate {
+        WalkforwardGate {
+            mode,
+            outside_training: std::collections::BTreeSet::new(),
+        }
+    }
+
     fn summary(pnls: &[f64], daily_loss_breach: bool) -> WalkforwardSummary {
         WalkforwardSummary {
             walk_forward_splits: pnls.len(),
@@ -5885,8 +6368,8 @@ mod walkforward_wave_tests {
             splits: pnls
                 .iter()
                 .enumerate()
-                .map(|(split, &pnl)| WalkforwardSplitResult {
-                    split,
+                .map(|(index, &pnl)| WalkforwardSplitResult {
+                    split: index + 1,
                     trades: 2,
                     pnl,
                     win_rate: 0.5,
@@ -5913,35 +6396,35 @@ mod walkforward_wave_tests {
         let minority_positive = summary(&[100.0, -10.0, -10.0], false);
         let loss = summary(&[-30.0, 10.0, 10.0], false);
         assert_eq!(
-            WalkforwardVerdict::from_summary(&no_splits, DiscoveryMode::Risky),
+            WalkforwardVerdict::from_summary(&no_splits, &gate(DiscoveryMode::Risky)),
             WalkforwardVerdict {
                 tested: false,
                 passed: false
             }
         );
         assert_eq!(
-            WalkforwardVerdict::from_summary(&risky_winner, DiscoveryMode::Risky),
+            WalkforwardVerdict::from_summary(&risky_winner, &gate(DiscoveryMode::Risky)),
             WalkforwardVerdict {
                 tested: true,
                 passed: true
             }
         );
         assert_eq!(
-            WalkforwardVerdict::from_summary(&risky_winner, DiscoveryMode::PropFirm),
+            WalkforwardVerdict::from_summary(&risky_winner, &gate(DiscoveryMode::PropFirm)),
             WalkforwardVerdict {
                 tested: true,
                 passed: false
             }
         );
         assert_eq!(
-            WalkforwardVerdict::from_summary(&minority_positive, DiscoveryMode::Risky),
+            WalkforwardVerdict::from_summary(&minority_positive, &gate(DiscoveryMode::Risky)),
             WalkforwardVerdict {
                 tested: true,
                 passed: false
             }
         );
         assert_eq!(
-            WalkforwardVerdict::from_summary(&loss, DiscoveryMode::Risky),
+            WalkforwardVerdict::from_summary(&loss, &gate(DiscoveryMode::Risky)),
             WalkforwardVerdict {
                 tested: true,
                 passed: false
@@ -5961,7 +6444,7 @@ mod walkforward_wave_tests {
                 split.trades = 0;
             }
         }
-        let trial = walkforward_selection_trial(7, &gene, &sparse, DiscoveryMode::Risky)?;
+        let trial = walkforward_selection_trial(7, &gene, &sparse, &gate(DiscoveryMode::Risky))?;
         assert!(trial.tested);
         assert!(!trial.passed);
         assert_eq!(trial.avg_pnl, Some(8.0));
@@ -6010,7 +6493,7 @@ mod walkforward_wave_tests {
         ] {
             assert!(!walkforward_summary_passed(&invalid, mode));
         }
-        let trial = walkforward_selection_trial(0, &gene, &invalid, DiscoveryMode::Risky)?;
+        let trial = walkforward_selection_trial(0, &gene, &invalid, &gate(DiscoveryMode::Risky))?;
         assert_eq!(trial.rejection_reasons, ["nonfinite_walkforward_pnl"]);
         assert_eq!(trial.folds[4].pnl, None);
         assert!(serde_json::to_string(&trial)?.contains("\"pnl\":null"));
@@ -6051,7 +6534,7 @@ mod walkforward_wave_tests {
                 verdicts.extend(
                     batch
                         .into_iter()
-                        .map(|s| WalkforwardVerdict::from_summary(&s, DiscoveryMode::Risky)),
+                        .map(|s| WalkforwardVerdict::from_summary(&s, &gate(DiscoveryMode::Risky))),
                 );
                 // The owned detailed summaries have been consumed/dropped here;
                 // admission of the next wave observes only the compact output.
@@ -6121,6 +6604,125 @@ mod walkforward_wave_tests {
             assert!(result.is_err());
         }
     }
+
+    /// Splits 1-5 replay the rows the GA trained on. A strategy may not pass
+    /// on their profit.
+    #[test]
+    fn profit_on_training_rows_is_not_walkforward_evidence() -> Result<()> {
+        let gate_for = |mode| WalkforwardGate {
+            mode,
+            outside_training: (6..=20).collect(),
+        };
+        let folds = |training: f64, winners: usize, losers: usize, loss: f64| {
+            let mut pnls = vec![training; 5];
+            pnls.extend(vec![10.0; winners]);
+            pnls.extend(vec![loss; losers]);
+            summary(&pnls, false)
+        };
+
+        // 12 of 20 folds are positive, but only 7 of the 15 unseen ones.
+        let carried_by_training = folds(10.0, 7, 8, -1.0);
+        assert!(walkforward_summary_passed(
+            &carried_by_training,
+            DiscoveryMode::Risky
+        ));
+        assert_eq!(
+            gate_for(DiscoveryMode::Risky).rejection_reasons(&carried_by_training),
+            ["positive_fold_fraction_below_60_percent_outside_training"]
+        );
+
+        // A positive average bought by the training folds alone.
+        let profit_from_training = folds(1_000.0, 9, 6, -20.0);
+        for mode in [DiscoveryMode::Risky, DiscoveryMode::PropFirm] {
+            assert!(walkforward_summary_passed(&profit_from_training, mode));
+            assert_eq!(
+                gate_for(mode).rejection_reasons(&profit_from_training),
+                ["nonpositive_average_pnl_outside_training"]
+            );
+        }
+
+        // Profit that holds without the training folds still passes, and the
+        // rule never admits what the all-window rule rejects.
+        let holds_unseen = folds(10.0, 9, 6, -1.0);
+        assert!(gate_for(DiscoveryMode::Risky).passed(&holds_unseen));
+        let loses_overall = folds(-1_000.0, 15, 0, 0.0);
+        assert!(!gate_for(DiscoveryMode::Risky).passed(&loses_overall));
+
+        // The persisted trial names the same reason the gate used.
+        let gene = Gene {
+            strategy_id: "carried-by-training".to_owned(),
+            ..Gene::default()
+        };
+        let trial = walkforward_selection_trial(
+            0,
+            &gene,
+            &carried_by_training,
+            &gate_for(DiscoveryMode::Risky),
+        )?;
+        assert!(!trial.passed);
+        assert_eq!(
+            trial.rejection_reasons,
+            ["positive_fold_fraction_below_60_percent_outside_training"]
+        );
+
+        // A fold the rule needs but the summary lacks is not a pass.
+        let mut renumbered = holds_unseen;
+        renumbered.splits[19].split = 3;
+        assert_eq!(
+            gate_for(DiscoveryMode::Risky).rejection_reasons(&renumbered),
+            ["missing_folds_outside_training"]
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn walkforward_gate_reads_the_training_rows_on_the_backtest_windows() -> Result<()> {
+        let rows = 4_000_usize;
+        let timestamps = (0..rows as i64)
+            .map(|row| 1_577_836_800_000 + row * 3_600_000)
+            .collect::<Vec<_>>();
+        let features =
+            neoethos_data::test_fixtures::ctrader_test_normalized_feature_frame_from_columns(
+                timestamps,
+                vec![neoethos_data::FeatureColumnF64::new(
+                    "signal",
+                    (0..rows).map(|row| row as f64 + 1.0).collect(),
+                    vec![neoethos_data::FeatureCellValidity::Valid; rows],
+                )?],
+                neoethos_data::FeatureBuildOptions {
+                    normalization_training_rows: Some(0..rows),
+                    ..Default::default()
+                },
+            )?;
+        let config = DiscoveryConfig::default();
+        let outside = |training: Option<std::ops::Range<usize>>| -> Result<Vec<usize>> {
+            let gate = WalkforwardGate::new(&features, &config, training.as_ref())?;
+            Ok(gate.outside_training.into_iter().collect())
+        };
+
+        // The GA trains on the earliest quarter: windows 1-5 reach into it.
+        assert_eq!(outside(Some(0..rows / 4))?, (6..=20).collect::<Vec<_>>());
+        // A trailing training block leaves the earlier windows unseen.
+        assert_eq!(
+            outside(Some(rows * 3 / 4..rows))?,
+            (1..=15).collect::<Vec<_>>()
+        );
+        // Training on everything, or not knowing the rows, leaves none.
+        assert!(outside(Some(0..rows))?.is_empty());
+        assert!(outside(None)?.is_empty());
+
+        // The split numbers are the ones the backtest reports.
+        let windows = crate::validation::walkforward_test_windows(
+            rows,
+            config.walkforward_splits,
+            WALKFORWARD_TRAIN_RATIO,
+            2,
+        )?;
+        assert_eq!(windows.len(), 20);
+        assert_eq!(windows[0], 142..200);
+        assert_eq!(windows[5], 1_142..1_200);
+        Ok(())
+    }
 }
 
 fn build_discovery_validation_artifacts(
@@ -6134,6 +6736,7 @@ fn build_discovery_validation_artifacts(
     effective_smc_gate_threshold: f64,
     pbo_candidates: &[Gene],
     trials_tested: usize,
+    training_rows: Option<std::ops::Range<usize>>,
     population_execution_run: &crate::population_execution_evidence_v1::ExactPopulationExecutionRunV1<'_>,
 ) -> Result<(
     DiscoveryValidationGates,
@@ -6172,6 +6775,7 @@ fn build_discovery_validation_artifacts(
     let temporal_contract_hash = temporal_contract.temporal_contract_hash();
     let (months, days) = month_day_indices(&features.timestamps);
     let timestamps = &features.timestamps[..n];
+    let walkforward_gate = WalkforwardGate::new(features, config, training_rows.as_ref())?;
 
     let mut canonical_backtest_artifacts = Vec::with_capacity(portfolio.len());
     let mut walkforward_validation_artifacts = Vec::with_capacity(portfolio.len());
@@ -6236,7 +6840,7 @@ fn build_discovery_validation_artifacts(
             metrics,
         )?);
 
-        let gene_wf_passed = walkforward_summary_passed(&walkforward_summary, config.mode);
+        let gene_wf_passed = walkforward_gate.passed(&walkforward_summary);
         walkforward_passed &= gene_wf_passed;
         per_gene_wf.push(gene_wf_passed);
         walkforward_validation_artifacts.push(WalkforwardValidationArtifactFile::new(
@@ -6258,6 +6862,7 @@ fn build_discovery_validation_artifacts(
             &months,
             &days,
             pbo_candidates,
+            training_rows,
             population_execution_run,
         )?;
 
@@ -11085,7 +11690,8 @@ fn locked_holdout_evaluation(
     policy: Option<&crate::live_portfolio::LiveTradingPolicyV1>,
 ) -> Result<(EvaluationConfig, bool)> {
     if let Some(policy) = policy {
-        let mut evaluation = policy.sealed_evaluation_config()?;
+        let mut evaluation =
+            policy.sealed_evaluation_config_with_fills(config.next_open_fills.as_ref())?;
         evaluation.smc_gate_threshold = final_gate;
         Ok((evaluation, policy.sealed_smc_gate_disabled()?))
     } else {
@@ -11632,6 +12238,19 @@ where
     };
     funnel.set_mode(mode_label);
 
+    // Trim before anything is fitted, so the threshold ladder, the stop band,
+    // the ranking and Stage 1 all count from the same first row.
+    if inputs.full_research_training {
+        anyhow::ensure!(
+            row_cap_for_config(config) == 0
+                && config.runtime_overrides.resolved_funnel_stage1_pct() == 1.0
+                && config.runtime_overrides.resolved_prefilter_insample_frac() == 1.0,
+            "explicit CPU research training requires no row cap and full Stage 1 and prefilter windows"
+        );
+    }
+    let rows = SearchRows::resolve(features, ohlcv, config, inputs.full_research_training)?;
+    rows.check_normalization_fit(search_input_receipt.feature_build_options())?;
+
     // F-277 (2026-05-28): adaptive threshold ladder. The hardcoded
     // ladder in `evolution_math::random_coarse_threshold` is calibrated
     // for z-score-normalised features with unit-ish variance, but real
@@ -11652,9 +12271,9 @@ where
     // batch orchestrator runs many symbols in one process). Runs are
     // sequential (discovery is single-instance), so a per-run replace is safe.
     if config.adaptive_thresholds {
-        if let Some(ladder) =
-            crate::genetic::derive_adaptive_threshold_ladder_from_features(&features)?
-        {
+        if let Some(ladder) = crate::genetic::derive_adaptive_threshold_ladder_from_features(
+            &rows.stage1_features()?,
+        )? {
             crate::genetic::install_adaptive_threshold_ladder(ladder);
             tracing::info!(
                 target: "neoethos_search::discovery",
@@ -11702,7 +12321,7 @@ where
     // One numerical authority for the gene stop/target band. Shared with the
     // prefilter-ranking audit so that diagnostic reproduces the EXACT label
     // geometry the GA cycle would have used.
-    install_gene_stop_band_scale_for_dataset(config, ohlcv);
+    install_gene_stop_band_scale_for_dataset(config, &rows.stage1_ohlcv());
 
     // ── CONFIG-IDENTITY GATE (2026-08-09) ─────────────────────────────────
     //
@@ -11724,7 +12343,7 @@ where
     // "the configuration said no".
     {
         let pip_value_per_lot = config
-            .evaluation_config(ohlcv.close.last().copied())
+            .evaluation_config(rows.stage1_ohlcv().close.last().copied())
             .pip_value_per_lot;
         let inputs = crate::run_identity::payoff_inputs_for_config(config, pip_value_per_lot);
         match crate::run_identity::assert_payoff_floor_reachable(
@@ -11750,39 +12369,6 @@ where
                     "config-identity gate passed — the configured payoff floor is reachable \
                      under this run's own settings"
                 );
-                // Stamp the resolved config into the LOG as well as the ledger,
-                // so a run with the ledger disabled still names what it
-                // searched under. Same function, same hash — a log line and a
-                // ledger entry from one run are comparable by the same legacy
-                // resolved-config subset hash. Full S3b search authority also
-                // requires the sizing receipt and exact stage-1 projection.
-                let normalize_features = features.normalization_fitted_state().is_some();
-                match crate::run_identity::stamp_resolved_config(
-                    config,
-                    &inputs,
-                    ceiling,
-                    pip_value_per_lot,
-                    normalize_features,
-                ) {
-                    Ok(stamp) => {
-                        let stamp_json = serde_json::to_string(&stamp)
-                            .unwrap_or_else(|e| format!("<unserializable: {e}>"));
-                        tracing::info!(
-                            target: "neoethos_search::run_identity",
-                            config_hash = %stamp.config_hash,
-                            stamp = %stamp_json,
-                            "resolved-config stamp — the legacy decision subset this run \
-                             resolved. Equal subset hashes are not an exhaustive experiment \
-                             identity; use the strict search authority plus sizing receipt."
-                        );
-                    }
-                    Err(err) => tracing::warn!(
-                        target: "neoethos_search::run_identity",
-                        error = %err,
-                        "could not stamp the resolved config — this run will not be \
-                         attributable to a configuration after the fact"
-                    ),
-                }
             }
             Err(err) => {
                 funnel.finalize("preflight_failed_payoff_floor_unreachable");
@@ -11809,16 +12395,12 @@ where
     let n_input_rows = ohlcv.close.len();
     funnel.record_stage("data_loaded", n_input_rows, n_input_rows);
 
-    if inputs.full_research_training {
-        anyhow::ensure!(
-            row_cap_for_config(config) == 0
-                && config.runtime_overrides.resolved_funnel_stage1_pct() == 1.0
-                && config.runtime_overrides.resolved_prefilter_insample_frac() == 1.0,
-            "explicit CPU research training requires no row cap and full Stage 1 and prefilter windows"
-        );
-    }
-    let (mut features, ohlcv, _) =
-        trim_recent_history(features, ohlcv, config, inputs.full_research_training)?;
+    let SearchRows {
+        mut features,
+        ohlcv,
+        stage1,
+        ..
+    } = rows;
     let n_after_trim = ohlcv.close.len();
     funnel.record_stage("rows_after_trimming", n_input_rows, n_after_trim);
     funnel.record_stage("features_built", 0, features.n_features());
@@ -11928,11 +12510,12 @@ where
         config.population,
         config.max_indicators,
     );
-    let prefilter_insample_frac = config.runtime_overrides.resolved_prefilter_insample_frac();
+    let prefilter_insample_frac = config.runtime_overrides.prefilter_fit_frac();
 
     let prefilter_min_per_tf = config.runtime_overrides.prefilter_min_per_timeframe;
     let n_features_before_prefilter = features.names.len();
     if prefilter_top_k > 0 && features.names.len() > prefilter_top_k {
+        ensure_ranking_can_follow_stage1(&stage1)?;
         // The prefilter's inputs, assembled HERE so the function has no ambient
         // state. Two of them are new and both are behaviour changes:
         //
@@ -11940,8 +12523,7 @@ where
         //    objective actually scores, not the 1-bar forward return, and
         //  * the cheap ranking is fitted once inside the already-isolated
         //    selection window. CPCV belongs to the post-GA finalist stage.
-        let financial_geometry =
-            resolve_prefilter_financial_geometry_v1(config, ohlcv.close.last().copied());
+        let financial_geometry = stage1_prefilter_geometry(config, &ohlcv, &stage1);
         let spec = PrefilterSpec {
             top_k: prefilter_top_k,
             insample_frac: prefilter_insample_frac,
@@ -11964,7 +12546,7 @@ where
             sl_atr_mult: financial_geometry.stop_atr_multiplier,
             rr: financial_geometry.reward_risk_ratio,
             round_trip_cost_px: financial_geometry.round_trip_cost_price,
-            direction_only_ranking: config.runtime_overrides.prefilter_direction_only_ranking,
+            score: config.runtime_overrides.prefilter_score()?,
             purge_prefixes: config.runtime_overrides.prefilter_purge_prefixes.clone(),
             audit_ranking: false,
             cost_symmetric: config.runtime_overrides.label_cost_symmetric,
@@ -12012,8 +12594,8 @@ where
                 target: "neoethos_search::prefilter",
                 count = census.columns_unrankable,
                 sample = ?census.unrankable_sample,
-                 "columns EXCLUDED as unrankable — fewer than the minimum pairwise-complete \
-                  rows, or no variance, in the selection window. They are named and dropped, not \
+                 "columns EXCLUDED as unrankable — a value on too few bars, or no variance, \
+                  in the selection window. They are named and dropped, not \
                  scored 0.0 and left to win a tie-break, which is what the old f32 code did."
             );
         }
@@ -12138,11 +12720,11 @@ where
     let stage1_window = config.runtime_overrides.stage1_window;
 
     let total_rows = ohlcv.close.len();
-    let stage1_len = ((total_rows as f64 * stage1_pct) as usize).min(total_rows);
-    let (stage1_start, stage1_end) = match stage1_window {
-        Stage1Window::MostRecent => (total_rows.saturating_sub(stage1_len), total_rows),
-        Stage1Window::Earliest => (0, stage1_len),
-    };
+    let std::ops::Range {
+        start: stage1_start,
+        end: stage1_end,
+    } = stage1;
+    let stage1_len = stage1_end - stage1_start;
     funnel.stage1_evaluation_window = Some(crate::funnel_profile::Stage1EvaluationWindow {
         selection_rows: total_rows,
         start_row: stage1_start,
@@ -12297,6 +12879,16 @@ where
     // ledger, trial-return matrix, and new ledger all name the search that
     // actually runs rather than the caller's unresolved request.
     let search_state_config_hash = search_authority.search_config_hash().to_owned();
+    // The same stamp the ledger carries, so a run with the ledger disabled
+    // still names what it searched under.
+    let stamp = search_authority.resolved_config_stamp();
+    tracing::info!(
+        target: "neoethos_search::run_identity",
+        config_hash = %stamp.config_hash,
+        search_config_hash = %search_state_config_hash,
+        stamp = %serde_json::to_string(stamp)?,
+        "resolved search configuration"
+    );
 
     // Search-memory + weekly-refresh: seed only from state addressed by this
     // exact receipt and resolved config. Corruption, a legacy unbound ledger, or
@@ -12484,6 +13076,23 @@ where
 // to one produced after.
 // ─────────────────────────────────────────────────────────────────────────────
 
+/// What ranks a feature column against the label.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PrefilterScoreV1 {
+    /// |correlation| over every row that has a label, undecided ones included.
+    Correlation,
+    /// Each direction's |correlation| on the rows where that direction's label
+    /// is decided (`+1`/`-1`) only, so a volatility feature cannot rank on the
+    /// label's decidedness (ATR-scaled barriers decide how often a label is
+    /// decided by construction).
+    DirectionOnly,
+    /// |correlation| over its standard error for series that repeat themselves,
+    /// up to the holding time (`pearson_over_error`). The bare |correlation|
+    /// favours slow columns and columns with few rows. Only the ranking audit
+    /// asks for it.
+    OverError,
+}
+
 /// Everything `prefilter_features` needs, gathered at the one call site so the
 /// function has no ambient inputs.
 #[derive(Debug, Clone)]
@@ -12504,11 +13113,7 @@ pub(crate) struct PrefilterSpec {
     /// Round-trip cost in PRICE units, charged into both barriers so the label
     /// says "would this trade have paid" rather than "did price move".
     pub round_trip_cost_px: f64,
-    /// Direction-only ranking: each direction's correlation is computed on the
-    /// rows where that direction's label is decided (`+1`/`-1`) only, so a
-    /// volatility feature cannot rank on the label's decidedness (ATR-scaled
-    /// barriers decide how often a label is decided by construction).
-    pub direction_only_ranking: bool,
+    pub score: PrefilterScoreV1,
     /// Feature-name prefixes purged from the ranking, the per-timeframe quota
     /// AND the seed-template force-keep. Timeframe prefixes (`H1_`, `H4_`, …)
     /// are stripped before matching. Empty = no purge.
@@ -12542,6 +13147,17 @@ pub(crate) fn resolve_prefilter_financial_geometry_v1(
 ) -> ResolvedPrefilterFinancialGeometryV1 {
     let evaluation = config.evaluation_config(price_hint);
     resolve_prefilter_financial_geometry_from_evaluation_v2(&evaluation)
+}
+
+/// The prefilter's label costs, priced at the last Stage-1 close. For a pair
+/// quoted in another currency the commission in pips follows that price, so a
+/// later close would let bars the search has not seen change its columns.
+fn stage1_prefilter_geometry(
+    config: &DiscoveryConfig,
+    ohlcv: &Ohlcv,
+    stage1: &std::ops::Range<usize>,
+) -> ResolvedPrefilterFinancialGeometryV1 {
+    resolve_prefilter_financial_geometry_v1(config, ohlcv.close[stage1.clone()].last().copied())
 }
 
 /// Resolve the prefilter barriers from an already-sealed evaluation authority.
@@ -12750,11 +13366,17 @@ pub fn run_prefilter_ranking_audit_v1(
     // Use the same receipt-bound selection window as the CPU research cycle.
     let inputs = CanonicalDiscoveryRunInputs::with_research_holdout(input)?;
     let selection = inputs.selection();
-    let features = selection.features();
-    let ohlcv = selection.ohlcv();
-    install_gene_stop_band_scale_for_dataset(&research_config, ohlcv);
-    let financial_geometry =
-        resolve_prefilter_financial_geometry_v1(&research_config, ohlcv.close.last().copied());
+    let rows = SearchRows::resolve(
+        selection.features(),
+        selection.ohlcv(),
+        &research_config,
+        inputs.full_research_training,
+    )?;
+    rows.check_normalization_fit(selection.scope().receipt().feature_build_options())?;
+    ensure_ranking_can_follow_stage1(&rows.stage1)?;
+    install_gene_stop_band_scale_for_dataset(&research_config, &rows.stage1_ohlcv());
+    let (features, ohlcv) = (&rows.features, &rows.ohlcv);
+    let financial_geometry = stage1_prefilter_geometry(&research_config, ohlcv, &rows.stage1);
     let available = features.names.len();
     let prefilter_top_k = resolve_prefilter_top_k(
         research_config.runtime_overrides.prefilter_top_k,
@@ -12769,9 +13391,7 @@ pub fn run_prefilter_ranking_audit_v1(
     );
     let spec = PrefilterSpec {
         top_k: prefilter_top_k,
-        insample_frac: research_config
-            .runtime_overrides
-            .resolved_prefilter_insample_frac(),
+        insample_frac: research_config.runtime_overrides.prefilter_fit_frac(),
         min_per_tf: research_config
             .runtime_overrides
             .prefilter_min_per_timeframe,
@@ -12780,7 +13400,7 @@ pub fn run_prefilter_ranking_audit_v1(
         sl_atr_mult: financial_geometry.stop_atr_multiplier,
         rr: financial_geometry.reward_risk_ratio,
         round_trip_cost_px: financial_geometry.round_trip_cost_price,
-        direction_only_ranking: false,
+        score: PrefilterScoreV1::Correlation,
         purge_prefixes: Vec::new(),
         audit_ranking: true,
         cost_symmetric: research_config.runtime_overrides.label_cost_symmetric,
@@ -12788,9 +13408,20 @@ pub fn run_prefilter_ranking_audit_v1(
     let (_, census_default, ranking_default) =
         prefilter_features_with_ranking(features, ohlcv, &spec)?;
     let mut direction_only_spec = spec.clone();
-    direction_only_spec.direction_only_ranking = true;
+    direction_only_spec.score = PrefilterScoreV1::DirectionOnly;
     let (_, census_direction_only, ranking_direction_only) =
         prefilter_features_with_ranking(features, ohlcv, &direction_only_spec)?;
+
+    let mut over_error_spec = spec.clone();
+    over_error_spec.score = PrefilterScoreV1::OverError;
+    let (_, census_over_error, ranking_over_error) =
+        prefilter_features_with_ranking(features, ohlcv, &over_error_spec)?;
+    anyhow::ensure!(
+        !census_default.label_fell_back_to_forward_return
+            && !census_over_error.label_fell_back_to_forward_return,
+        "prefilter ranking audit: the first-passage labels are degenerate, so the scores would \
+         rank against another target"
+    );
 
     let census_json = |census: &PrefilterCensus| {
         serde_json::json!({
@@ -12808,21 +13439,23 @@ pub fn run_prefilter_ranking_audit_v1(
             "label_fell_back_to_forward_return": census.label_fell_back_to_forward_return
         })
     };
-    let ranking_json = |ranking: &[(usize, String, f64, f64, u32, bool)]| {
+    let ranking_json = |ranking: &[RankedColumnV1]| {
         ranking
             .iter()
-            .map(
-                |(index, name, score, instability, timeframe_group, purged)| {
-                    serde_json::json!({
-                        "index": index,
-                        "name": name,
-                        "score": score,
-                        "instability": instability,
-                        "timeframe_group": timeframe_group,
-                        "purged": purged
-                    })
-                },
-            )
+            .map(|column| {
+                serde_json::json!({
+                    "index": column.index,
+                    "name": column.name,
+                    "score": column.score,
+                    "instability": column.instability,
+                    "timeframe_group": column.timeframe_group,
+                    "purged": column.purged,
+                    "rows": column.rows,
+                    "forced": column.forced,
+                    "competitive": column.competitive,
+                    "kept": column.kept
+                })
+            })
             .collect::<Vec<_>>()
     };
     let report = serde_json::json!({
@@ -12835,6 +13468,8 @@ pub fn run_prefilter_ranking_audit_v1(
         "top_k": prefilter_top_k,
         "ranking_default": ranking_json(&ranking_default),
         "ranking_direction_only": ranking_json(&ranking_direction_only),
+        "ranking_over_error": ranking_json(&ranking_over_error),
+        "label_horizon_bars": spec.max_hold_bars,
         "label_census_default": census_json(&census_default),
         "label_census_direction_only": census_json(&census_direction_only)
     });
@@ -12904,6 +13539,25 @@ pub(crate) struct PrefilterCensus {
 /// barrier, not a market fact, so the prefilter says so and falls back rather
 /// than silently deleting the cube.
 const MIN_DECIDED_FIRST_PASSAGE_LABELS: usize = 100;
+
+/// One row of the ranking audit's score table.
+#[derive(Debug, Clone)]
+pub(crate) struct RankedColumnV1 {
+    pub index: usize,
+    pub name: String,
+    pub score: f64,
+    pub instability: f64,
+    pub timeframe_group: u32,
+    pub purged: bool,
+    /// Pairs behind the score, on the side it was taken from.
+    pub rows: usize,
+    /// Kept whatever its score: a state family, or a column of a seed template.
+    pub forced: bool,
+    /// In the leading places by score alone, before quotas and templates.
+    pub competitive: bool,
+    /// In the vocabulary the search would get.
+    pub kept: bool,
+}
 
 /// The two first-passage label series, one per trade direction.
 ///
@@ -13167,6 +13821,27 @@ fn prefilter_features(
     Ok((frame, census))
 }
 
+/// Smallest share of fit-window bars, counted from a column's first valid bar,
+/// on which it must have a value to enter the search vocabulary.
+///
+/// Signal evaluation treats a bar as tradeable only if EVERY column of the gene
+/// is valid there. Outputs that exist only on some bars (one-sided trailing
+/// stops, breakout levels, divergences) therefore silenced whole genes: on
+/// EURUSD H1 the median candidate could trade on about a tenth of the bars.
+const PREFILTER_MIN_POST_WARMUP_COVERAGE: f64 = 0.98;
+
+/// Share of valid bars from the column's first valid one. Only the first
+/// `fit_rows` bars count, so bars after the fit window cannot decide which
+/// columns the search sees.
+fn post_warmup_coverage(column: &neoethos_data::FeatureColumnF64, fit_rows: usize) -> f64 {
+    let window = &column.validity[..fit_rows.min(column.validity.len())];
+    let Some(first) = window.iter().position(|v| v.is_valid()) else {
+        return 0.0;
+    };
+    let tail = &window[first..];
+    tail.iter().filter(|v| v.is_valid()).count() as f64 / tail.len() as f64
+}
+
 /// The prefilter core. When `spec.audit_ranking` is set it also returns the
 /// complete descending score table (every rankable column, not just top-K)
 /// for the ranking audit; production keeps it `false` and pays nothing.
@@ -13174,11 +13849,7 @@ fn prefilter_features_with_ranking(
     features: &FeatureFrame,
     ohlcv: &Ohlcv,
     spec: &PrefilterSpec,
-) -> Result<(
-    FeatureFrame,
-    PrefilterCensus,
-    Vec<(usize, String, f64, f64, u32, bool)>,
-)> {
+) -> Result<(FeatureFrame, PrefilterCensus, Vec<RankedColumnV1>)> {
     let n_rows = features.n_samples();
     let n_cols = features.n_features();
     if n_rows < 2 || n_cols <= spec.top_k {
@@ -13235,11 +13906,23 @@ fn prefilter_features_with_ranking(
     // way is NOT evidence about the objective's label.
     // Both directions must be degenerate before falling back — one side can be
     // starved by an asymmetric barrier pair while the other decides plenty.
-    let decided_long = census.label_up + census.label_down;
-    let decided_short = census.label_short_win + census.label_short_loss;
+    // Only fit-window rows count: later bars must not switch the target.
+    let (windows, folds_available) = prefilter_fit_windows(n_rows, spec);
+    let decided = |values: &[f64]| {
+        windows
+            .iter()
+            .flatten()
+            .filter(|&&row| values.get(row).is_some_and(|v| v.abs() == 1.0))
+            .count()
+    };
+    let decided_long = decided(&labels);
+    let decided_short = short_labels.as_deref().map_or(0, decided);
     if decided_long.max(decided_short) < MIN_DECIDED_FIRST_PASSAGE_LABELS {
         tracing::error!(
             target: "neoethos_search::prefilter",
+            // The two counts that decided this; the label_* counts cover all rows.
+            fit_decided_long = decided_long,
+            fit_decided_short = decided_short,
             label_up = census.label_up,
             label_down = census.label_down,
             label_vertical = census.label_vertical,
@@ -13249,7 +13932,7 @@ fn prefilter_features_with_ranking(
             sl_atr_mult = spec.sl_atr_mult,
             rr = spec.rr,
             max_hold_bars = spec.max_hold_bars,
-            "first-passage label is degenerate — almost no bar reached either barrier inside \
+            "first-passage label is degenerate — almost no fit-window bar reached either barrier inside \
              the horizon. Ranking falls back to the 1-bar FORWARD RETURN (the pre-2026-08-09 \
              target). Check the barrier geometry against this timeframe's ATR before reading \
              anything into this run's feature selection."
@@ -13276,7 +13959,6 @@ fn prefilter_features_with_ranking(
     // to multiply this full column scan by up to eight while still failing the
     // requirement for a truly nested feature-selection estimate. CPCV/PBO stays
     // in the post-GA validation path, where it evaluates actual finalists.
-    let (windows, folds_available) = prefilter_fit_windows(n_rows, spec);
     census.refit_folds_used = windows.len();
     census.refit_folds_available = folds_available;
     let usable_selection_rows = windows.first().map_or(0, Vec::len);
@@ -13306,6 +13988,8 @@ fn prefilter_features_with_ranking(
         instability: f64,
         had_nonfinite: bool,
         rankable: bool,
+        low_coverage: bool,
+        rows: usize,
     }
 
     // Volatility-family purge (opt-in). A purged column is excluded by name
@@ -13350,6 +14034,21 @@ fn prefilter_features_with_ranking(
                 instability: 0.0,
                 had_nonfinite: false,
                 rankable: false,
+                low_coverage: false,
+                rows: 0,
+            };
+        }
+        if post_warmup_coverage(col, usable_selection_rows) < PREFILTER_MIN_POST_WARMUP_COVERAGE {
+            // A gene cannot signal on a bar where any of its columns has no
+            // value, so one sparse column silences the whole gene there.
+            return ColumnScore {
+                idx: col_idx,
+                score: f64::NEG_INFINITY,
+                instability: 0.0,
+                had_nonfinite: false,
+                rankable: false,
+                low_coverage: true,
+                rows: 0,
             };
         }
         if sealed_schema.column_class_flags()[col_idx]
@@ -13368,10 +14067,23 @@ fn prefilter_features_with_ranking(
                 instability: 0.0,
                 had_nonfinite: false,
                 rankable: true,
+                low_coverage: false,
+                rows: 0,
             };
         }
+        let correlate = |xs: &[f64], ys: &[f64]| {
+            let (outcome, over_error) = if spec.score == PrefilterScoreV1::OverError {
+                neoethos_data::core::stats_f64::pearson_over_error(xs, ys, spec.max_hold_bars)
+            } else {
+                let outcome = neoethos_data::core::stats_f64::pearson_pairwise(xs, ys);
+                (outcome, outcome.abs())
+            };
+            let score = outcome.is_rankable().then_some(over_error);
+            (score, outcome.used, outcome.skipped)
+        };
         let mut worst = f64::INFINITY;
         let mut best = 0.0f64;
+        let mut rows = usize::MAX;
         let mut had_nonfinite = false;
         let mut rankable_in_all = true;
         for window in &windows {
@@ -13393,7 +14105,7 @@ fn prefilter_features_with_ranking(
                 } else {
                     f64::NAN
                 };
-                if spec.direction_only_ranking {
+                if spec.score == PrefilterScoreV1::DirectionOnly {
                     // DIRECTION-ONLY RANKING (opt-in). Each direction is
                     // scored on the rows where ITS OWN label is decided
                     // (`+1`/`-1`) only. Vertical and ambiguous rows (`0`)
@@ -13424,34 +14136,25 @@ fn prefilter_features_with_ranking(
                     }
                 }
             }
-            let outcome = neoethos_data::core::stats_f64::pearson_pairwise(&xs, &ys);
-            if outcome.skipped > 0 {
-                had_nonfinite = true;
-            }
+            let (mut a, mut used, skipped) = correlate(&xs, &ys);
+            had_nonfinite |= skipped > 0;
             // A column is scored on the direction it predicts BETTER. The
             // GA trades both ways, so a feature that only calls declines is
             // as useful as one that only calls advances — and ranking on the
             // long label alone silently preferred the latter.
-            let mut a = if outcome.is_rankable() {
-                Some(outcome.abs())
-            } else {
-                None
-            };
             if short_labels.is_some() {
                 // Direction-only scores the short direction on its own
                 // decided rows; the default scores it on the same rows as
                 // the long direction (the two labels share the bar index).
-                let short_outcome = if spec.direction_only_ranking {
-                    neoethos_data::core::stats_f64::pearson_pairwise(&xs_short, &ys_short)
+                let xs = if spec.score == PrefilterScoreV1::DirectionOnly {
+                    &xs_short
                 } else {
-                    neoethos_data::core::stats_f64::pearson_pairwise(&xs, &ys_short)
+                    &xs
                 };
-                if short_outcome.skipped > 0 {
-                    had_nonfinite = true;
-                }
-                if short_outcome.is_rankable() {
-                    let s = short_outcome.abs();
-                    a = Some(a.map_or(s, |l: f64| l.max(s)));
+                let (short, short_used, skipped) = correlate(xs, &ys_short);
+                had_nonfinite |= skipped > 0;
+                if short.is_some_and(|s| a.is_none_or(|l| s > l)) {
+                    (a, used) = (short, short_used);
                 }
             }
             // Unrankable in BOTH directions is what excludes a column — one
@@ -13462,6 +14165,7 @@ fn prefilter_features_with_ranking(
             };
             worst = worst.min(a);
             best = best.max(a);
+            rows = rows.min(used);
         }
         if !rankable_in_all || !worst.is_finite() {
             return ColumnScore {
@@ -13470,6 +14174,8 @@ fn prefilter_features_with_ranking(
                 instability: 0.0,
                 had_nonfinite,
                 rankable: false,
+                low_coverage: false,
+                rows: 0,
             };
         }
         ColumnScore {
@@ -13478,6 +14184,8 @@ fn prefilter_features_with_ranking(
             instability: best - worst,
             had_nonfinite,
             rankable: true,
+            low_coverage: false,
+            rows,
         }
     };
 
@@ -13683,6 +14391,9 @@ fn prefilter_features_with_ranking(
                     purged_template_keeps.push(&features.names[idx]);
                     continue;
                 }
+                if scored.iter().any(|e| e.idx == idx && e.low_coverage) {
+                    continue;
+                }
                 kept.insert(idx);
             }
         }
@@ -13707,8 +14418,7 @@ fn prefilter_features_with_ranking(
     // State force-keeps keep their INFINITY slots at the head; purged and
     // unrankable columns are appended with `purged`/`score=NaN` so the audit
     // can name every exclusion without guessing from the kept list.
-    // Tuple rows: (index, name, score, instability, timeframe_group, purged).
-    let mut ranking: Vec<(usize, String, f64, f64, u32, bool)> = Vec::new();
+    let mut ranking: Vec<RankedColumnV1> = Vec::new();
     if spec.audit_ranking {
         let mut rankable: Vec<&ColumnScore> = scored.iter().filter(|e| e.rankable).collect();
         rankable.sort_by(|a, b| {
@@ -13717,29 +14427,28 @@ fn prefilter_features_with_ranking(
                 .unwrap_or(std::cmp::Ordering::Equal)
                 .then_with(|| a.idx.cmp(&b.idx))
         });
-        ranking.extend(rankable.iter().map(|entry| {
-            (
-                entry.idx,
-                features.names[entry.idx].clone(),
-                entry.score,
-                entry.instability,
-                sealed_schema.timeframe_group_ids()[entry.idx],
-                false,
-            )
-        }));
-        for entry in &scored {
-            if entry.rankable {
-                continue;
-            }
-            ranking.push((
-                entry.idx,
-                features.names[entry.idx].clone(),
-                f64::NAN,
-                0.0,
-                sealed_schema.timeframe_group_ids()[entry.idx],
-                purged.contains(&entry.idx),
-            ));
-        }
+        let row = |entry: &ColumnScore, place: usize| RankedColumnV1 {
+            index: entry.idx,
+            name: features.names[entry.idx].clone(),
+            score: if entry.rankable {
+                entry.score
+            } else {
+                f64::NAN
+            },
+            instability: entry.instability,
+            timeframe_group: sealed_schema.timeframe_group_ids()[entry.idx],
+            purged: purged.contains(&entry.idx),
+            rows: entry.rows,
+            forced: sealed_schema.column_class_flags()[entry.idx]
+                & crate::prefilter_schema_v1::COLUMN_CLASS_STATE_V1
+                != 0
+                || sealed_schema.template_force_keep_flags()[entry.idx] != 0,
+            competitive: entry.score.is_finite() && place < actual_top_k,
+            kept: keep_indices.binary_search(&entry.idx).is_ok(),
+        };
+        ranking.extend(rankable.iter().enumerate().map(|(place, e)| row(e, place)));
+        let excluded = scored.iter().filter(|entry| !entry.rankable);
+        ranking.extend(excluded.map(|entry| row(entry, usize::MAX)));
     }
 
     Ok((features.select_columns(&keep_indices)?, census, ranking))
@@ -14395,6 +15104,112 @@ fn screen_candidates_by_signal_count(
     ))
 }
 
+/// How many tries the luck test counts: every gene slot the genetic search
+/// scored, including genes it later dropped and candidates an earlier filter
+/// removed. A survivor scored again counts again, which only raises the bar.
+/// Without a record that covers the handed-over candidates there is no count.
+fn luck_trial_count(
+    census: Option<&crate::genetic::GenerationCensusV1>,
+    returned_candidates: usize,
+) -> std::result::Result<usize, String> {
+    census
+        .and_then(|census| usize::try_from(census.generation_evaluation_slots).ok())
+        .filter(|&slots| slots >= returned_candidates)
+        .ok_or_else(|| {
+            "REFUSED: the search did not record how many genes it scored for these candidates."
+                .to_string()
+        })
+}
+
+/// The luck benchmark for this run, or why there is none. The label goes into
+/// the stage report: a refusal must not read like a candidate that was scored
+/// and failed.
+///
+/// `trials` pairs each scored series with whether the single-signal screen made
+/// it. The bar is the highest of the pooled one and one per family, all at the
+/// same count of tries: thousands of near-identical GA genes shrink the pooled
+/// spread of Sharpes, and with it the bar the screen would have to clear. A
+/// family with no series has no bar; one that has series but too few to measure
+/// refuses the whole test.
+fn luck_benchmark(
+    census: Option<&crate::genetic::GenerationCensusV1>,
+    returned_candidates: usize,
+    trials: &[(bool, &[f64])],
+) -> std::result::Result<LuckBars, (&'static str, String)> {
+    let attempts = luck_trial_count(census, returned_candidates)
+        .map_err(|refusal| ("luck_census_refused", refusal))?;
+    let pooled = crate::deflated::LuckBenchmark::from_trials(
+        trials.iter().map(|(_, returns)| *returns),
+        attempts,
+    )
+    .map_err(|refusal| ("luck_benchmark_refused", refusal))?;
+    let family = |screen: bool| {
+        let rows = || trials.iter().filter(move |(made, _)| *made == screen);
+        if rows().next().is_none() {
+            return Ok(None);
+        }
+        crate::deflated::LuckBenchmark::from_trials(rows().map(|(_, returns)| *returns), attempts)
+            .map(Some)
+            .map_err(|refusal| ("luck_family_refused", refusal))
+    };
+    Ok(LuckBars {
+        pooled,
+        screen: family(true)?,
+        ga: family(false)?,
+    })
+}
+
+/// The bar of the whole pool and of each family that has series.
+struct LuckBars {
+    pooled: crate::deflated::LuckBenchmark,
+    screen: Option<crate::deflated::LuckBenchmark>,
+    ga: Option<crate::deflated::LuckBenchmark>,
+}
+
+impl LuckBars {
+    /// The highest bar and whose it is: what a candidate has to clear.
+    fn strictest(&self) -> (&'static str, crate::deflated::LuckBenchmark) {
+        let mut strictest = ("pool", self.pooled);
+        for (name, family) in [("screen", self.screen), ("ga", self.ga)] {
+            if let Some(bar) = family
+                && bar.expected_max_sharpe_per_period > strictest.1.expected_max_sharpe_per_period
+            {
+                strictest = (name, bar);
+            }
+        }
+        strictest
+    }
+}
+
+/// Indices of the monthly periods that do not overlap the window the genetic
+/// search trained on. A month that is only partly inside it counts as seen.
+fn months_outside_training(
+    period_keys: &[i64],
+    training: Option<&crate::funnel_profile::Stage1EvaluationWindow>,
+) -> Vec<usize> {
+    let key_of = |ms: i64| {
+        crate::trial_returns::month_keys_spanning(ms, ms)
+            .first()
+            .copied()
+    };
+    let span = training.and_then(|window| {
+        Some((
+            key_of(window.first_timestamp_ms?)?,
+            key_of(window.last_timestamp_ms?)?,
+        ))
+    });
+    // Without the training window nothing can be called unseen.
+    let Some((first, last)) = span else {
+        return Vec::new();
+    };
+    period_keys
+        .iter()
+        .enumerate()
+        .filter(|&(_, &key)| key < first || key > last)
+        .map(|(index, _)| index)
+        .collect()
+}
+
 fn finalize_candidates_with_progress<F>(
     candidates: Vec<Gene>,
     candidate_metrics: Vec<[f64; 11]>,
@@ -14605,6 +15420,12 @@ where
     let ranked_candidate_genes: Vec<Gene> = ranked_candidates
         .iter()
         .map(|(_, gene)| gene.clone())
+        .collect();
+    // For the luck test: which candidates the single-signal screen made.
+    let screen_candidates: std::collections::HashSet<usize> = ranked_candidates
+        .iter()
+        .filter(|(_, gene)| crate::genetic::signal_screen::is_screen_gene(gene))
+        .map(|(candidate_idx, _)| *candidate_idx)
         .collect();
     ensure_gene_artifact_metrics_finite_v1(
         &ranked_candidate_genes,
@@ -14911,6 +15732,9 @@ where
     });
 
     let filtered_count = filtered.len();
+    // Monthly returns of every screened candidate, for the luck test below.
+    let mut trial_monthly: Vec<(usize, Vec<f64>)> = Vec::new();
+    let mut luck_period_keys: Vec<i64> = Vec::new();
     let mut quality_metrics = Vec::new();
     let mut quality_candidate_indices = Vec::new();
     // Filled by the quality screen below; stays all-zero when the screen is
@@ -15716,6 +16540,7 @@ where
             features.timestamps.first().copied().unwrap_or(0),
             features.timestamps.last().copied().unwrap_or(0),
         );
+        luck_period_keys.clone_from(&trial_period_keys);
         if trial_period_keys.is_empty() {
             tracing::warn!(
                 target: "neoethos_search::trial_returns",
@@ -16082,6 +16907,7 @@ where
                 Vec::with_capacity(screened_rows.len());
             for (candidate, row) in screened_rows {
                 screened.push(candidate);
+                trial_monthly.push((row.candidate_index, row.returns.clone()));
                 chunk_rows.push(row);
             }
             trial_rows_total += chunk_rows.len();
@@ -16453,6 +17279,119 @@ where
         }
     }
 
+    // ── LUCK TEST ──────────────────────────────────────────────────────────
+    // The later gates re-measure candidates on data the search already used,
+    // so with thousands of tries some pure noise clears all of them. Ask what
+    // they cannot: on months the search never trained on, is this Sharpe
+    // beyond what the best of this many tries reaches from nothing?
+    let before_luck_test = filtered.len();
+    let mut luck_reason = "luck_below_threshold_or_undefined";
+    if config.min_deflated_sharpe > 0.0 && !filtered.is_empty() {
+        let unseen =
+            months_outside_training(&luck_period_keys, funnel.stage1_evaluation_window.as_ref());
+        let unseen_returns =
+            |returns: &[f64]| -> Vec<f64> { unseen.iter().map(|&i| returns[i]).collect() };
+        let trials: Vec<(usize, Vec<f64>)> = trial_monthly
+            .iter()
+            .map(|(candidate_idx, returns)| (*candidate_idx, unseen_returns(returns)))
+            .collect();
+        let census = funnel
+            .ga_handoff_v1
+            .as_ref()
+            .and_then(|handoff| handoff.generation_census.as_ref());
+        let by_family: Vec<(bool, &[f64])> = trials
+            .iter()
+            .map(|(candidate_idx, returns)| {
+                (
+                    screen_candidates.contains(candidate_idx),
+                    returns.as_slice(),
+                )
+            })
+            .collect();
+        // Rows with a computable Sharpe: a flat series is replayed, not valid.
+        let valid = |screen: bool| {
+            crate::deflated::computable_sharpes(
+                by_family
+                    .iter()
+                    .filter(|(family, _)| *family == screen)
+                    .map(|(_, returns)| *returns),
+            )
+        };
+        match luck_benchmark(census, ga_returned_candidates, &by_family) {
+            Ok(bars) => {
+                let (binding, luck) = bars.strictest();
+                let height = |bar: Option<crate::deflated::LuckBenchmark>| {
+                    bar.map(|bar| bar.expected_max_sharpe_per_period)
+                };
+                let passed: std::collections::HashSet<usize> = trials
+                    .iter()
+                    .filter(|(_, returns)| {
+                        luck.probability(returns)
+                            .is_some_and(|p| p >= config.min_deflated_sharpe)
+                    })
+                    .map(|(candidate_idx, _)| *candidate_idx)
+                    .collect();
+                // Beside it, never instead of it: how many would pass a bar that
+                // good candidates cannot raise.
+                let without_skill =
+                    crate::deflated::LuckBenchmark::without_skill(luck.trials_n, unseen.len()).ok();
+                let would_pass = without_skill.map(|bar| {
+                    trials
+                        .iter()
+                        .filter(|(_, returns)| {
+                            bar.probability(returns)
+                                .is_some_and(|p| p >= config.min_deflated_sharpe)
+                        })
+                        .count()
+                });
+                filtered.retain(|(candidate_idx, _)| passed.contains(candidate_idx));
+                tracing::info!(
+                    target: "neoethos_search::funnel",
+                    before = before_luck_test,
+                    after = filtered.len(),
+                    attempts = luck.trials_n,
+                    replayed = by_family.len(),
+                    replayed_screen = by_family.iter().filter(|(screen, _)| *screen).count(),
+                    valid_ga = valid(false),
+                    valid_screen = valid(true),
+                    months = unseen.len(),
+                    luck_sharpe_per_month = luck.expected_max_sharpe_per_period,
+                    binding,
+                    bar_pool = bars.pooled.expected_max_sharpe_per_period,
+                    bar_screen = ?height(bars.screen),
+                    bar_ga = ?height(bars.ga),
+                    bar_without_skill = ?height(without_skill),
+                    would_pass_without_skill = ?would_pass,
+                    min_deflated_sharpe = config.min_deflated_sharpe,
+                    "luck test — candidates that beat the best Sharpe luck alone would produce"
+                );
+            }
+            Err((label, refusal)) => {
+                // Not computable is not a pass.
+                luck_reason = label;
+                tracing::warn!(
+                    target: "neoethos_search::funnel",
+                    label,
+                    reason = %refusal,
+                    valid_ga = valid(false),
+                    valid_screen = valid(true),
+                    months = unseen.len(),
+                    "luck test not computable — no candidate is admitted. Use a longer history, \
+                     or set models.prop_search_min_deflated_sharpe to 0 to run without it."
+                );
+                filtered.clear();
+            }
+        }
+    }
+    funnel.record_stage("passed_luck_test", before_luck_test, filtered.len());
+    if before_luck_test > filtered.len() {
+        funnel.add_reject_reason(
+            "passed_luck_test",
+            luck_reason,
+            before_luck_test - filtered.len(),
+        );
+    }
+
     // Prop-firm window-pass gate. Default behavior in `PropFirm` mode.
     // For each surviving candidate, simulate trades on N 60-day windows
     // sampled across history and check FTMO rules on each. Candidates
@@ -16717,11 +17656,17 @@ where
         search_config_hash: search_state_config_hash.to_owned(),
         trials: Vec::with_capacity(wf_candidates.len()),
     };
+    let stage1_rows = funnel
+        .stage1_evaluation_window
+        .as_ref()
+        .map(|window| window.start_row..window.end_row_exclusive);
+    let walkforward_gate = WalkforwardGate::new(features, config, stage1_rows.as_ref())?;
     let candidate_wf = discovery_walkforward_verdicts(
         &wf_candidates,
         features,
         ohlcv,
         config,
+        &walkforward_gate,
         effective_smc_gate_threshold,
         population_execution_run,
         |range, detailed, summaries| {
@@ -16730,7 +17675,8 @@ where
                     .iter()
                     .position(|archived| archived.strategy_id == gene.strategy_id)
                     .ok_or_else(|| anyhow::anyhow!("WF candidate is absent from its archive"))?;
-                let trial = walkforward_selection_trial(archive_index, gene, summary, config.mode)?;
+                let trial =
+                    walkforward_selection_trial(archive_index, gene, summary, &walkforward_gate)?;
                 trial
                     .strategy_identity
                     .validate_against(&ranked_candidate_genes[archive_index])?;
@@ -17371,6 +18317,10 @@ where
             effective_smc_gate_threshold,
             &pbo_candidates,
             ga_returned_candidates,
+            funnel
+                .stage1_evaluation_window
+                .as_ref()
+                .map(|window| window.start_row..window.end_row_exclusive),
             population_execution_run,
         )?;
     }
@@ -17954,11 +18904,11 @@ pub fn ensure_portfolio_export_ready(result: &DiscoveryResult) -> Result<()> {
     }
     anyhow::bail!(
         "Portfolio selection export requires all configured selection gates \
-         (walkforward_passed={} cpcv_passed={} pbo_passed={}). The criteria are unchanged; \
+         (walkforward_passed={} cpcv_passed={} pbo={}). The criteria are unchanged; \
          inspect the recorded walk-forward, CPCV and PBO evidence.",
         result.validation_gates.walkforward_passed,
         result.validation_gates.cpcv_passed,
-        result.validation_gates.pbo_passed
+        result.validation_gates.pbo_summary()
     );
 }
 
@@ -18948,6 +19898,7 @@ pub fn build_discovery_profile(
     // binds it to `_name` with a written justification). Sixteen months of
     // "two runs differ and nobody can say why" is the cost of the old `..`.
     let DiscoveryConfig {
+        min_deflated_sharpe,
         // Not in the run profile yet (section 14.8 stamp gap); bound so a new
         // field can never be added to DiscoveryConfig without this destructure
         // noticing it.
@@ -18957,6 +19908,8 @@ pub fn build_discovery_profile(
         // section 14.8 stamp gap); a new field can never be added to
         // DiscoveryConfig without this destructure noticing it.
         max_hold_bars: _max_hold_bars @ _,
+        next_open_fills,
+        cpcv_cut_folds,
         timeframe_label,
         evaluation_symbol,
         evaluation_account_currency,
@@ -19060,10 +20013,13 @@ pub fn build_discovery_profile(
         risky_weekly_entries_report_only,
         risky_lot_constraints,
         prefilter_direction_only_ranking,
+        prefilter_over_error_ranking,
         prefilter_purge_prefixes,
         label_cost_symmetric,
     } = runtime_overrides;
     DiscoveryRunProfile {
+        next_open_fills: next_open_fills.is_some(),
+        cpcv_cut_folds: *cpcv_cut_folds,
         risky_survival_only: *risky_survival_only,
         risky_account_experiment_v3: *risky_account_experiment_v3,
         risky_minimum_weekly_entries: *risky_minimum_weekly_entries,
@@ -19071,6 +20027,7 @@ pub fn build_discovery_profile(
         risky_lot_constraints: risky_lot_constraints.clone(),
         weekly_cadence: *weekly_cadence,
         prefilter_direction_only_ranking: *prefilter_direction_only_ranking,
+        prefilter_over_error_ranking: *prefilter_over_error_ranking,
         prefilter_purge_prefixes: prefilter_purge_prefixes.clone(),
         label_cost_symmetric: *label_cost_symmetric,
         population_eval_engines,
@@ -19132,7 +20089,7 @@ pub fn build_discovery_profile(
         cpcv_profitable_fold_ratio: result.validation_gates.cpcv_profitable_fold_ratio,
         validation_temporal_contract_hash: result.validation_gates.temporal_contract_hash.clone(),
         prefilter_top_k: *prefilter_top_k,
-        prefilter_insample_frac: runtime_overrides.resolved_prefilter_insample_frac(),
+        prefilter_insample_frac: runtime_overrides.prefilter_fit_frac(),
         prefilter_min_per_timeframe: *prefilter_min_per_timeframe,
         funnel_stage1_pct: runtime_overrides.resolved_funnel_stage1_pct(),
         validation_evidence_hashes: validation_evidence_hashes.clone(),
@@ -19188,6 +20145,7 @@ pub fn build_discovery_profile(
         discovery_ledger_cache_dir: discovery_ledger_cache_dir.clone(),
         discovery_ledger_archive_top_n: *discovery_ledger_archive_top_n,
         execution: crate::execution_profile::ExecutionEnvironmentProfile::capture(),
+        min_deflated_sharpe: *min_deflated_sharpe,
     }
 }
 
