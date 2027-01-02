@@ -1,0 +1,12 @@
+Part 4: the fix of London, 2118 ordinary days since 2012
+   without the last days of stocks, 2012-2016: +0.17 risks a month (t 0.7) beside +0.29 (t 1.2) of the map, 59% of it, t of the difference +0.5
+   without the last days of stocks, 2017-2020: +0.77 risks a month (t 1.5) beside +0.58 (t 1.4) of the map, 134% of it, t of the difference -1.1
+   without the last days of stocks, 2021-2024: -0.05 risks a month (t -0.2) beside +0.52 (t 1.7) of the map, -9% of it, t of the difference +2.5
+   without the last days of stocks, 2012-2024: +0.29 risks a month (t 1.4) beside +0.45 (t 2.5) of the map, 64% of it, t of the difference +1.2
+   they add +0.160 risks a month, t 1.20 -> NOT SHOWN
+      all 31: 1239 trades, +0.057 risks each
+      without the last days of stocks: 1045 trades, +0.043 risks each
+
+real	0m12.605s
+user	0m21.529s
+sys	0m0.183s

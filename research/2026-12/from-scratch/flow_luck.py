@@ -4,7 +4,9 @@ See PREREG_flow_luck.md. Nothing after 2024 is read and the frozen map does not 
 python3 flow_luck.py table <folder of flow_map.py> <folder with the lists of the forms>     what each form won in each month of 2012 to 2024, in risks: flow_luck_months.csv, flow_luck_forms.csv, flow_luck_wrong.csv
 python3 flow_luck.py look <folder of flow_map.py>                 do the seven windows or the 108 causes look ahead?
 python3 flow_luck.py again <folder of flow_map.py>                the trades of the map in the seven windows, and with the 108 causes: flow_luck_again.csv.gz
-python3 flow_luck.py judge                                        what the choice may have added, from those files"""
+python3 flow_luck.py judge                                        what the choice may have added, from those files
+python3 flow_luck.py ordinary <folder of flow_map.py>             part 4: the fix of London with and without the stocks of the last days, on ordinary days: flow_luck_ordinary.csv.gz
+python3 flow_luck.py missing <folder of flow_map.py> <folder with the lists of the forms>     the trades of the frozen form without a price at the end: flow_luck_missing.csv"""
 import sys
 from pathlib import Path
 
@@ -214,5 +216,41 @@ def judge():
         print(f"   {name}: {first}-2024, {len(g)} trades, {mean[0]:+.2f} risks a month (t {mean[0] / error[0]:.1f})")
 
 
+def ordinary(folder):
+    money = load(folder)
+    x = causes(DAYS, money, stocks(folder))
+    t = pd.concat([trades(folder, "London", x, money).assign(causes="all 31"), trades(folder, "London", x.drop(columns=["stocks yesterday", "stocks, days 2 to 5"]), money).assign(causes="without the last days of stocks")])
+    special = x[["New York is closed", "London alone is closed", *(f"month end {off:+d}" for off in range(-3, 4))]].sum(axis=1)
+    t = t.dropna(subset="net").assign(risk=lambda t: t["net"] / (STOP * t["swing"]), ordinary=lambda t: (t["day"].map(special) == 0).astype(int))
+    t[["causes", "pair", "day", "ordinary", "start", "end", "side", "hope", "swing", "why", "risk"]].to_csv("flow_luck_ordinary.csv.gz", index=False, float_format="%.4f")
+    print(f"Part 4: the fix of London, {(special[DAYS.year >= 2012] == 0).sum()} ordinary days since 2012")
+    won = {name: by_month(g[g["ordinary"] == 1]) for name, g in t.groupby("causes")}
+    for a, b in ((2012, 2016), (2017, 2020), (2021, 2024), (2012, 2024)):
+        span = (MONTHS.year >= a) & (MONTHS.year <= b)
+        beside(f"without the last days of stocks, {a}-{b}", won["all 31"][span], won["without the last days of stocks"][span])
+    (mean,), (error,), _, _ = drawn((won["all 31"] - won["without the last days of stocks"]).to_frame(), times=1)
+    print(f"   they add {mean:+.3f} risks a month, t {mean / error:.2f} -> {'THEY ADD' if mean / error >= 2 else 'NOT SHOWN' if mean > 0 else 'THEY DO NOT ADD'}")
+    for name, g in t[t["ordinary"] == 1].groupby("causes"):
+        print(f"      {name}: {len(g)} trades, {g['risk'].mean():+.3f} risks each")
+
+
+def missing(folder, lists):
+    """Was there a price when the trade would have opened, when came the next one after its end, and what would it have given there?"""
+    money = {c: np.r_[price, np.full(400, np.nan)] for c, price in load(folder).items()}
+    t = one_account(pd.read_pickle(Path(lists) / f"{FROZEN}.pkl").assign(hope=lambda t: -t["rank"], swing=1.0))
+    t = t[measure(t, money).isna()].copy()
+    rows = []
+    for r in t.itertuples():
+        price = (money[r.pair[:3]] if r.pair[:3] != "USD" else 0.0) - (money[r.pair[3:]] if r.pair[3:] != "USD" else 0.0)
+        opens, closes = (int((r.day.tz_localize(r.zone).timestamp() + m * 60 - ORIGIN) // 300) for m in (r.start, r.end))
+        there = np.flatnonzero(np.isfinite(price[opens - 3 : opens + 1]))
+        after = closes + int(np.flatnonzero(np.isfinite(price[closes:]))[0])
+        late = t.loc[[r.Index]].assign(end=r.start + 5 * (after - opens), hi=max(r.hi, r.start + 5 * (after - opens)), stop=1e9)
+        rows.append({"day": r.day.date(), "place": r.place, "pair": r.pair, "start": r.start, "end": r.end, "side": r.side, "a price at the start": int(len(there) > 0), "minutes until the next price": 5 * (after - closes),
+                     "risks at the next price": round(measure(late, money).iloc[0], 3) if len(there) and after - closes < 288 else ""})
+    pd.DataFrame(rows).to_csv("flow_luck_missing.csv", index=False)
+    print(f"   {len(rows)} trades, {sum(r['a price at the start'] for r in rows)} of them with a price at the start")
+
+
 if __name__ == "__main__":
-    {"table": table, "look": look, "again": again, "judge": judge}[sys.argv[1]](*sys.argv[2:])
+    {"table": table, "look": look, "again": again, "judge": judge, "ordinary": ordinary, "missing": missing}[sys.argv[1]](*sys.argv[2:])
