@@ -1,0 +1,25 @@
+Part 1: 109 forms; 6 traded in fewer than 78 months: D only London 0630-0930, D only London 0800-1100, D only London 1610-1800 after the fix, D only London 1800-2100, D only London 1900-2130, D only Tokyo 1015-1600 after the fix
+   quarters: 103 forms, 52 blocks, 0 undefined draws | +2.801 risks a month, error 0.461 | q 2.840, alone 1.448, off for the many forms 0.641, low end +1.493 | largest error of the family 0.96 risks, 1.68 of its own errors
+   all forms, fixed errors: 109 forms, 52 blocks, 0 undefined draws | +2.801 risks a month, error 0.461 | q 2.996, alone 1.705, off for the many forms 0.595, low end +1.421 | largest error of the family 0.96 risks, 1.84 of its own errors
+   blocks of 1 months: 103 forms, 156 blocks, 0 undefined draws | +2.801 risks a month, error 0.422 | q 2.847, alone 1.540, off for the many forms 0.552, low end +1.599 | largest error of the family 0.89 risks, 1.72 of its own errors
+   blocks of 6 months: 103 forms, 26 blocks, 0 undefined draws | +2.801 risks a month, error 0.473 | q 3.224, alone 1.321, off for the many forms 0.899, low end +1.278 | largest error of the family 1.01 risks, 1.81 of its own errors
+   blocks of 12 months: 103 forms, 13 blocks, 0 undefined draws | +2.801 risks a month, error 0.477 | q 4.075, alone 1.473, off for the many forms 1.241, low end +0.858 | largest error of the family 1.13 risks, 2.13 of its own errors
+   one column written twice: 104 forms, 52 blocks, 0 undefined draws | +2.801 risks a month, error 0.461 | q 2.840, alone 1.448, off for the many forms 0.641, low end +1.493 | largest error of the family 0.96 risks, 1.68 of its own errors
+   only those of the first search: 58 forms, 52 blocks, 0 undefined draws | +2.801 risks a month, error 0.461 | q 2.482, alone 1.448, off for the many forms 0.476, low end +1.658 | largest error of the family 0.73 risks, 1.32 of its own errors
+   less the wrong calendars: 103 forms, 52 blocks, 0 undefined draws | +2.555 risks a month, error 0.415 | q 3.061, alone 1.423, off for the many forms 0.679, low end +1.286 | largest error of the family 0.96 risks, 1.88 of its own errors
+   every year the best so far: ahead of the mean form by +0.43 usual months before and +0.25 after; 2015 C chosen as if costs were 1.5 times, 2016 C chosen as if costs were 1.5 times, 2017 C chosen as if costs were 1.5 times, 2018 C chosen as if costs were 1.5 times, 2019 C chosen as if costs were 1.5 times, 2020 C chosen as if costs were 1.5 times, 2021 C half weight after 2 years, 2022 C chosen as if costs were 1.5 times, 2023 C chosen as if costs were 1.5 times, 2024 C chosen as if costs were 1.5 times
+   every year the frozen form: ahead of the mean form by +0.25 usual months before and +0.19 after
+Part 2: the hours, 2015 to 2024
+   risks a month by window: Tokyo 09 to 12 +1.10, Tokyo 12 to 15 +0.00, London 06 to 09 -0.01, London 09 to 12 +0.11, London 12 to 15 +0.02, London 15 to 18 +1.83, London 18 to 21 -0.02
+   all seven windows: +3.03 risks a month (t 5.4) beside +2.95 (t 5.4) of the map, 103% of it, t of the difference -0.5
+   the three best so far: +2.82 risks a month (t 5.1) beside +2.95 (t 5.4) of the map, 96% of it, t of the difference +0.7
+      2015 London 15 to 18, London 09 to 12, London 12 to 15; 2016 London 15 to 18, London 09 to 12, London 12 to 15; 2017 London 15 to 18, London 09 to 12, London 12 to 15; 2018 London 15 to 18, London 09 to 12, Tokyo 09 to 12; 2019 London 15 to 18, Tokyo 09 to 12, London 09 to 12; 2020 London 15 to 18, Tokyo 09 to 12, London 09 to 12; 2021 London 15 to 18, Tokyo 09 to 12, London 09 to 12; 2022 London 15 to 18, Tokyo 09 to 12, London 09 to 12; 2023 London 15 to 18, Tokyo 09 to 12, London 09 to 12; 2024 London 15 to 18, Tokyo 09 to 12, London 09 to 12
+Part 3: the causes
+   108 causes, 2012-2016: +0.40 risks a month (t 1.8) beside +2.40 (t 3.9) of the map, 16% of it, t of the difference +3.8
+   108 causes, 2017-2020: +0.33 risks a month (t 1.7) beside +3.66 (t 3.2) of the map, 9% of it, t of the difference +3.3
+   108 causes, 2021-2024: +0.07 risks a month (t 0.5) beside +2.45 (t 4.1) of the map, 3% of it, t of the difference +3.9
+   108 causes, 2012-2024: +0.28 risks a month (t 2.4) beside +2.80 (t 6.1) of the map, 10% of it, t of the difference +6.1
+   risks won with the 108 causes, by the cause that carries most of each trade: dollar yesterday, at month end +0 +18, stocks, month, at month end +0 +12, JPY yesterday +12, dollar, month, at month end +0 +5, JPY, month, at month end +0 +5, EUR yesterday, at month end +0 +4, CHF, days 2 to 5, at month end +0 +4, EUR, days 2 to 5, at month end +0 +3, dollar, month +3, JPY yesterday, at month end +0 +2, CAD, days 2 to 5, at month end +0 +2, CHF yesterday, at month end +0 +1
+Beside the plan: what was known before, after it was known
+   stocks of the month at the London fix of its last day, after Melvin and Prins, 11/2013: 2014-2024, 219 trades, +0.60 risks a month (t 4.4)
+   the dollar around the Tokyo fix, every day, after Ito and Yamada, 11/2016: 2017-2024, 554 trades, +0.64 risks a month (t 3.6)
