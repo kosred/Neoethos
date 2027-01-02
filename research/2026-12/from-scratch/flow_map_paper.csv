@@ -26,3 +26,12 @@ London,GBPUSD,2026-12-24,935,960,1,stocks yesterday,0.372,5.802,-14.977,-1.291
 London,AUDJPY,2026-12-25,940,960,1,"stocks, days 2 to 5",0.637,7.512,,
 London,GBPUSD,2026-12-25,900,960,1,stocks yesterday,0.404,8.771,,
 Tokyo,USDJPY,2026-12-25,585,605,-1,payment day in Tokyo,0.659,4.384,3.830,0.437
+London,EURUSD,2026-12-29,945,960,-1,month end -2,2.258,4.370,11.952,1.367
+Tokyo,USDJPY,2026-12-30,595,705,-1,payment day in Tokyo,0.218,10.012,-2.034,-0.102
+London,GBPJPY,2026-12-31,940,960,-1,"stocks, month, at month end +0",1.733,5.263,-2.056,-0.195
+London,EURUSD,2026-12-31,930,1035,-1,month end +0,0.315,11.656,23.448,1.006
+Tokyo,CHFJPY,2026-12-31,575,595,1,month end +0,0.038,4.097,-2.995,-0.365
+Tokyo,USDJPY,2026-12-31,595,690,-1,every day,0.062,9.369,-4.869,-0.260
+London,AUDJPY,2027-01-01,925,960,-1,stocks yesterday,0.623,10.020,-1.750,-0.087
+London,GBPUSD,2027-01-01,925,960,-1,stocks yesterday,0.360,6.736,,
+Tokyo,USDJPY,2027-01-01,570,595,-1,Tokyo is closed,0.481,4.769,,
