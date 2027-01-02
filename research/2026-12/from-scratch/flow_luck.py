@@ -31,8 +31,8 @@ PUBLISHED = (("stocks of the month at the London fix of its last day, after Melv
              ("the dollar around the Tokyo fix, every day, after Ito and Yamada, 11/2016", "Tokyo", "every day", 2017))
 
 
-def measure(t, money):
-    """The risks won by every trade: middle prices every five minutes, the same costs for all, the stop of its form, out by the clock."""
+def measure(t, money, late=0):
+    """The risks won by every trade: middle prices every five minutes, the same costs for all, the stop of its form, out by the clock, or so many steps of five minutes later with the risk it was opened with."""
     won = pd.Series(np.nan, t.index)
     leg = lambda c, zone, clock: at(money[c], DAYS, zone, clock) if c != "USD" else 0.0
     for (zone, low, high, pair), g in t.groupby(["zone", "lo", "hi", "pair"]):
@@ -41,7 +41,7 @@ def measure(t, money):
         daily = pd.DataFrame(np.diff(price, axis=1) ** 2).mean(axis=1)
         i, j = (np.array(g[side] - low, int) // 5 for side in ("start", "end"))
         risk = STOP * np.sqrt(daily.rolling(60, min_periods=40).mean().shift(1).to_numpy()[day] * (j - i))
-        held = np.minimum(i[:, None] + np.arange(len(clock)), j[:, None])
+        held = np.minimum(i[:, None] + np.arange(len(clock)), np.minimum(j + late, len(clock) - 1)[:, None])
         way = ((price[day[:, None], held] - price[day, i][:, None]).T * g["side"].to_numpy() / risk).T
         hit = way <= -g["stop"].to_numpy()[:, None] / STOP
         last = np.where(hit.any(1), hit.argmax(1), len(clock) - 1)
@@ -235,21 +235,18 @@ def ordinary(folder):
 
 
 def missing(folder, lists):
-    """Was there a price when the trade would have opened, when came the next one after its end, and what would it have given there?"""
+    """What has no result: was there a price of both currencies when it would have opened, when did the next one come after its end, and what would it have given there?"""
     money = {c: np.r_[price, np.full(400, np.nan)] for c, price in load(folder).items()}
     t = one_account(pd.read_pickle(Path(lists) / f"{FROZEN}.pkl").assign(hope=lambda t: -t["rank"], swing=1.0))
-    t = t[measure(t, money).isna()].copy()
     rows = []
-    for r in t.itertuples():
+    for r in t[measure(t, money).isna()].itertuples():
         price = (money[r.pair[:3]] if r.pair[:3] != "USD" else 0.0) - (money[r.pair[3:]] if r.pair[3:] != "USD" else 0.0)
         opens, closes = (int((r.day.tz_localize(r.zone).timestamp() + m * 60 - ORIGIN) // 300) for m in (r.start, r.end))
-        there = np.flatnonzero(np.isfinite(price[opens - 3 : opens + 1]))
-        after = closes + int(np.flatnonzero(np.isfinite(price[closes:]))[0])
-        late = t.loc[[r.Index]].assign(end=r.start + 5 * (after - opens), hi=max(r.hi, r.start + 5 * (after - opens)), stop=1e9)
-        rows.append({"day": r.day.date(), "place": r.place, "pair": r.pair, "start": r.start, "end": r.end, "side": r.side, "a price at the start": int(len(there) > 0), "minutes until the next price": 5 * (after - closes),
-                     "risks at the next price": round(measure(late, money).iloc[0], 3) if len(there) and after - closes < 288 else ""})
+        there, after = np.isfinite(price[opens - 3 : opens + 1]).any(), int(np.flatnonzero(np.isfinite(price[closes:]))[0])
+        rows.append({"day": r.day.date(), "place": r.place, "pair": r.pair, "start": r.start, "end": r.end, "side": r.side, "a price at the start": int(there), "a price at the end": int(after == 0), "minutes until the next price": 5 * after,
+                     "risks at the next price": round(measure(t.loc[[r.Index]], money, after).iloc[0], 3) if there and r.end + 5 * after <= r.hi else ""})
     pd.DataFrame(rows).to_csv("flow_luck_missing.csv", index=False)
-    print(f"   {len(rows)} trades, {sum(r['a price at the start'] for r in rows)} of them with a price at the start")
+    print(f"   {len(rows)} trades, {sum(r['a price at the start'] for r in rows)} of them with a price at the start, {sum(r['a price at the end'] for r in rows)} with a price at the end only")
 
 
 if __name__ == "__main__":
