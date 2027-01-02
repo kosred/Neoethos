@@ -1,0 +1,11 @@
+2023: 3,367 full hours, EURUSD, real quotes, commission 0.65
+   10/10, right side 50% of the time: 2,371 trades, won 47.9%, -1.12 pips after all costs, months up 5%, at 1% risk -18.7% a month
+   10/10, right side 55% of the time: 2,368 trades, won 52.9%, -0.14 pips after all costs, months up 42%, at 1% risk -2.4% a month
+   10/10, right side 60% of the time: 2,363 trades, won 58.1%, +0.88 pips after all costs, months up 90%, at 1% risk +17.6% a month
+   10/10, right side 65% of the time: 2,360 trades, won 62.3%, +1.71 pips after all costs, months up 99%, at 1% risk +37.2% a month
+   10/10, right side 70% of the time: 2,355 trades, won 67.1%, +2.66 pips after all costs, months up 100%, at 1% risk +63.0% a month
+   10/20, right side 50% of the time: 1,716 trades, won 34.2%, -1.09 pips after all costs, months up 16%, at 1% risk -13.6% a month
+   10/20, right side 55% of the time: 1,684 trades, won 37.5%, -0.21 pips after all costs, months up 40%, at 1% risk -2.7% a month
+   10/20, right side 60% of the time: 1,662 trades, won 40.8%, +0.74 pips after all costs, months up 70%, at 1% risk +10.0% a month
+   10/20, right side 65% of the time: 1,640 trades, won 43.9%, +1.63 pips after all costs, months up 93%, at 1% risk +22.9% a month
+   10/20, right side 70% of the time: 1,607 trades, won 47.2%, +2.55 pips after all costs, months up 99%, at 1% risk +37.7% a month

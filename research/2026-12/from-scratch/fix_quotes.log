@@ -1,0 +1,10 @@
+5886 pair-days with all four legs, 303 left out
+by the middle price: +2.48 bp a day (t +2.23, Sharpe +1.01),  +6.3% a year without leverage, halves +2.70 +2.27, deepest fall -5.7%
+  per leg, bp: [1.11, 0.71, 0.54, 0.06] t [3.9, 1.5, 0.8, 0.1]
+market: quotes cost 1.05 bp per leg, by leg [1.12, 1.0, 0.98, 1.11], by pair {'aud_usd': 1.65, 'eur_usd': 0.33, 'gbp_usd': 0.86, 'nzd_usd': 1.97, 'usd_jpy': 0.46}
+  commission 0.7: -4.53 bp a day (t -4.08, Sharpe -1.84), -11.4% a year without leverage, halves -4.08 -4.98, deepest fall -58.3%, pairs {'aud_usd': -5.99, 'eur_usd': -2.38, 'gbp_usd': -3.96, 'nzd_usd': -6.89, 'usd_jpy': -3.69} -> FAIL
+  commission 0.4: -3.33 bp a day (t -3.00, Sharpe -1.36),  -8.4% a year without leverage, halves -2.88 -3.78, deepest fall -43.9%, pairs {'aud_usd': -4.79, 'eur_usd': -1.18, 'gbp_usd': -2.76, 'nzd_usd': -5.69, 'usd_jpy': -2.49} -> FAIL
+passive: quotes cost 1.18 bp per leg, by leg [1.41, 1.28, 0.87, 1.17], by pair {'aud_usd': 1.65, 'eur_usd': 0.25, 'gbp_usd': 0.9, 'nzd_usd': 2.06, 'usd_jpy': 1.06}
+  commission 0.7: -5.06 bp a day (t -4.57, Sharpe -2.07), -12.7% a year without leverage, halves -5.18 -4.93, deepest fall -64.7%, pairs {'aud_usd': -5.97, 'eur_usd': -2.05, 'gbp_usd': -4.12, 'nzd_usd': -7.23, 'usd_jpy': -6.09} -> FAIL
+  commission 0.4: -3.86 bp a day (t -3.48, Sharpe -1.58),  -9.7% a year without leverage, halves -3.98 -3.73, deepest fall -50.3%, pairs {'aud_usd': -4.77, 'eur_usd': -0.85, 'gbp_usd': -2.92, 'nzd_usd': -6.03, 'usd_jpy': -4.89} -> FAIL
+limit orders of the eight sides we need: 47088, filled in time 76.8%

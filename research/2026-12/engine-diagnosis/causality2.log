@@ -1,0 +1,20 @@
+   Compiling neoethos-data v0.5.6 (/home/claude/neoethos-exp/crates/neoethos-data)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.35s
+     Running tests/feature_prefix_causality.rs (target/debug/deps/feature_prefix_causality-023260b9e3625df0)
+
+running 1 test
+classic: 1776 columns
+smc: 46 columns
+quant: 63 columns
+session: 23 columns
+footprint: 7 columns
+regime: 14 columns
+comparisons: 9628; names absent from a prefix run: 0
+  NEEDS-MORE-HISTORY classic:bandpass_200_bp: no value at prefixes {1500, 2200, 2600}
+  NEEDS-MORE-HISTORY classic:bandpass_200_bp_normalized: no value at prefixes {1500, 2200, 2600}
+  NEEDS-MORE-HISTORY classic:bandpass_200_signal: no value at prefixes {1500, 2200, 2600}
+  NEEDS-MORE-HISTORY classic:bandpass_200_trigger: no value at prefixes {1500, 2200, 2600}
+test no_feature_column_changes_when_future_bars_are_appended ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 30.72s
+

@@ -1,0 +1,11 @@
+Morning 2016 to 2020, real bid and ask, commission 0.65 pip, stop 25 pips: 536 trades, net +1.51 (t +2.0), won 50%, stopped 10%, spread 0.6
+   2016: 104 trades, net +2.32 (t +1.2), won 51%, stopped 15%, spread 0.6
+   2017: 102 trades, net +2.37 (t +1.6), won 50%, stopped 5%, spread 0.4
+   2018: 120 trades, net +1.75 (t +1.0), won 49%, stopped 8%, spread 0.6
+   2019: 90 trades, net -2.49 (t -1.7), won 41%, stopped 11%, spread 0.4
+   2020: 120 trades, net +2.83 (t +1.7), won 55%, stopped 9%, spread 0.7
+   aud_usd: 117 trades, net +0.47 (t +0.5), won 44%, stopped 2%, spread 0.9
+   eur_usd: 132 trades, net +1.92 (t +1.5), won 50%, stopped 5%, spread 0.3
+   gbp_usd: 154 trades, net +1.95 (t +1.1), won 53%, stopped 23%, spread 0.9
+   usd_jpy: 133 trades, net +1.50 (t +1.2), won 51%, stopped 5%, spread 0.3
+   -> NOT PROVEN (mean +1.51, t 1.95, years up 4 of 5, pairs up 4 of 4)

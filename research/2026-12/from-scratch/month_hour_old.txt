@@ -1,0 +1,15 @@
+2003 to 2011, minute prices of another source, stocks moved at least 1%
+   all: 67 month ends | into +13.87 (t +4.0), won 71%, after costs +12.79 | back +3.32 (t +1.2), won 55%, after costs +2.24
+      up: 39 month ends | into +18.48 (t +5.6), won 75%, after costs +17.39 | back +1.91 (t +0.5), won 53%, after costs +0.83
+      down: 28 month ends | into +7.45 (t +1.1), won 65%, after costs +6.37 | back +5.29 (t +1.5), won 57%, after costs +4.21
+      AUDUSD: 67 month ends | into +13.62 (t +4.8), won 75%, after costs +12.47 | back +5.60 (t +2.4), won 61%, after costs +4.45
+      EURUSD: 67 month ends | into +11.21 (t +3.0), won 73%, after costs +10.26 | back +5.07 (t +1.6), won 57%, after costs +4.12
+      GBPUSD: 67 month ends | into +16.78 (t +2.9), won 66%, after costs +15.63 | back -0.70 (t -0.2), won 46%, after costs -1.85
+      2005: 9 month ends | into +0.98, won 63%, after costs -0.11 | back +4.87, won 67%, after costs +3.79
+      2006: 10 month ends | into +19.14, won 77%, after costs +18.05 | back -13.75, won 20%, after costs -14.83
+      2007: 8 month ends | into +17.66, won 71%, after costs +16.58 | back -2.02, won 58%, after costs -3.11
+      2008: 8 month ends | into +24.44, won 71%, after costs +23.36 | back +10.54, won 58%, after costs +9.46
+      2009: 10 month ends | into +7.64, won 63%, after costs +6.55 | back +12.33, won 70%, after costs +11.25
+      2010: 11 month ends | into +20.62, won 88%, after costs +19.54 | back +3.74, won 45%, after costs +2.66
+      2011: 11 month ends | into +8.10, won 64%, after costs +7.02 | back +7.62, won 67%, after costs +6.53
+   -> HOLDS (after costs +7.51, t +3.81, 402 trades)

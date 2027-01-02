@@ -1,0 +1,107 @@
+== EURUSD: 3325 days 2012-01-02 to 2024-12-31
+STATE: no position up to the change moves: True later ones do: True
+-- planted signal
+EURUSD STATE 10        gross  +4.45 pips a day (t +6.02), +1.52 per full trade against a cost of 1.00 | net  +1.52 (t  +2.05), halves  +1.61  +1.42 | cheap  +2.69 (t  +3.64) |  2.9 trades a day
+                       25 rules ready in the state of the moment -> FAIL
+EURUSD STATE 40        gross  +4.97 pips a day (t +6.62), +1.57 per full trade against a cost of 1.00 | net  +1.80 (t  +2.41), halves  +2.64  +0.96 | cheap  +3.07 (t  +4.10) |  3.2 trades a day
+                       101 rules ready in the state of the moment -> FAIL
+EURUSD STATE all       gross  +6.72 pips a day (t +8.15), +2.61 per full trade against a cost of 1.00 | net  +4.14 (t  +5.04), halves  +4.93  +3.36 | cheap  +5.18 (t  +6.29) |  2.6 trades a day
+                       340 rules ready in the state of the moment -> PASS
+EURUSD TREES 15m       gross  +5.18 pips a day (t +19.51), +3.35 per full trade against a cost of 1.00 | net  +3.64 (t +14.12), halves  +2.83  +4.45 | cheap  +4.26 (t +16.37) |  1.5 trades a day
+                       correlation of guess and move +0.0675 -> PASS
+EURUSD TREES 60m       gross  +6.28 pips a day (t +8.93), +1.61 per full trade against a cost of 1.00 | net  +2.37 (t  +3.38), halves  +1.76  +2.99 | cheap  +3.93 (t  +5.61) |  3.9 trades a day
+                       correlation of guess and move +0.0789 -> PASS
+EURUSD TREES 240m      gross  +4.86 pips a day (t +6.38), +2.15 per full trade against a cost of 1.00 | net  +2.61 (t  +3.43), halves  +3.03  +2.18 | cheap  +3.51 (t  +4.61) |  2.3 trades a day
+                       correlation of guess and move +0.0788 -> PASS
+-- real prices
+EURUSD STATE 10        gross  +1.51 pips a day (t +2.01), +0.52 per full trade against a cost of 1.00 | net  -1.42 (t  -1.90), halves  -0.69  -2.16 | cheap  -0.25 (t  -0.33) |  2.9 trades a day
+                       19 rules ready in the state of the moment -> FAIL
+EURUSD STATE 40        gross  +1.13 pips a day (t +1.53), +0.34 per full trade against a cost of 1.00 | net  -2.20 (t  -2.99), halves  -0.21  -4.19 | cheap  -0.87 (t  -1.18) |  3.3 trades a day
+                       60 rules ready in the state of the moment -> FAIL
+EURUSD STATE all       gross  +2.23 pips a day (t +2.68), +0.89 per full trade against a cost of 1.00 | net  -0.29 (t  -0.35), halves  +0.97  -1.54 | cheap  +0.72 (t  +0.87) |  2.5 trades a day
+                       162 rules ready in the state of the moment -> FAIL
+EURUSD TREES 15m       gross  +0.35 pips a day (t +2.57), +0.42 per full trade against a cost of 1.00 | net  -0.49 (t  -3.37), halves  -0.84  -0.13 | cheap  -0.15 (t  -1.08) |  0.8 trades a day
+                       correlation of guess and move +0.0192 -> FAIL
+EURUSD TREES 60m       gross  +2.72 pips a day (t +3.87), +0.72 per full trade against a cost of 1.00 | net  -1.04 (t  -1.49), halves  -0.65  -1.42 | cheap  +0.47 (t  +0.67) |  3.8 trades a day
+                       correlation of guess and move +0.0208 -> FAIL
+EURUSD TREES 240m      gross  +2.15 pips a day (t +2.77), +1.00 per full trade against a cost of 1.00 | net  +0.00 (t  +0.00), halves  +1.41  -1.41 | cheap  +0.86 (t  +1.11) |  2.1 trades a day
+                       correlation of guess and move +0.0306 -> FAIL
+== GBPUSD: 3326 days 2012-01-02 to 2024-12-31
+GBPUSD STATE 10        gross  -0.28 pips a day (t -0.28), -0.10 per full trade against a cost of 1.40 | net  -4.39 (t  -4.44), halves  -3.61  -5.18 | cheap  -2.75 (t  -2.78) |  2.9 trades a day
+                       17 rules ready in the state of the moment -> FAIL
+GBPUSD STATE 40        gross  -1.44 pips a day (t -1.40), -0.43 per full trade against a cost of 1.40 | net  -6.10 (t  -5.94), halves  -5.02  -7.19 | cheap  -4.24 (t  -4.12) |  3.3 trades a day
+                       51 rules ready in the state of the moment -> FAIL
+GBPUSD STATE all       gross  +2.06 pips a day (t +2.01), +0.74 per full trade against a cost of 1.40 | net  -1.85 (t  -1.81), halves  -0.67  -3.02 | cheap  -0.29 (t  -0.28) |  2.8 trades a day
+                       76 rules ready in the state of the moment -> FAIL
+GBPUSD TREES 15m       gross  +0.28 pips a day (t +1.96), +0.63 per full trade against a cost of 1.40 | net  -0.34 (t  -2.37), halves  -0.36  -0.32 | cheap  -0.09 (t  -0.64) |  0.4 trades a day
+                       correlation of guess and move +0.0205 -> FAIL
+GBPUSD TREES 60m       gross  +3.55 pips a day (t +4.45), +1.19 per full trade against a cost of 1.40 | net  -0.63 (t  -0.80), halves  -0.81  -0.46 | cheap  +1.04 (t  +1.31) |  3.0 trades a day
+                       correlation of guess and move +0.0171 -> FAIL
+GBPUSD TREES 240m      gross  +1.48 pips a day (t +1.38), +0.69 per full trade against a cost of 1.40 | net  -1.50 (t  -1.40), halves  -0.68  -2.33 | cheap  -0.31 (t  -0.29) |  2.1 trades a day
+                       correlation of guess and move +0.0133 -> FAIL
+== AUDUSD: 3328 days 2012-01-02 to 2024-12-31
+AUDUSD STATE 10        gross  -0.56 pips a day (t -0.99), -0.22 per full trade against a cost of 1.20 | net  -3.57 (t  -6.33), halves  -3.29  -3.84 | cheap  -2.36 (t  -4.20) |  2.5 trades a day
+                       15 rules ready in the state of the moment -> FAIL
+AUDUSD STATE 40        gross  +0.52 pips a day (t +0.90), +0.17 per full trade against a cost of 1.20 | net  -3.15 (t  -5.53), halves  -2.35  -3.94 | cheap  -1.68 (t  -2.95) |  3.1 trades a day
+                       39 rules ready in the state of the moment -> FAIL
+AUDUSD STATE all       gross  +0.94 pips a day (t +1.63), +0.34 per full trade against a cost of 1.20 | net  -2.35 (t  -4.08), halves  -2.32  -2.38 | cheap  -1.04 (t  -1.80) |  2.7 trades a day
+                       46 rules ready in the state of the moment -> FAIL
+AUDUSD TREES 15m       gross  +0.14 pips a day (t +1.95), +0.60 per full trade against a cost of 1.20 | net  -0.14 (t  -1.91), halves  -0.24  -0.03 | cheap  -0.03 (t  -0.38) |  0.2 trades a day
+                       correlation of guess and move +0.0172 -> FAIL
+AUDUSD TREES 60m       gross  +0.86 pips a day (t +2.19), +0.46 per full trade against a cost of 1.20 | net  -1.40 (t  -3.63), halves  -1.62  -1.19 | cheap  -0.50 (t  -1.29) |  1.9 trades a day
+                       correlation of guess and move +0.0127 -> FAIL
+AUDUSD TREES 240m      gross  +1.27 pips a day (t +2.15), +0.66 per full trade against a cost of 1.20 | net  -1.03 (t  -1.75), halves  -0.95  -1.11 | cheap  -0.11 (t  -0.19) |  1.9 trades a day
+                       correlation of guess and move +0.0183 -> FAIL
+== NZDUSD: 2445 days 2015-07-01 to 2024-12-31
+NZDUSD STATE 10        gross  +1.31 pips a day (t +2.06), +0.60 per full trade against a cost of 1.60 | net  -2.15 (t  -3.40), halves  -2.81  -1.50 | cheap  -0.77 (t  -1.21) |  2.2 trades a day
+                       12 rules ready in the state of the moment -> FAIL
+NZDUSD STATE 40        gross  +1.40 pips a day (t +1.95), +0.51 per full trade against a cost of 1.60 | net  -2.98 (t  -4.16), halves  -2.59  -3.38 | cheap  -1.23 (t  -1.71) |  2.7 trades a day
+                       31 rules ready in the state of the moment -> FAIL
+NZDUSD STATE all       gross  -0.03 pips a day (t -0.04), -0.01 per full trade against a cost of 1.60 | net  -3.65 (t  -6.13), halves  -4.61  -2.70 | cheap  -2.20 (t  -3.71) |  2.3 trades a day
+                       31 rules ready in the state of the moment -> FAIL
+NZDUSD TREES 15m       gross  +0.01 pips a day (t +1.00), +1.90 per full trade against a cost of 1.60 | net  +0.00 (t  +0.18), halves  +0.00  +0.00 | cheap  +0.00 (t  +0.54) |  0.0 trades a day
+                       correlation of guess and move +0.0097 -> FAIL
+NZDUSD TREES 60m       gross  -0.04 pips a day (t -0.26), -0.10 per full trade against a cost of 1.60 | net  -0.68 (t  -4.26), halves  -1.50  +0.14 | cheap  -0.42 (t  -2.71) |  0.4 trades a day
+                       correlation of guess and move -0.0045 -> FAIL
+NZDUSD TREES 240m      gross  -0.07 pips a day (t -0.11), -0.04 per full trade against a cost of 1.60 | net  -2.55 (t  -4.20), halves  -3.15  -1.95 | cheap  -1.56 (t  -2.57) |  1.6 trades a day
+                       correlation of guess and move -0.0052 -> FAIL
+== USDJPY: 2457 days 2015-07-01 to 2024-12-31
+USDJPY STATE 10        gross  +0.27 pips a day (t +0.26), +0.10 per full trade against a cost of 1.10 | net  -2.65 (t  -2.48), halves  -2.80  -2.49 | cheap  -1.48 (t  -1.39) |  2.7 trades a day
+                       18 rules ready in the state of the moment -> FAIL
+USDJPY STATE 40        gross  -1.50 pips a day (t -1.44), -0.49 per full trade against a cost of 1.10 | net  -4.86 (t  -4.63), halves  -4.09  -5.63 | cheap  -3.52 (t  -3.36) |  3.1 trades a day
+                       51 rules ready in the state of the moment -> FAIL
+USDJPY STATE all       gross  -0.26 pips a day (t -0.26), -0.09 per full trade against a cost of 1.10 | net  -3.27 (t  -3.22), halves  -3.77  -2.77 | cheap  -2.07 (t  -2.04) |  2.7 trades a day
+                       60 rules ready in the state of the moment -> FAIL
+USDJPY TREES 15m       gross  -0.05 pips a day (t -0.29), -0.15 per full trade against a cost of 1.10 | net  -0.42 (t  -2.35), halves  -0.65  -0.18 | cheap  -0.27 (t  -1.54) |  0.3 trades a day
+                       correlation of guess and move +0.0085 -> FAIL
+USDJPY TREES 60m       gross  +0.93 pips a day (t +1.16), +0.35 per full trade against a cost of 1.10 | net  -1.97 (t  -2.45), halves  -4.22  +0.29 | cheap  -0.81 (t  -1.01) |  2.6 trades a day
+                       correlation of guess and move +0.0130 -> FAIL
+USDJPY TREES 240m      gross  +0.03 pips a day (t +0.03), +0.01 per full trade against a cost of 1.10 | net  -2.27 (t  -2.20), halves  -3.92  -0.62 | cheap  -1.35 (t  -1.31) |  2.1 trades a day
+                       correlation of guess and move -0.0025 -> FAIL
+== USDCHF: 2457 days 2015-07-01 to 2024-12-31
+USDCHF STATE 10        gross  -0.82 pips a day (t -1.13), -0.33 per full trade against a cost of 1.35 | net  -4.15 (t  -5.73), halves  -4.05  -4.24 | cheap  -2.82 (t  -3.89) |  2.5 trades a day
+                       14 rules ready in the state of the moment -> FAIL
+USDCHF STATE 40        gross  +0.95 pips a day (t +1.34), +0.30 per full trade against a cost of 1.35 | net  -3.33 (t  -4.67), halves  -4.65  -2.01 | cheap  -1.61 (t  -2.27) |  3.2 trades a day
+                       39 rules ready in the state of the moment -> FAIL
+USDCHF STATE all       gross  +1.36 pips a day (t +1.95), +0.50 per full trade against a cost of 1.35 | net  -2.29 (t  -3.27), halves  -2.59  -2.00 | cheap  -0.83 (t  -1.19) |  2.7 trades a day
+                       73 rules ready in the state of the moment -> FAIL
+USDCHF TREES 15m       gross  -0.01 pips a day (t -0.25), -0.42 per full trade against a cost of 1.35 | net  -0.05 (t  -1.05), halves  -0.12  +0.02 | cheap  -0.04 (t  -0.73) |  0.0 trades a day
+                       correlation of guess and move +0.0206 -> FAIL
+USDCHF TREES 60m       gross  +0.34 pips a day (t +0.74), +0.16 per full trade against a cost of 1.35 | net  -2.49 (t  -5.42), halves  -3.68  -1.30 | cheap  -1.36 (t  -2.97) |  2.1 trades a day
+                       correlation of guess and move +0.0104 -> FAIL
+USDCHF TREES 240m      gross  +1.58 pips a day (t +2.20), +0.76 per full trade against a cost of 1.35 | net  -1.21 (t  -1.69), halves  -1.97  -0.46 | cheap  -0.10 (t  -0.13) |  2.1 trades a day
+                       correlation of guess and move +0.0155 -> FAIL
+== USDCAD: 2457 days 2015-07-01 to 2024-12-31
+USDCAD STATE 10        gross  -0.20 pips a day (t -0.21), -0.08 per full trade against a cost of 1.45 | net  -4.00 (t  -4.26), halves  -3.95  -4.04 | cheap  -2.48 (t  -2.64) |  2.6 trades a day
+                       17 rules ready in the state of the moment -> FAIL
+USDCAD STATE 40        gross  +0.24 pips a day (t +0.28), +0.08 per full trade against a cost of 1.45 | net  -4.22 (t  -4.89), halves  -1.85  -6.58 | cheap  -2.43 (t  -2.82) |  3.1 trades a day
+                       45 rules ready in the state of the moment -> FAIL
+USDCAD STATE all       gross  +1.52 pips a day (t +1.69), +0.55 per full trade against a cost of 1.45 | net  -2.51 (t  -2.80), halves  -2.38  -2.65 | cheap  -0.90 (t  -1.00) |  2.8 trades a day
+                       59 rules ready in the state of the moment -> FAIL
+USDCAD TREES 15m       gross  +0.19 pips a day (t +1.06), +0.49 per full trade against a cost of 1.45 | net  -0.36 (t  -2.08), halves  -0.81  +0.08 | cheap  -0.14 (t  -0.83) |  0.4 trades a day
+                       correlation of guess and move +0.0083 -> FAIL
+USDCAD TREES 60m       gross  +0.98 pips a day (t +1.35), +0.33 per full trade against a cost of 1.45 | net  -3.30 (t  -4.60), halves  -3.23  -3.38 | cheap  -1.59 (t  -2.21) |  3.0 trades a day
+                       correlation of guess and move +0.0106 -> FAIL
+USDCAD TREES 240m      gross  +1.16 pips a day (t +1.27), +0.55 per full trade against a cost of 1.45 | net  -1.91 (t  -2.09), halves  -2.01  -1.81 | cheap  -0.68 (t  -0.74) |  2.1 trades a day
+                       correlation of guess and move -0.0006 -> FAIL
+

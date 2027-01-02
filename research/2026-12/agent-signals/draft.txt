@@ -1,0 +1,29 @@
+**Verdict: none is reliably profitable after costs.** Some predictability is real but mostly smaller than costs.
+
+Best variant per family, chosen on 2012–19 (cells: 2012–19, then 2020–24; t clustered by day):
+
+| Signal | Trades | Win % | Net pips | t | OOS years + |
+|---|---|---|---|---|---|
+| GBPJPY 24h momentum, hold 6h | 23205/25939 | 48→48 | −1.24→−0.03 | −1.7→−0.05 | 2/5 |
+| EURUSD short 09:00 UTC, 3h | 2049/1299 | 52→52 | +1.45→+0.96 | 2.8→1.8 | 4/5 |
+| EURUSD short Europe hours, long US hours | 4099/2598 | 51→49 | +1.66→−0.06 | 3.7→−0.1 | 1/5 |
+| EURUSD Asian-range break, fade | 1701/1127 | 52→46 | +1.55→−2.80 | 1.4→−2.4 | 0/5 |
+| AUDUSD previous-day break, fade | 1666/1068 | 51→50 | +2.23→+0.72 | 2.2→0.6 | 2/5 |
+| USDCHF month-end fix reversal, 3h | 54/60 | 72→48 | +6.86→+4.69 | 3.0→1.8 | 4/5 |
+
+**Multiple testing:** 2,982 variants; 2,370 eligible (excluding rollover-touching, gold, thin samples). Random-sign baseline: the best in-sample net t exceeds 2.90 only 5% of the time. Observed 3.67, yet that winner then failed. 64 variants had gross t>3 (chance: about 3), averaging 1.60 pips gross in 2012–19 and 0.70 in 2020–24, against 1.41 cost. All 312 pair-level momentum/reversal variants lost in both periods.
+
+**Paper-test at most:**
+- EURUSD 09:00 short leans on 2022 (other years average +0.07). Entering 15 minutes later: +0.63, t 1.2.
+- USD strength after the month-end fix has the same gross sign in both periods in 6 of 7 USD pairs, but gives 12 trades a year. USDCHF drops to +2.7 (t 1.2) with that delay.
+
+**Data problems affecting the bot:**
+1. NZDUSD, USDCAD, USDCHF, USDJPY, EURCHF, EURCAD, EURAUD, GBPJPY are already UTC (history starts July 2015). `prep_sym.py` shifts them 2–3 h; confirmed in `csv_sym/USDJPY`.
+2. The other six follow EU daylight saving (UTC+2/+3), not NY+7. I used corrected clocks.
+3. The five server-stamped FX pairs have corrupt December 2014 prices (excluded) and garbage tick volume, November 2014–September 2017.
+4. The hour-23 fade (not rerun): in 2020–24, EURUSD's first post-rollover bar opens 1.5 pips high, reverts within 15 minutes and has double the range, so stop/limit fills there are unreliable. That jump is absent in 2012–19, so that half is unexplained.
+5. EURJPY long 19:00 UTC, 2h looked superb in 2020–24 (+2.40 net, t 5.3); exiting before New York rollover gives −0.02.
+
+**Round-trip pips** (spread + 0.65): EURUSD 1.0, GBPUSD 1.35, AUDUSD 1.25, NZDUSD 1.65, USDCAD/USDCHF 1.45, USDJPY 1.15, EURGBP 1.25, EURCHF 1.65, EURCAD 1.95, EURAUD/GBPJPY 2.05, EURJPY 1.35, XAUUSD 2.7 (pip $0.10; data only 2019–20). Spread ×5 at 16:45–18:00 NY, ×2 until 19:00. Swaps omitted.
+
+Files: `/home/claude/work/agent_signals/` (`analysis_d0.log`, `stats_d0.csv`).

@@ -1,0 +1,12 @@
+planted in rsi, trades held at most 35 bars, 3,441 scored columns, places by score: now 243, over error 243
+  oracle-1   kept now  1, over error  1 of  1; won 0, lost 0; in the final vocabulary 1 and 1; middle place 2 and 1
+  noisy-0.1  kept now  0, over error 20 of 20; won 20, lost 0; in the final vocabulary 0 and 20; middle place 1819 and 4
+  noisy-0.05 kept now  0, over error 13 of 20; won 13, lost 0; in the final vocabulary 0 and 13; middle place 2569 and 156
+  random-0   kept now  0, over error  0 of 20; won 0, lost 0; in the final vocabulary 0 and 0; middle place 3303 and 2711
+  leading columns in both lists: 143. From D1: now 183, over error 98
+  leading columns with under a tenth of the 7,430 rows: now 5, over error 0; under half: 84 and 14
+  ok     oracle kept
+  ok     noisy 0.1 kept with at least 16 of 20 seeds
+  ok     random kept with at most 4 of 20 seeds
+  ok     nothing depends on prices after Stage 1, and every table is sound
+PASS

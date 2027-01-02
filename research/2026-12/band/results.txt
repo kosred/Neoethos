@@ -1,0 +1,46 @@
+band.py at baf86735 (sha256 61cda9d3...), NQ files of files.sha256, run once on 2026-12-28. Every daily row: daily.csv
+10 files as in the protocol, 3471161 rows, 224 double stamps: 0 with other prices, 194 with another volume
+sessions without a bar: ['2020-07-21']
+2515 sessions, 20 half days, 4 with a missing minute before 13:00, 41 sessions left out
+DECIDES: band and average, 1 minute: 2501 sessions, 58% with a trade, 0.83 round trips a session
+  before costs                       a year +11.18%, moves  7.82%, Sharpe +1.43, t +5.07, deepest fall -6.9%
+  1 basis point a round trip         a year  +9.09%, moves  7.83%, Sharpe +1.16, t +4.12, deepest fall -9.6%
+  1.5 points a round trip            a year  +7.27%, moves  7.85%, Sharpe +0.93, t +3.28, deepest fall -15.4%
+  before costs, longs only           a year  +6.03%, moves  4.94%, Sharpe +1.22, t +4.02, deepest fall -5.2%
+  before costs, shorts only          a year  +5.14%, moves  6.10%, Sharpe +0.84, t +2.94, deepest fall -7.7%
+the same, at once: 2501 sessions, 58% with a trade, 0.83 round trips a session
+  before costs                       a year +12.15%, moves  8.00%, Sharpe +1.52, t +5.45, deepest fall -6.3%
+  1 basis point a round trip         a year +10.06%, moves  8.01%, Sharpe +1.26, t +4.50, deepest fall -8.6%
+  1.5 points a round trip            a year  +8.24%, moves  8.03%, Sharpe +1.03, t +3.67, deepest fall -13.9%
+  before costs, longs only           a year  +6.66%, moves  5.10%, Sharpe +1.31, t +4.33, deepest fall -4.3%
+  before costs, shorts only          a year  +5.48%, moves  6.23%, Sharpe +0.88, t +3.08, deepest fall -7.4%
+opposite band only, 1 minute: 2501 sessions, 58% with a trade, 0.60 round trips a session
+  before costs                       a year +10.58%, moves 10.27%, Sharpe +1.03, t +3.56, deepest fall -18.3%
+  1 basis point a round trip         a year  +9.08%, moves 10.27%, Sharpe +0.88, t +3.05, deepest fall -18.8%
+  1.5 points a round trip            a year  +7.74%, moves 10.28%, Sharpe +0.75, t +2.60, deepest fall -24.5%
+  before costs, longs only           a year  +6.62%, moves  6.49%, Sharpe +1.02, t +3.41, deepest fall -7.4%
+  before costs, shorts only          a year  +3.96%, moves  8.15%, Sharpe +0.49, t +1.68, deepest fall -15.5%
+         DECIDES: band and average, 1 minute  the same, at once  opposite band only, 1 minute
+session                                                                                      
+2015                                     6.0                7.9                          -0.4
+2016                                    -6.1               -4.7                         -12.3
+2017                                     2.4                3.4                           2.9
+2018                                    34.9               33.5                          30.3
+2019                                     0.7                2.1                          -0.2
+2020                                    14.2               12.4                           6.3
+2021                                     8.5                7.7                          10.3
+2022                                    15.1               16.5                          33.8
+2023                                    11.4               13.3                          11.6
+2024                                     3.2                8.0                           7.7
+halves +7.68% +10.49% a year, t +4.12 -> PASS
+
+Looked at afterwards, from daily.csv, deciding nothing (published rule, 1 minute, 1 basis point):
+  break-even cost 5.4 basis points a round trip
+  without the best and the worst 10 days: t 4.0. Without 2018: +6.2% a year, t 2.9. Halves: t 2.5 and 3.3
+  120 months: 62% positive, mean +0.75%, median +0.42%, worst -3.3%, 16% above +3%
+  May to December 2024, after the authors' SPY sample: 169 sessions, +1.9%, t 0.4
+  October to December 2024, after their Nasdaq sample: 64 sessions, +0.2%, t 0.1
+Correction, found by Ariadne: question Q13 of the paper also runs the rule on futures, Nasdaq included by name, January 2007 to
+September 2024: Sharpe 1.23 with their volatility sizing. Ours is 1.16 without it. So this run repeats their own result.
+Her audit (scripts/research/band_daily.py at 367a1da4) rebuilds all numbers of the three versions from daily.csv.
+  days with a trade: 44% win, +57 against -33 basis points

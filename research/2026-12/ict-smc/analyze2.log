@@ -1,0 +1,5 @@
+Traceback (most recent call last):
+  File "/home/claude/research-wt/research/2026-12/ict-smc/analyze2.py", line 6, in <module>
+    src = open("analyze.py").read()
+          ~~~~^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'analyze.py'

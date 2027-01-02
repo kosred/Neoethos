@@ -1,0 +1,2135 @@
+{
+  "column": "rsi",
+  "index": 640,
+  "stage1_sha256": "0b93e0b709a9de596aa3cbba5cc5b1b2f2dd4a1c254b7d61f2ba17a7b9e123b7",
+  "top_k": 240,
+  "horizon": 35,
+  "controls": {
+    "oracle-1-s0": {
+      "planted_sha256": "0f5eebdda3121ca5e0ffc3b1a6c4b08fc17b7780f6ffd4bf40cccf63024e4ad2",
+      "default": {
+        "score": 0.6828717160778266,
+        "rank": 2,
+        "cutoff": [
+          0.14124231541719287,
+          843
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": true,
+        "kept": true,
+        "daily": 182,
+        "table_sha256": "1451c8248b3e9a0bf105eacfb952903166f99eb005a2ac0da52c08765a8824be"
+      },
+      "over_error": {
+        "score": 18.241444104023035,
+        "rank": 1,
+        "cutoff": [
+          3.0636559492101267,
+          1347
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": true,
+        "kept": true,
+        "daily": 97,
+        "table_sha256": "07b33095c26160f9c95ce643872a2aaa35899247d9124b8c0fcbc565bcaacf8f"
+      },
+      "common": 143
+    },
+    "noisy-0.1-s0": {
+      "planted_sha256": "0e0009a849dde5397f7da10efa123c4d95ed7a6e30b552db1553c9a33dae2369",
+      "default": {
+        "score": 0.061596996103735105,
+        "rank": 2040,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "fe5c721964d17315515e484d63f2fc68a9b16beaf26f44876c6966392f9065af"
+      },
+      "over_error": {
+        "score": 5.228822181539022,
+        "rank": 7,
+        "cutoff": [
+          3.0636559492101267,
+          1347
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": true,
+        "kept": true,
+        "daily": 97,
+        "table_sha256": "ee2b11842da265eb80137ea27112f22b4688c63bed4b070affd88aec20ff0d0a"
+      },
+      "common": 142
+    },
+    "noisy-0.1-s1": {
+      "planted_sha256": "134d9ac166f8f7eff1b8d8e336e5d7f61cf278b4f5a6a181349ee8455dedf03f",
+      "default": {
+        "score": 0.07291663935853156,
+        "rank": 1787,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "db6af6690ed3ac6cce90e97a89e600a8c4ba577ff4f0bee26ba387292ef8c773"
+      },
+      "over_error": {
+        "score": 5.934472810161238,
+        "rank": 4,
+        "cutoff": [
+          3.0636559492101267,
+          1347
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": true,
+        "kept": true,
+        "daily": 97,
+        "table_sha256": "86bfdd51485e91e5b4e2394efa8e2164a85e60beddc3bb14686be95c0b42c718"
+      },
+      "common": 142
+    },
+    "noisy-0.1-s2": {
+      "planted_sha256": "2afa15ab1c6624a66365c4a664ecb98783dc52dbb6c31ba3b9829075c8e01cc4",
+      "default": {
+        "score": 0.07478285505078658,
+        "rank": 1755,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "a887f6c93a4ab4393b922bf6ab5ec5bd603016b274502fda465b0f02f1b72272"
+      },
+      "over_error": {
+        "score": 6.135075347496764,
+        "rank": 3,
+        "cutoff": [
+          3.0636559492101267,
+          1347
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": true,
+        "kept": true,
+        "daily": 97,
+        "table_sha256": "389f511cb66ae7281c112da030960f266740566f4e60e46c63738db27485cdca"
+      },
+      "common": 142
+    },
+    "noisy-0.1-s3": {
+      "planted_sha256": "108f8970f7752089c6aebad8665245b6866a80f645027eecac5dd6f6ea482ba1",
+      "default": {
+        "score": 0.05687442777454878,
+        "rank": 2135,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "edcb4b7cb0297729d4e955ba0870a5f0e80fe1c499d8736345c39e5ecfc7b7bc"
+      },
+      "over_error": {
+        "score": 4.662942739887077,
+        "rank": 12,
+        "cutoff": [
+          3.0636559492101267,
+          1347
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": true,
+        "kept": true,
+        "daily": 97,
+        "table_sha256": "04d3815a2cfedc74b99a43bde438c32d8b311e70c9383598d5141974e18935e9"
+      },
+      "common": 142
+    },
+    "noisy-0.1-s4": {
+      "planted_sha256": "9327b29bbe576d5d6d699cfedf922f4707da3f775e1dc8361943d4de2dd45316",
+      "default": {
+        "score": 0.0713477827575038,
+        "rank": 1819,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "a5f318ce3dcd60bf515962102feffdbc72d43eb6b54179d92bda5528673be855"
+      },
+      "over_error": {
+        "score": 5.9107084126048575,
+        "rank": 4,
+        "cutoff": [
+          3.0636559492101267,
+          1347
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": true,
+        "kept": true,
+        "daily": 97,
+        "table_sha256": "f233844115972f212e898af8b5e933979260651c47c0c96a0d9f0644eccb0e94"
+      },
+      "common": 142
+    },
+    "noisy-0.1-s5": {
+      "planted_sha256": "2839c5548760f440ad8f9ab87cdb013c3d585555926a6debc02cf25c4e97ea0c",
+      "default": {
+        "score": 0.06232161564124072,
+        "rank": 2029,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "17a6927541b90ce083a6559d3564b43f090e19913c07c3a888e7a3266c95326c"
+      },
+      "over_error": {
+        "score": 5.182519744861102,
+        "rank": 9,
+        "cutoff": [
+          3.0636559492101267,
+          1347
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": true,
+        "kept": true,
+        "daily": 97,
+        "table_sha256": "a0de7c34c40005b9ff93c7607bffb4fdd5fa4076930c84e7cb1a6d4f0650dab5"
+      },
+      "common": 142
+    },
+    "noisy-0.1-s6": {
+      "planted_sha256": "9a566e1bb28651e0644a239ef12a619ee2b570ab8e729b4fd2964f82972dd140",
+      "default": {
+        "score": 0.0874141159784598,
+        "rank": 1512,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "6d8b2705944c4f948d5b533dfb3bb9bdce6c7e9dbe036a721f6eac35f699c57c"
+      },
+      "over_error": {
+        "score": 7.133091707435896,
+        "rank": 1,
+        "cutoff": [
+          3.0636559492101267,
+          1347
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": true,
+        "kept": true,
+        "daily": 97,
+        "table_sha256": "3b93a02fbfc3706c132a813ac777aaaef5a3c0edb0c2b2bae9be6f51a31d6f37"
+      },
+      "common": 142
+    },
+    "noisy-0.1-s7": {
+      "planted_sha256": "68f5b0bf371ed6768e7fa13e2f9b0183bafaa4fcf0bf46ff008e816900c4d9d6",
+      "default": {
+        "score": 0.06737988686284173,
+        "rank": 1907,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "f1c10b81ab0b3904b8d2f8b10cbb86b7337551dd18f2d1ddee8a80c5dc79af5e"
+      },
+      "over_error": {
+        "score": 5.544103661623813,
+        "rank": 5,
+        "cutoff": [
+          3.0636559492101267,
+          1347
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": true,
+        "kept": true,
+        "daily": 97,
+        "table_sha256": "425aa20d0de0dfd8c47ce478b1e87a23a199d2434f67d488d7bc584276118d3b"
+      },
+      "common": 142
+    },
+    "noisy-0.1-s8": {
+      "planted_sha256": "03424a91c6ba0273bc1f3942de68a3816740cbd10b8c040f359d6dbcbbc03afc",
+      "default": {
+        "score": 0.06635626441457158,
+        "rank": 1929,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "b149d29d95985307e56cb453d944ae4bb91ae3a42252c883d760b3f7716483cc"
+      },
+      "over_error": {
+        "score": 5.625665450504536,
+        "rank": 4,
+        "cutoff": [
+          3.0636559492101267,
+          1347
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": true,
+        "kept": true,
+        "daily": 97,
+        "table_sha256": "1a44c2e39047e32dd2aa01ccbd92d10cbee80b2031d9a234a6e4b2684b68c4f5"
+      },
+      "common": 142
+    },
+    "noisy-0.1-s9": {
+      "planted_sha256": "52cbbd1210a251d8133182a11f746c86126c288dad970c71257ed4d0d12df4e5",
+      "default": {
+        "score": 0.08644049228126974,
+        "rank": 1526,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "8410807d21dd6c86f56cc68875f9b8bec48aa62cd97e514eec738963560ebee5"
+      },
+      "over_error": {
+        "score": 7.006733149614594,
+        "rank": 2,
+        "cutoff": [
+          3.0636559492101267,
+          1347
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": true,
+        "kept": true,
+        "daily": 97,
+        "table_sha256": "10a832673fda9df257a0263baaa069af5b7ea601c3e4459b5e835b3236e681fa"
+      },
+      "common": 142
+    },
+    "noisy-0.1-s10": {
+      "planted_sha256": "6b15ed9f06861fd09d30ac30a55053d038876e11467870dd7c79701b376de3bc",
+      "default": {
+        "score": 0.07155351577845964,
+        "rank": 1811,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "c92282a9c42d58acf11e2743cb54ff886d280dbfe8567968c6ed09882e5f2d5c"
+      },
+      "over_error": {
+        "score": 5.959183025923503,
+        "rank": 4,
+        "cutoff": [
+          3.0636559492101267,
+          1347
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": true,
+        "kept": true,
+        "daily": 97,
+        "table_sha256": "4f38755f9d5f7f21b721bda423c99da346f6d7c185ff420b570a7ff075e7f213"
+      },
+      "common": 142
+    },
+    "noisy-0.1-s11": {
+      "planted_sha256": "b235178670bc45617f5a6de3fd420e057591d02184f074ac9321c82d603b1bc2",
+      "default": {
+        "score": 0.06266644058126832,
+        "rank": 2023,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "c577862efd6a65fb125bdfeca8226bb4d706b5670a7339d3ab48edb206ef7a06"
+      },
+      "over_error": {
+        "score": 5.110988971112728,
+        "rank": 10,
+        "cutoff": [
+          3.0636559492101267,
+          1347
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": true,
+        "kept": true,
+        "daily": 97,
+        "table_sha256": "dffd470f417abd0e203e2e2e7dd70e278a7ea0402039558c25e224ca297e2ba8"
+      },
+      "common": 142
+    },
+    "noisy-0.1-s12": {
+      "planted_sha256": "83eb957a30932868139f9d203c74694c2f934bd3d62ee3713dfefe623d273744",
+      "default": {
+        "score": 0.08051191001705248,
+        "rank": 1630,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "6bd2cd76d2b1294745fce3e8bef84c637bfa46858e1e3ca7023399bef3e6eb45"
+      },
+      "over_error": {
+        "score": 6.806608762488709,
+        "rank": 2,
+        "cutoff": [
+          3.0636559492101267,
+          1347
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": true,
+        "kept": true,
+        "daily": 97,
+        "table_sha256": "8a83e6808f6ac3b17335e4c0e2ef1f3bed1af0db77caa507dd916e9c82ecd4e1"
+      },
+      "common": 142
+    },
+    "noisy-0.1-s13": {
+      "planted_sha256": "1423fe111d5f19095d4ff85830f9c0364634028153e161e28a083f8a6f988ddb",
+      "default": {
+        "score": 0.06720403810366343,
+        "rank": 1910,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "8a1f09d6b5c3d6f60feb544f992461e7e5e41a7aa0b59ac3cee8c662ec723423"
+      },
+      "over_error": {
+        "score": 5.494023897413451,
+        "rank": 5,
+        "cutoff": [
+          3.0636559492101267,
+          1347
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": true,
+        "kept": true,
+        "daily": 97,
+        "table_sha256": "89e6126dc61dea6a898da282d054e64d4872bcac388a0a77e589caef5d28e9a8"
+      },
+      "common": 142
+    },
+    "noisy-0.1-s14": {
+      "planted_sha256": "fd2289f1b6ff0017d16142e8a49221c7ed65be7f2d5359ae1ab2b94e2b005ffa",
+      "default": {
+        "score": 0.06597530150867875,
+        "rank": 1936,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "9ba49b462e8363564153c651db75ba97785b65b5b070ef9f42681d1d59a7dd3c"
+      },
+      "over_error": {
+        "score": 5.569045257240607,
+        "rank": 5,
+        "cutoff": [
+          3.0636559492101267,
+          1347
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": true,
+        "kept": true,
+        "daily": 97,
+        "table_sha256": "bf6d6df11c35cc1497e82b9a1b6a4e5978db33adcc6dd3d3651ca2a696e41da3"
+      },
+      "common": 142
+    },
+    "noisy-0.1-s15": {
+      "planted_sha256": "80255ca6b7635b18d821c270fd75e3e4242b0400de48856ae63f8056eb22e380",
+      "default": {
+        "score": 0.07913706795407041,
+        "rank": 1658,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "4c6c3ea1db5d9aed8d101edd300de383a1cbbe40145288b34ab78671f1f17cd1"
+      },
+      "over_error": {
+        "score": 6.487160692637847,
+        "rank": 2,
+        "cutoff": [
+          3.0636559492101267,
+          1347
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": true,
+        "kept": true,
+        "daily": 97,
+        "table_sha256": "2f0975358d04feda35d69b74054143b5618cba07a96c3be7e2020c9cbb96e003"
+      },
+      "common": 142
+    },
+    "noisy-0.1-s16": {
+      "planted_sha256": "1f94860139c74ef9b77ff4a3dfb3ceeb0c5eccae5b72e567e959894e7210544d",
+      "default": {
+        "score": 0.0705144400151564,
+        "rank": 1841,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "d03c2e7b5d522abbf8a9e477ea056be1b64bb1da4383afecbe4868afcf875a6d"
+      },
+      "over_error": {
+        "score": 5.7700214534214975,
+        "rank": 4,
+        "cutoff": [
+          3.0636559492101267,
+          1347
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": true,
+        "kept": true,
+        "daily": 97,
+        "table_sha256": "3ab6e821ef3ed6e4336bb13a1d29744645fb99f6a59b0996ae8a4f64e23651f0"
+      },
+      "common": 142
+    },
+    "noisy-0.1-s17": {
+      "planted_sha256": "91907fb99518143256987c4b8b0c8f5693a52c23c3ed3324329dc285498c13c9",
+      "default": {
+        "score": 0.08330133009262604,
+        "rank": 1581,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "abca63a68bc156296ca8fd9c25a923020cb3199d1d630b6cc9f1990f083399ba"
+      },
+      "over_error": {
+        "score": 6.813928659835384,
+        "rank": 2,
+        "cutoff": [
+          3.0636559492101267,
+          1347
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": true,
+        "kept": true,
+        "daily": 97,
+        "table_sha256": "d3ca6e707529a039a1b701c86f196d5922057bca7af7acf9b013bfc13a8e676a"
+      },
+      "common": 142
+    },
+    "noisy-0.1-s18": {
+      "planted_sha256": "06e337af83f542dd0ba30028f0252ca7fb4223d28b1bc449c5a339ccf73d8943",
+      "default": {
+        "score": 0.0814051442854705,
+        "rank": 1617,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "48de23b9fe60fdd84efb23431b400d24262ef1f910343eead643caf835f54804"
+      },
+      "over_error": {
+        "score": 6.43100076029138,
+        "rank": 2,
+        "cutoff": [
+          3.0636559492101267,
+          1347
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": true,
+        "kept": true,
+        "daily": 97,
+        "table_sha256": "90ff2294098eac6dfb0a2f774e32dc7735442a25d063cf917854464b639b5b12"
+      },
+      "common": 142
+    },
+    "noisy-0.1-s19": {
+      "planted_sha256": "bf033769e1bccd9a6831f5d03a7231c9e21e54bbfb2496f5ced4d849d2f56ffb",
+      "default": {
+        "score": 0.07637526481851957,
+        "rank": 1717,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "15da4cfe32219e32c55b67858a023d1f94723f00724d6b1f880c085ee2179a4b"
+      },
+      "over_error": {
+        "score": 6.198611293980297,
+        "rank": 3,
+        "cutoff": [
+          3.0636559492101267,
+          1347
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": true,
+        "kept": true,
+        "daily": 97,
+        "table_sha256": "3ab8c42c8c4abc461c1de784b2b0cc8e49e5579ae9f465fd4bb3dd7a5996ee79"
+      },
+      "common": 142
+    },
+    "noisy-0.05-s0": {
+      "planted_sha256": "48717daf9cbbce135c5c6b8d1daf7121a64d5089e86ff2e235972f12ac2bd34f",
+      "default": {
+        "score": 0.029635630815118236,
+        "rank": 2789,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "088de0f1dc721cf74933ff37959954a37253810e82e2b884895e3de1fff4fbad"
+      },
+      "over_error": {
+        "score": 2.5521079271878087,
+        "rank": 800,
+        "cutoff": [
+          3.0627727145715493,
+          4921
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 98,
+        "table_sha256": "86b4535e607c72d93591f578eaf655890df3a3cb69d50860a3535e5f852dc1b1"
+      },
+      "common": 143
+    },
+    "noisy-0.05-s1": {
+      "planted_sha256": "714752cb0f6724321ad5dbe001165600e921c505e71704c8668f2695f1054ded",
+      "default": {
+        "score": 0.04140578488325294,
+        "rank": 2462,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "f25ac3b67680ab4176385243f8e0d9b9d7aa1cfca110b90ace4c08aedfeaa0d2"
+      },
+      "over_error": {
+        "score": 3.4873942555327733,
+        "rank": 77,
+        "cutoff": [
+          3.0636559492101267,
+          1347
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": true,
+        "kept": true,
+        "daily": 97,
+        "table_sha256": "79b8a35672ea1d574085669c1f0b419aedf934377c335148f907b7898d239d74"
+      },
+      "common": 142
+    },
+    "noisy-0.05-s2": {
+      "planted_sha256": "ba937118c9d3cacfdc727286e6da5009a8d93a479669d52ed35d52f89f480f51",
+      "default": {
+        "score": 0.043198933823820354,
+        "rank": 2419,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "c7d6a09368a8b9f8fb0dc561587ad68cb98c0c787cb05bfa187332f1a5cb3fcf"
+      },
+      "over_error": {
+        "score": 3.6756041244429283,
+        "rank": 58,
+        "cutoff": [
+          3.0636559492101267,
+          1347
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": true,
+        "kept": true,
+        "daily": 97,
+        "table_sha256": "cbdefe131d81899f088f4b9c4a3a863ceb48363ccb6caae4ef4b670f1c46a241"
+      },
+      "common": 142
+    },
+    "noisy-0.05-s3": {
+      "planted_sha256": "afdce4645d3a576215373b9e7e184a37c1b38802806cd85d4e32e5fa3dd81947",
+      "default": {
+        "score": 0.022837225012925517,
+        "rank": 2996,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "d44696a06f8510a6165542ac1e0dd3e3b7cd9bbbc42a07df903a6dcdf0e2cbdd"
+      },
+      "over_error": {
+        "score": 1.9351527351164373,
+        "rank": 1617,
+        "cutoff": [
+          3.0627727145715493,
+          4921
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 98,
+        "table_sha256": "c739a99835f668d8c270d712f06aa5b6ef5d934fa7c83a08e7f8594d448f13f0"
+      },
+      "common": 143
+    },
+    "noisy-0.05-s4": {
+      "planted_sha256": "0441691957f5e7579b8777cd1260975c3e750872755b8f3a97c5332ca9eeafb1",
+      "default": {
+        "score": 0.03950941148601903,
+        "rank": 2513,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "947781e46ee584602ac2b98af0e87265b657f98d2627e85aca07f1ed4c717eee"
+      },
+      "over_error": {
+        "score": 3.3994381599167878,
+        "rank": 87,
+        "cutoff": [
+          3.0636559492101267,
+          1347
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": true,
+        "kept": true,
+        "daily": 97,
+        "table_sha256": "1be1aa557966a2088233ef16b197c58d728fcd8cd6be55b63e426a9792af8e2a"
+      },
+      "common": 142
+    },
+    "noisy-0.05-s5": {
+      "planted_sha256": "0f01c04e1236920c507550fa284548effd74606dd6a81831e13d72be8d022ef0",
+      "default": {
+        "score": 0.029073454010583213,
+        "rank": 2810,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "ae11a986e83c3ee1ffa5665bcafc041ce1331c427c40d217ecc78e7a9d75f60a"
+      },
+      "over_error": {
+        "score": 2.4904476068588846,
+        "rank": 939,
+        "cutoff": [
+          3.0627727145715493,
+          4921
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 98,
+        "table_sha256": "49d2fd62587bfa07e5794f1ae64f4820ff353c7cc019274a3538a33df1d1bd7d"
+      },
+      "common": 143
+    },
+    "noisy-0.05-s6": {
+      "planted_sha256": "dc6b902ab222f26ceaf70a60e8dcc3bea00cc18dd5442f382177abd8d18fdff9",
+      "default": {
+        "score": 0.053558470398120575,
+        "rank": 2199,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "a2795eb57da7a50f90d3e6566edfee6643929a94feb5551df3708ad870c04151"
+      },
+      "over_error": {
+        "score": 4.5616437062296145,
+        "rank": 12,
+        "cutoff": [
+          3.0636559492101267,
+          1347
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": true,
+        "kept": true,
+        "daily": 97,
+        "table_sha256": "89355038fe4f23f656576b79e5d0b04b02c7d2b582d766f817dbb95defe80c44"
+      },
+      "common": 142
+    },
+    "noisy-0.05-s7": {
+      "planted_sha256": "25d26d98271c6967f903bad90f43a7aea372b1499d5fa0b73a184b1501e44af6",
+      "default": {
+        "score": 0.03615719598808979,
+        "rank": 2608,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "200761d3ab52eb60a6400a79a7e60956cc39b40dd516e94980fa4cc75caf520e"
+      },
+      "over_error": {
+        "score": 3.067365225912684,
+        "rank": 237,
+        "cutoff": [
+          3.0636559492101267,
+          1347
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": true,
+        "kept": true,
+        "daily": 97,
+        "table_sha256": "db1349f0a425c90103963ed6d5a04cd222113b478c455ed0f316a01e076be130"
+      },
+      "common": 142
+    },
+    "noisy-0.05-s8": {
+      "planted_sha256": "4a2265ebf301a8432908d3a6f4a47b0a9f503042d1a6adf4a94e0713ee45565a",
+      "default": {
+        "score": 0.03428863287392437,
+        "rank": 2659,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "b5f058a4b0dc21cffc8af22bfbde3f6c23efe99e19844be0d6ffa6af1520c7bd"
+      },
+      "over_error": {
+        "score": 2.952806785720034,
+        "rank": 319,
+        "cutoff": [
+          3.0627727145715493,
+          4921
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 98,
+        "table_sha256": "1f319bf0f4e7396980de0d3de973376372e9e0a263423265a73714223ceee2b4"
+      },
+      "common": 143
+    },
+    "noisy-0.05-s9": {
+      "planted_sha256": "9a4128590b2b6ee9fdc54b3991c41bf4a1aa566ca6cb58680458b82f140838b9",
+      "default": {
+        "score": 0.05245470815821759,
+        "rank": 2220,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "fbaa35b58c77785cd4d5e40f8d0c379823ac348c022343b971f009418e723008"
+      },
+      "over_error": {
+        "score": 4.424024992127692,
+        "rank": 16,
+        "cutoff": [
+          3.0636559492101267,
+          1347
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": true,
+        "kept": true,
+        "daily": 97,
+        "table_sha256": "6b8a4dbb611503dd8fe37e8c2f152ac03e4d3829f55cae173f116c0eb2b3070e"
+      },
+      "common": 142
+    },
+    "noisy-0.05-s10": {
+      "planted_sha256": "fe2f37836229f3f09fb8f8503e407b798e49041f1330e64f205915d856b4cc0e",
+      "default": {
+        "score": 0.0372878291956402,
+        "rank": 2569,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "016d925c504c7dbdc8a5a221c13e6cb2ed3d4913b2cb0e2d4ae533250d4b8e87"
+      },
+      "over_error": {
+        "score": 3.2110861776990554,
+        "rank": 156,
+        "cutoff": [
+          3.0636559492101267,
+          1347
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": true,
+        "kept": true,
+        "daily": 97,
+        "table_sha256": "105210455f2fe3488c24c0f4372a0d8cf20edc3f5f3d06991d5c75e475827e88"
+      },
+      "common": 142
+    },
+    "noisy-0.05-s11": {
+      "planted_sha256": "9fdd35f425d25f5842a98f02516bd196bdc604257ee540cadfa7bf158b62afb8",
+      "default": {
+        "score": 0.028372035505865218,
+        "rank": 2829,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "96b0d9392d15fd92e54f403a22173e64c71f050709599728af2ef69de1bcee00"
+      },
+      "over_error": {
+        "score": 2.381045106388546,
+        "rank": 1127,
+        "cutoff": [
+          3.0627727145715493,
+          4921
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 98,
+        "table_sha256": "ead0de8b52ea822ba7c6abe81cf177a81f0117d81add2c49cf7608f54490d9e6"
+      },
+      "common": 143
+    },
+    "noisy-0.05-s12": {
+      "planted_sha256": "fe8caee2c12f699657e9db85c6acab9282bbd4fbe37e94d0b581c7702fa3032b",
+      "default": {
+        "score": 0.04877556268305769,
+        "rank": 2306,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "a3291374297ee40ed69759c5b9b253fc89e1bb4e0cb725d5a08e2345aa551fa0"
+      },
+      "over_error": {
+        "score": 4.200366138755355,
+        "rank": 25,
+        "cutoff": [
+          3.0636559492101267,
+          1347
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": true,
+        "kept": true,
+        "daily": 97,
+        "table_sha256": "bbdc839257d41dd53895df2cbf45a12fb8a356e5165b2b939ede10c8478ec35e"
+      },
+      "common": 142
+    },
+    "noisy-0.05-s13": {
+      "planted_sha256": "15adf96e98c44ed8900f47adb004937e92da865ebfbab04e6707fdd9382d915d",
+      "default": {
+        "score": 0.03289323602411448,
+        "rank": 2698,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "fb431895c439822d08c583da148c9f53bea78c5b5412d98089fda862051e8df3"
+      },
+      "over_error": {
+        "score": 2.7635399918647123,
+        "rank": 502,
+        "cutoff": [
+          3.0627727145715493,
+          4921
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 98,
+        "table_sha256": "88eb0965746b065b993c1dd7b10438310342b1c0de1487be9b43b574767230a8"
+      },
+      "common": 143
+    },
+    "noisy-0.05-s14": {
+      "planted_sha256": "c48ab9a758b10482caf6dd4445adf8350491422061205f7c9bc724ee3bb3e406",
+      "default": {
+        "score": 0.03169932228506678,
+        "rank": 2729,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "3eac9fcaf9d7b28e488961b40d172b030f46b6707894004c5557347670088475"
+      },
+      "over_error": {
+        "score": 2.7298251957211566,
+        "rank": 563,
+        "cutoff": [
+          3.0627727145715493,
+          4921
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 98,
+        "table_sha256": "2d71fe6cc1ee19803c0e231ca599d8da813b0e091835c7c6a868540200cb6d4c"
+      },
+      "common": 143
+    },
+    "noisy-0.05-s15": {
+      "planted_sha256": "a3771e4e3cac865ad98c60b04fb8749f9750758a7659f0e7af2aa5aacf92e7d2",
+      "default": {
+        "score": 0.04495999967539975,
+        "rank": 2386,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "98a2767c849deff87e6125a8aa562086a25d5c4d8edcbba6834b5aebb1af09ec"
+      },
+      "over_error": {
+        "score": 3.7820698790542617,
+        "rank": 48,
+        "cutoff": [
+          3.0636559492101267,
+          1347
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": true,
+        "kept": true,
+        "daily": 97,
+        "table_sha256": "d1677431cd9563617410110afd4b7547aee1b0f3efad27329b213ce61f8560fc"
+      },
+      "common": 142
+    },
+    "noisy-0.05-s16": {
+      "planted_sha256": "390462b4fac35595f134a4ca19c257ae911b1bbbb0bf43d3caab626a9767b1e4",
+      "default": {
+        "score": 0.03670600360564579,
+        "rank": 2596,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "5823faee2a02e7120cfc268030d6b43c635703468783258d95b78594a1809c98"
+      },
+      "over_error": {
+        "score": 3.084429689332319,
+        "rank": 224,
+        "cutoff": [
+          3.0636559492101267,
+          1347
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": true,
+        "kept": true,
+        "daily": 97,
+        "table_sha256": "9ab81084bf8026dba999f84ca3d011711095fc2636f1a7e47b921f71840627be"
+      },
+      "common": 142
+    },
+    "noisy-0.05-s17": {
+      "planted_sha256": "9dd894ce13996da9252836475cc4707bcb5338d217f6134399b58a44c6cdb9e2",
+      "default": {
+        "score": 0.051484628949892676,
+        "rank": 2241,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "71ee61e2eb0032243c496aab0d163fe1970636ed4becad9bc4afe0f4dd45a130"
+      },
+      "over_error": {
+        "score": 4.366968769896355,
+        "rank": 18,
+        "cutoff": [
+          3.0636559492101267,
+          1347
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": true,
+        "kept": true,
+        "daily": 97,
+        "table_sha256": "474fb00b9a55141d9ea15bd8303b817fe11303ea09f2b45cd7cfeee074db55ed"
+      },
+      "common": 142
+    },
+    "noisy-0.05-s18": {
+      "planted_sha256": "649d7842ed8b40194c4ebbd9e775159d7c645135ca120ab5c3601f2566079437",
+      "default": {
+        "score": 0.04795156957452928,
+        "rank": 2320,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "93dbb40b6e0dabc6552654df98b84c6a7d0221789c0925dad740e87b6f4dde1b"
+      },
+      "over_error": {
+        "score": 3.93884940773864,
+        "rank": 40,
+        "cutoff": [
+          3.0636559492101267,
+          1347
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": true,
+        "kept": true,
+        "daily": 97,
+        "table_sha256": "efb06c57c800f8e2b52e9850eb35209adbd47bca09d577962fec7ebb2a98c43d"
+      },
+      "common": 142
+    },
+    "noisy-0.05-s19": {
+      "planted_sha256": "38b365ad1ee2a8455d65c9968087ea29057724efd637e0f7a42fcd52376fd1d9",
+      "default": {
+        "score": 0.042799613920297734,
+        "rank": 2425,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "1e9f65e3fbc8ce4e820e24ca5b93382c3288ed60edb0ca7d5e8c2dcaa461dade"
+      },
+      "over_error": {
+        "score": 3.6210772568184617,
+        "rank": 59,
+        "cutoff": [
+          3.0636559492101267,
+          1347
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": true,
+        "kept": true,
+        "daily": 97,
+        "table_sha256": "4844bb6996a5404608cbc98e02ce1068a77a4278e6b41e99d12ea72b32669321"
+      },
+      "common": 142
+    },
+    "random-0-s0": {
+      "planted_sha256": "6da6c25e72f9bb450f2a61a0e2eeba23f17e3616e2b098bd8ca2ca2e16ce1bdd",
+      "default": {
+        "score": 0.015967358427973553,
+        "rank": 3177,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "55e4b951ce8e883911d1ec13252ff6cf7be69f92b2c1483e53233437b60fce4b"
+      },
+      "over_error": {
+        "score": 1.374957916358841,
+        "rank": 2239,
+        "cutoff": [
+          3.0627727145715493,
+          4921
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 98,
+        "table_sha256": "b05fd820a4c7977ee17c71b91f5314a78170d9a5fdda52da344d20724f1fb9ef"
+      },
+      "common": 143
+    },
+    "random-0-s1": {
+      "planted_sha256": "1994fdf6443a6c94df36e0a8aae6696d790f3335f91616b9a7a4fe2eb625b56e",
+      "default": {
+        "score": 0.011281302558535966,
+        "rank": 3303,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "52d796939ba2edfb5584c06ae3a923d9d6db7a343c21631f0486a483cccc205e"
+      },
+      "over_error": {
+        "score": 0.9634098429674002,
+        "rank": 2711,
+        "cutoff": [
+          3.0627727145715493,
+          4921
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 98,
+        "table_sha256": "8494d2c54992b3aabaab15af81889cb8a10a85f5b0253a04220722c7bf28ba11"
+      },
+      "common": 143
+    },
+    "random-0-s2": {
+      "planted_sha256": "3d6b9122c23b177a34f29168276f627f9d8dbf6518853d195244052ed1b74972",
+      "default": {
+        "score": 0.011567526736232433,
+        "rank": 3299,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "226fe76b6eef008bb9057bc68baafa39321145374707af9b3819d54bcbf13497"
+      },
+      "over_error": {
+        "score": 0.9961514524750947,
+        "rank": 2678,
+        "cutoff": [
+          3.0627727145715493,
+          4921
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 98,
+        "table_sha256": "f112403d2c5d474f08d50ab019229cca7c237c0f6ae327b818f9072d996ee08d"
+      },
+      "common": 143
+    },
+    "random-0-s3": {
+      "planted_sha256": "3573850297452ebe91c8ad34bb70502b127bf4c418f7930bd699632ac3548104",
+      "default": {
+        "score": 0.022578720236707973,
+        "rank": 3007,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "6c6e4136a20977680aef1fee9542ae9009635b97847135da079a1fafa536e132"
+      },
+      "over_error": {
+        "score": 1.93725028212261,
+        "rank": 1613,
+        "cutoff": [
+          3.0627727145715493,
+          4921
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 98,
+        "table_sha256": "93344517922cc87746183c7caeb19c16907dda6ba471a6403f2f18c638afcfc3"
+      },
+      "common": 143
+    },
+    "random-0-s4": {
+      "planted_sha256": "f7e32bf25facbc9b5aa7de9b37dc97fcf959a226ed62713bf7aaf1a35a46657c",
+      "default": {
+        "score": 0.007642778750057968,
+        "rank": 3376,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "68a21c7f57c4a3313cf2256c05b359e25ea97a359484624482900141edcf2f19"
+      },
+      "over_error": {
+        "score": 0.6581670677249477,
+        "rank": 3085,
+        "cutoff": [
+          3.0627727145715493,
+          4921
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 98,
+        "table_sha256": "192d2c3e446f66ed990b9af070b69a7d365288c0d1506d7cb3866bc6dc86a544"
+      },
+      "common": 143
+    },
+    "random-0-s5": {
+      "planted_sha256": "d0f6a2309ca137939f380a2e89d2a14eeb9ce1f657f1d56ece7192b28d4ec38d",
+      "default": {
+        "score": 0.005808394438071949,
+        "rank": 3407,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "9d167b1f7ec850a210e35798f0ef292942e671a930e887a6ea8b8ad61fd8277e"
+      },
+      "over_error": {
+        "score": 0.5001968603980214,
+        "rank": 3245,
+        "cutoff": [
+          3.0627727145715493,
+          4921
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 98,
+        "table_sha256": "4ed22c6e4ef2e594be1513e2a56bdf475add2b53c3e7daf2fdaa4141df572249"
+      },
+      "common": 143
+    },
+    "random-0-s6": {
+      "planted_sha256": "bc4538347a337cf261dd90f352524cf061a07cbef8c8ff4d37198cdfe8807202",
+      "default": {
+        "score": 0.019621430211365733,
+        "rank": 3082,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "6f9104a844051cfcee55ec66b760adfcfa53ad9b205bdfd7b14c7418e5662db7"
+      },
+      "over_error": {
+        "score": 1.689723019482454,
+        "rank": 1868,
+        "cutoff": [
+          3.0627727145715493,
+          4921
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 98,
+        "table_sha256": "b084dcea6b1ed2f78d6eef4af1d4b4fd2d1b30eac3bca2a59f1d811eec63f1a4"
+      },
+      "common": 143
+    },
+    "random-0-s7": {
+      "planted_sha256": "fa299b8f809247c8c3a502f3ebfb335661028574151ef15781d9bc6b4e97ec25",
+      "default": {
+        "score": 0.0049098084161545525,
+        "rank": 3412,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "035aa338e1a728136f1a567a4e4861ffed1e8ad24ddbcf5dd3336de38223d1f0"
+      },
+      "over_error": {
+        "score": 0.4207155272187849,
+        "rank": 3292,
+        "cutoff": [
+          3.0627727145715493,
+          4921
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 98,
+        "table_sha256": "654ebe1c2b30e80b28112ddb2be8e58bd95636412fe14e0f94c0719cbb2a1fdf"
+      },
+      "common": 143
+    },
+    "random-0-s8": {
+      "planted_sha256": "45da44ec9391705f206117bee2939b7588531d23eb5b21ef30db72d4fca28e51",
+      "default": {
+        "score": 0.0024983614030719414,
+        "rank": 3432,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "aaf91c25b558a7f03164767befa1b820d22955ef2dae4f4440bce254fb58a58d"
+      },
+      "over_error": {
+        "score": 0.21514939167440558,
+        "rank": 3400,
+        "cutoff": [
+          3.0627727145715493,
+          4921
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 98,
+        "table_sha256": "e13007fd7417b3643c614e860f79510bcad8ffe76ab3fdcbd20771db18299234"
+      },
+      "common": 143
+    },
+    "random-0-s9": {
+      "planted_sha256": "ebc3865c7773811227e4cf1a77e7d0d5e13b58022db08f66ecdbadabd62db1ee",
+      "default": {
+        "score": 0.01837644906855417,
+        "rank": 3123,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "0626711657c28f504deb80b4de44d698af70feccef7bea9602dd4150e3731212"
+      },
+      "over_error": {
+        "score": 1.5801257873797971,
+        "rank": 2005,
+        "cutoff": [
+          3.0627727145715493,
+          4921
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 98,
+        "table_sha256": "164163f03fc8d7d6c4c7f33e6d53adf1f3e0808ccc47f7ca77d503fb6d926b2f"
+      },
+      "common": 143
+    },
+    "random-0-s10": {
+      "planted_sha256": "46216943050008de0c564071aab189f182640af4bb8e297287b4d523bda657a7",
+      "default": {
+        "score": 0.004843865240313945,
+        "rank": 3412,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "3efc512fd11c24484675435e6919d083520e52743cc76dda27ba2f2fb7b02ae0"
+      },
+      "over_error": {
+        "score": 0.41713527055170185,
+        "rank": 3295,
+        "cutoff": [
+          3.0627727145715493,
+          4921
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 98,
+        "table_sha256": "6d75cb6e2653e709196c895e493621db2bd1520220e3937bff4a61f5af0b446c"
+      },
+      "common": 143
+    },
+    "random-0-s11": {
+      "planted_sha256": "40bce3517af5d68d33e13e1dd99f47f952b863ec67c31cdcc12180951fdb7b25",
+      "default": {
+        "score": 0.008140875040978327,
+        "rank": 3369,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "a590d4c52ab0eef9c4e98aaae3c80b89a91d7ccc1a9504a5a0c213ffa97b46ac"
+      },
+      "over_error": {
+        "score": 0.6881240096669726,
+        "rank": 3061,
+        "cutoff": [
+          3.0627727145715493,
+          4921
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 98,
+        "table_sha256": "3b66a4984226ce71007c59980aabbd5a23c1cd59704dac3c21f9d333ce2bf703"
+      },
+      "common": 143
+    },
+    "random-0-s12": {
+      "planted_sha256": "c0a2e25b71906d715371c741346cf2af938f301ae430a0b8bc57126047d5c9e7",
+      "default": {
+        "score": 0.023833463898064466,
+        "rank": 2969,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "61ea57c855d009fd366cf435e438403422bc0cb7d998752dbff218c8337d5c42"
+      },
+      "over_error": {
+        "score": 2.05244735723882,
+        "rank": 1480,
+        "cutoff": [
+          3.0627727145715493,
+          4921
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 98,
+        "table_sha256": "5e7ea9dee0cdbd7e598fc90290af79fbbd0a878c8d66685877134607f0c34afa"
+      },
+      "common": 143
+    },
+    "random-0-s13": {
+      "planted_sha256": "153683b6078cdb00c6e56a310efb2d9b42a060155c060874c7c4253466edebec",
+      "default": {
+        "score": 0.00728104479308407,
+        "rank": 3385,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "09a51b05bf17f65f8458c85ad1463b024aabc8b1e5f00fb8ec5ddbd802d2d066"
+      },
+      "over_error": {
+        "score": 0.6157998425029605,
+        "rank": 3143,
+        "cutoff": [
+          3.0627727145715493,
+          4921
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 98,
+        "table_sha256": "71b004c120393371d82bff9cf668a66fcb1d36d1d4e3a561d144a2f5c6cbfee0"
+      },
+      "common": 143
+    },
+    "random-0-s14": {
+      "planted_sha256": "c87881dd61b9a4a0036d1975381d280bc6a9f0b8ff7d1b179b6d3f3ab4e984fa",
+      "default": {
+        "score": 0.007196339506093853,
+        "rank": 3390,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "3821a725866fc611ddb3cf69f0578f395f164a4edaac698219fb0d84629cc76e"
+      },
+      "over_error": {
+        "score": 0.6197214162510023,
+        "rank": 3138,
+        "cutoff": [
+          3.0627727145715493,
+          4921
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 98,
+        "table_sha256": "7f270db021107c1a9c381ee3608feef77e0ffdbd8407451c08d13c062c7899e3"
+      },
+      "common": 143
+    },
+    "random-0-s15": {
+      "planted_sha256": "705bd55f038b2a200cdb8bf25753ee34c78a5c2ab4f8686ad02f72ba0953a37e",
+      "default": {
+        "score": 0.010775514371405994,
+        "rank": 3316,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "798e891748f562d7bd3e749a3a827f4b007bd5845383ffdce81faf2f90c6fbfe"
+      },
+      "over_error": {
+        "score": 0.9101698548363819,
+        "rank": 2795,
+        "cutoff": [
+          3.0627727145715493,
+          4921
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 98,
+        "table_sha256": "8e2aa4bf13f0e3295f6f5b160f35fddb12e57eac25a9beb49366ee24fd1fe779"
+      },
+      "common": 143
+    },
+    "random-0-s16": {
+      "planted_sha256": "c51e1801d18be79edba2ac5eaadca6c6f56a4d59e29b14683ad110023c0a2c18",
+      "default": {
+        "score": 0.016222294352971723,
+        "rank": 3170,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "ae61b71e839a1b2af4cbb09110282e337f66a48126611a8d8ad0fae4abbad0f4"
+      },
+      "over_error": {
+        "score": 1.3703874979358839,
+        "rank": 2243,
+        "cutoff": [
+          3.0627727145715493,
+          4921
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 98,
+        "table_sha256": "ac500bd503b295f859fdb16cac93c1ffdff17c42ca37813d09e0ff6a7b60187e"
+      },
+      "common": 143
+    },
+    "random-0-s17": {
+      "planted_sha256": "5e52e1467afa25d3e81a375570ea1ddd60a8d7a0ca9d67c3d232a0507e4061dc",
+      "default": {
+        "score": 0.01955858298144851,
+        "rank": 3082,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "f6170907320f9a72a65d6873f956bb1dbc290a1e0eae4dd2a7020b03a93e6ebf"
+      },
+      "over_error": {
+        "score": 1.684310854825857,
+        "rank": 1870,
+        "cutoff": [
+          3.0627727145715493,
+          4921
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 98,
+        "table_sha256": "25b20000ca023729e06a1fc36886dd87c7873fe96c19f561d973a1d83f613bfb"
+      },
+      "common": 143
+    },
+    "random-0-s18": {
+      "planted_sha256": "cfa36d25904b318cc42ecf418133a5386fb8e730e53175e780db7665ab5f8878",
+      "default": {
+        "score": 0.014396614133341491,
+        "rank": 3235,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "2b35faa9be246213f7e8b5b7f97e166c01b1711cd8bbb48080c0a92c716c2c80"
+      },
+      "over_error": {
+        "score": 1.20721655570714,
+        "rank": 2435,
+        "cutoff": [
+          3.0627727145715493,
+          4921
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 98,
+        "table_sha256": "3f80e173c5300d26b9bd2a1ff9c0c8d5886e3d32723544cc8d74689466428d6e"
+      },
+      "common": 143
+    },
+    "random-0-s19": {
+      "planted_sha256": "e600bc48525efbdbd464818b0c87433daf39d6b4a3731a55e4a07f0a718d49dd",
+      "default": {
+        "score": 0.011639636730320483,
+        "rank": 3295,
+        "cutoff": [
+          0.14122004705860847,
+          4010
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 183,
+        "table_sha256": "38f3f9c5ecee892f8a65be34969818c98246f93bf7cc875d4d06bd49ce5dcf2b"
+      },
+      "over_error": {
+        "score": 1.0023612911888264,
+        "rank": 2674,
+        "cutoff": [
+          3.0627727145715493,
+          4921
+        ],
+        "rows": 7416,
+        "scored": 3441,
+        "slots": 243,
+        "selected": false,
+        "kept": false,
+        "daily": 98,
+        "table_sha256": "149d6973a81b3ee093ce8cf95b7a261014612f28507b3f841c83fe0fdbe9ef99"
+      },
+      "common": 143
+    }
+  },
+  "original_sha256": "e4411b9a0cd6638920e10764ee01a752817cb74557f466bfd3d5300199d16702",
+  "mirror_sha256": "e4411b9a0cd6638920e10764ee01a752817cb74557f466bfd3d5300199d16702",
+  "counts": {
+    "oracle-1": {
+      "default": 1,
+      "over_error": 1,
+      "wins": 0,
+      "losses": 0
+    },
+    "noisy-0.1": {
+      "default": 0,
+      "over_error": 20,
+      "wins": 20,
+      "losses": 0
+    },
+    "noisy-0.05": {
+      "default": 0,
+      "over_error": 13,
+      "wins": 13,
+      "losses": 0
+    },
+    "random-0": {
+      "default": 0,
+      "over_error": 0,
+      "wins": 0,
+      "losses": 0
+    }
+  },
+  "count_gates": true,
+  "original_labels": {
+    "label_up": 2626,
+    "label_down": 16439,
+    "label_vertical": 10782,
+    "label_ambiguous": 14,
+    "label_undefined": 1,
+    "label_short_win": 2978,
+    "label_short_loss": 15821,
+    "label_vertical_short": 11052
+  },
+  "mirror_labels": {
+    "label_up": 2820,
+    "label_down": 16314,
+    "label_vertical": 10711,
+    "label_ambiguous": 16,
+    "label_undefined": 1,
+    "label_short_win": 2784,
+    "label_short_loss": 15942,
+    "label_vertical_short": 11127
+  },
+  "census_changed": true,
+  "paired_outputs_equal": true,
+  "exact_intervention": "requires separate run receipts"
+}

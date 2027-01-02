@@ -1,0 +1,146 @@
+variants total 2982 | eligible 2370 | by family {'F1': 360, 'F2a': 2016, 'F2b': 66, 'F3': 90, 'F4': 90, 'F5': 360}
+
+== per family: eligible, share IS net>0, share OOS net>0, IS-best by net t
+F1 336 IS>0 0.0%  OOS>0 0.0%  median gross IS 0.00 cost 1.45
+fam    sym         name  is_trades  is_win  is_gross  is_net  is_t  oos_trades  oos_win  oos_gross  oos_net  oos_t  pos_years
+ F1 GBPJPY mom k=24 h=6   23205.00   48.05      0.81   -1.24 -1.72    25939.00    48.13       2.02    -0.03  -0.05          2
+ F1 EURCAD rev k=24 h=6   23202.00   47.76      0.95   -1.00 -1.76    25939.00    46.59       0.22    -1.73  -4.11          0
+ F1 GBPUSD mom k=24 h=6   40547.00   47.36      0.60   -0.75 -1.95    25904.00    47.24       0.29    -1.06  -2.23          1
+F2a 1482 IS>0 2.9%  OOS>0 1.6%  median gross IS 0.00 cost 1.45
+fam    sym                  name  is_trades  is_win  is_gross  is_net  is_t  oos_trades  oos_win  oos_gross  oos_net  oos_t  pos_years
+F2a EURUSD short 09h UTC hold 3h    2049.00   52.46      2.45    1.45  2.78     1299.00    52.50       1.96     0.96   1.78          4
+F2a EURUSD short 08h UTC hold 3h    2050.00   50.49      1.85    0.85  1.68     1299.00    48.27       0.17    -0.83  -1.44          0
+F2a EURUSD short 10h UTC hold 2h    2051.00   49.83      1.68    0.68  1.59     1299.00    49.27       1.40     0.40   0.95          3
+F2b 48 IS>0 22.9%  OOS>0 2.1%  median gross IS 0.00 cost 1.35
+fam    sym                   name  is_trades  is_win  is_gross  is_net  is_t  oos_trades  oos_win  oos_gross  oos_net  oos_t  pos_years
+F2b EURUSD   both-legs weaken-own    4099.00   50.99      2.66    1.66  3.67     2598.00    49.35       0.94    -0.06  -0.12          1
+F2b EURUSD  base-hours weaken-own    2050.00   51.95      3.28    2.28  3.22     1299.00    48.50       0.99    -0.01  -0.02          2
+F2b EURUSD quote-hours weaken-own    2049.00   50.02      2.05    1.05  1.87     1299.00    50.19       0.89    -0.11  -0.17          2
+F3 84 IS>0 15.5%  OOS>0 16.7%  median gross IS -0.06 cost 1.45
+fam    sym               name  is_trades  is_win  is_gross  is_net  is_t  oos_trades  oos_win  oos_gross  oos_net  oos_t  pos_years
+ F3 EURUSD     fade time-exit    1701.00   51.50      2.55    1.55  1.42     1127.00    45.70      -1.80    -2.80  -2.38          0
+ F3 GBPJPY        follow stop     957.00   45.25      4.17    2.12  1.02     1055.00    44.08       3.81     1.76   0.86          4
+ F3 GBPJPY follow stop+target     957.00   52.56      3.82    1.77  1.02     1055.00    51.09       2.67     0.62   0.37          2
+F4 84 IS>0 17.9%  OOS>0 11.9%  median gross IS 0.00 cost 1.48
+fam    sym              name  is_trades  is_win  is_gross  is_net  is_t  oos_trades  oos_win  oos_gross  oos_net  oos_t  pos_years
+ F4 AUDUSD fade exit day-end    1666.00   50.66      3.52    2.23  2.20     1068.00    49.81       1.99     0.72   0.57          2
+ F4 NZDUSD fade exit day-end     961.00   49.01      2.77    1.05  0.92     1074.00    48.98       1.68    -0.02  -0.01          2
+ F4 EURCHF      fade exit 6h     906.00   49.23      2.32    0.63  0.88     1041.00    49.38       0.39    -1.31  -2.09          1
+F5 336 IS>0 18.2%  OOS>0 20.2%  median gross IS 0.00 cost 1.45
+fam    sym                                       name  is_trades  is_win  is_gross  is_net  is_t  oos_trades  oos_win  oos_gross  oos_net  oos_t  pos_years
+ F5 USDCHF rev of 15-16 move, trade 16h+3 (month-end)      54.00   72.22      8.31    6.86  3.03       60.00    48.33       6.14     4.69   1.80          4
+ F5 USDCHF rev of 12-16 move, trade 16h+3 (month-end)      54.00   66.67      7.75    6.30  2.74       60.00    48.33       3.88     2.43   0.91          3
+ F5 USDCHF rev of 12-16 move, trade 16h+1 (month-end)      54.00   66.67      5.76    4.31  2.33       60.00    55.00       3.74     2.29   1.20          4
+
+== top 15 eligible by IS net t
+fam    sym                                       name  is_trades  is_win  is_gross  is_net  is_t  oos_trades  oos_win  oos_gross  oos_net  oos_t  pos_years
+F2b EURUSD                       both-legs weaken-own    4099.00   50.99      2.66    1.66  3.67     2598.00    49.35       0.94    -0.06  -0.12          1
+F2b EURUSD                      base-hours weaken-own    2050.00   51.95      3.28    2.28  3.22     1299.00    48.50       0.99    -0.01  -0.02          2
+ F5 USDCHF rev of 15-16 move, trade 16h+3 (month-end)      54.00   72.22      8.31    6.86  3.03       60.00    48.33       6.14     4.69   1.80          4
+F2a EURUSD                      short 09h UTC hold 3h    2049.00   52.46      2.45    1.45  2.78     1299.00    52.50       1.96     0.96   1.78          4
+ F5 USDCHF rev of 12-16 move, trade 16h+3 (month-end)      54.00   66.67      7.75    6.30  2.74       60.00    48.33       3.88     2.43   0.91          3
+ F5 USDCHF rev of 12-16 move, trade 16h+1 (month-end)      54.00   66.67      5.76    4.31  2.33       60.00    55.00       3.74     2.29   1.20          4
+ F5 USDCHF                       month-end long 16-17      54.00   64.81      5.63    4.18  2.25       60.00    60.00       2.40     0.95   0.49          3
+ F4 AUDUSD                          fade exit day-end    1666.00   50.66      3.52    2.23  2.20     1068.00    49.81       1.99     0.72   0.57          2
+ F5 USDCHF rev of 15-16 move, trade 16h+1 (month-end)      54.00   62.96      5.39    3.94  2.10       60.00    58.33       4.30     2.85   1.51          4
+ F5 NZDUSD                      month-end short 16-17      54.00   61.11      4.37    2.72  2.04       60.00    48.33       0.98    -0.67  -0.45          2
+ F5 EURGBP                      month-end short 15-16      95.00   53.68      4.18    2.93  1.99       60.00    60.00       3.15     1.90   0.88          4
+F2b EURUSD                     quote-hours weaken-own    2049.00   50.02      2.05    1.05  1.87     1299.00    50.19       0.89    -0.11  -0.17          2
+ F5 AUDUSD rev of 15-16 move, trade 16h+3 (month-end)      93.00   52.69      4.30    3.05  1.86       58.00    44.83       1.28     0.03   0.01          1
+ F5 EURUSD                      month-end short 16-17      95.00   53.68      3.80    2.80  1.74       60.00    61.67       2.88     1.88   1.03          4
+ F5 EURCHF                      month-end short 15-16      54.00   59.26      5.44    3.79  1.68       60.00    55.00       2.00     0.35   0.12          3
+   sym                                       name  net2020  net2021  net2022  net2023  net2024
+EURUSD                       both-legs weaken-own    -0.38    -0.09    -0.44     1.03    -0.41
+EURUSD                      base-hours weaken-own    -1.28    -0.10     0.73     0.97    -0.38
+USDCHF rev of 15-16 move, trade 16h+3 (month-end)     7.51     5.13     9.82     6.13    -5.13
+EURUSD                      short 09h UTC hold 3h     0.12     0.62     4.53     0.45    -0.90
+USDCHF rev of 12-16 move, trade 16h+3 (month-end)     0.46     5.13    -3.08    12.02    -2.39
+USDCHF rev of 12-16 move, trade 16h+1 (month-end)     5.23     1.12     0.73     4.91    -0.55
+USDCHF                       month-end long 16-17    -0.30     5.21    -7.70     0.69     6.83
+AUDUSD                          fade exit day-end    -0.41     2.73     3.30    -1.11    -0.99
+USDCHF rev of 15-16 move, trade 16h+1 (month-end)     8.00     1.12     2.20     4.92    -2.00
+NZDUSD                      month-end short 16-17    -0.47     3.03    -5.86    -2.27     2.21
+EURGBP                      month-end short 15-16     2.89     0.37    -5.37     7.36     4.28
+EURUSD                     quote-hours weaken-own     0.52    -0.08    -1.62     1.09    -0.45
+AUDUSD rev of 15-16 move, trade 16h+3 (month-end)    -0.92    -6.11    11.50    -1.37    -3.30
+EURUSD                      month-end short 16-17     0.62     6.05    -4.22     0.35     6.59
+EURCHF                      month-end short 15-16    -1.40     0.94    -8.00     9.98     0.21
+
+== best IS GROSS |t| (predictability before cost), eligible
+fam    sym                  name  is_trades  is_win  is_gross  is_net   is_t  oos_trades  oos_win  oos_gross  oos_net  oos_t  pos_years
+F2b EURUSD  both-legs weaken-own    4099.00   50.99      2.66    1.66   3.67     2598.00    49.35       0.94    -0.06  -0.12          1
+F2a USDCHF  long 04h UTC hold 1h    1170.00   40.94      0.68   -0.77  -6.19     1298.00    36.90       0.30    -1.15  -9.62          0
+ F1 EURCHF           rev k=1 h=1   23151.00   38.90      0.26   -1.39 -26.55    25714.00    37.71       0.18    -1.47 -30.76          0
+F2a EURJPY  long 18h UTC hold 2h    2043.00   50.22      1.76    0.41   1.12     1299.00    48.96       0.69    -0.66  -1.53          1
+F2a EURCHF  long 01h UTC hold 1h    1169.00   37.47      0.64   -1.01  -7.52     1298.00    31.05       0.05    -1.60 -11.70          0
+F2a EURUSD short 09h UTC hold 3h    2049.00   52.46      2.45    1.45   2.78     1299.00    52.50       1.96     0.96   1.78          4
+F2b EURUSD base-hours weaken-own    2050.00   51.95      3.28    2.28   3.22     1299.00    48.50       0.99    -0.01  -0.02          2
+ F1 EURCHF           rev k=1 h=3   21968.00   43.52      0.40   -1.25 -14.24    24431.00    42.74       0.25    -1.40 -17.11          0
+ F1   POOL           rev k=1 h=1  388504.00   44.20      0.16   -1.29 -33.25   334762.00    42.83       0.03    -1.47 -35.61          0
+F2a EURCHF  long 03h UTC hold 3h    1169.00   42.51      0.79   -0.86  -4.78     1298.00    36.75      -0.01    -1.66  -8.78          0
+F2a NZDUSD  long 05h UTC hold 1h    1170.00   42.91      0.85   -0.80  -4.12     1298.00    38.21       0.07    -1.58  -8.54          0
+F2a EURUSD  long 00h UTC hold 3h    2044.00   49.56      1.43    0.43   1.27     1296.00    48.30       0.08    -0.92  -2.40          1
+
+== null (500 draws), 2370 eligible variants
+max IS net t:   observed 3.67 | null median 2.09 95% 2.90 99% 3.25 p=0.000
+max IS gross t: observed 5.88 | null median 3.35 95% 4.05 99% 4.35 p=0.000
+   variants with IS gross t>3: observed 64 | null mean 3.1 95% 9
+   variants with IS gross t>4: observed 18 | null mean 0.1 95% 1
+   variants with IS gross t>5: observed 2 | null mean 0.0 95% 0
+   variants with IS net t>1:   observed 42 | null mean 13.47 95% 22
+   variants with IS net t>2:   observed 10 | null mean 1.07 95% 3
+   variants with IS net t>3:   observed 3 | null mean 0.03 95% 0
+IS net t>2 & OOS net positive >=4/5 years: observed 4 | null mean 0.09 95% 1
+IS gross t>3 & OOS gross positive >=4/5 years: observed 39 | null mean 0.61 95% 3
+
+== persistence
+IS net t>0: n=143  IS net 1.26  OOS net -0.67  OOS>0 30%  OOS t>2: 0
+IS net t>1: n=42  IS net 2.51  OOS net 0.27  OOS>0 50%  OOS t>2: 0
+IS net t>2: n=10  IS net 3.59  OOS net 1.41  OOS>0 70%  OOS t>2: 0
+IS gross t>2: n=229  IS gross 1.40  OOS gross 0.50  cost 1.42  OOS gross>0 76%
+IS gross t>3: n=64  IS gross 1.60  OOS gross 0.70  cost 1.41  OOS gross>0 88%
+IS gross t>4: n=18  IS gross 1.22  OOS gross 0.47  cost 1.43  OOS gross>0 94%
+F1: corr(IS gross, OOS gross) across 168 variants = 0.63  (rank 0.57)
+F2a: corr(IS gross, OOS gross) across 741 variants = 0.16  (rank 0.19)
+F2b: corr(IS gross, OOS gross) across 24 variants = 0.19  (rank 0.33)
+F3: corr(IS gross, OOS gross) across 42 variants = 0.33  (rank 0.31)
+F4: corr(IS gross, OOS gross) across 42 variants = -0.05  (rank -0.06)
+F5: corr(IS gross, OOS gross) across 140 variants = 0.28  (rank 0.36)
+
+== survivors list (post-hoc; IS net t>1.5, OOS net>0 in >=4 years)
+fam    sym                                       name  is_trades  is_win  is_gross  is_net  is_t  oos_trades  oos_win  oos_gross  oos_net  oos_t  pos_years
+ F5 USDCHF rev of 15-16 move, trade 16h+3 (month-end)      54.00   72.22      8.31    6.86  3.03       60.00    48.33       6.14     4.69   1.80          4
+F2a EURUSD                      short 09h UTC hold 3h    2049.00   52.46      2.45    1.45  2.78     1299.00    52.50       1.96     0.96   1.78          4
+ F5 USDCHF rev of 12-16 move, trade 16h+1 (month-end)      54.00   66.67      5.76    4.31  2.33       60.00    55.00       3.74     2.29   1.20          4
+ F5 USDCHF rev of 15-16 move, trade 16h+1 (month-end)      54.00   62.96      5.39    3.94  2.10       60.00    58.33       4.30     2.85   1.51          4
+ F5 EURGBP                      month-end short 15-16      95.00   53.68      4.18    2.93  1.99       60.00    60.00       3.15     1.90   0.88          4
+ F5 EURUSD                      month-end short 16-17      95.00   53.68      3.80    2.80  1.74       60.00    61.67       2.88     1.88   1.03          4
+ F5 EURCHF rev of 12-16 move, trade 16h+3 (month-end)      54.00   53.70      4.94    3.29  1.54       60.00    61.67       4.26     2.61   1.61          4
+
+== pooled over 13 pairs: best by IS gross t
+fam  sym                                      name  is_trades  is_win  is_gross  is_net   is_t  oos_trades  oos_win  oos_gross  oos_net  oos_t  pos_years
+ F1 POOL                               rev k=1 h=1  388504.00   44.20      0.16   -1.29 -33.25   334762.00    42.83       0.03    -1.47 -35.61          0
+ F5 POOL rev of 15-16 move, trade 16h+3 (all days)   19485.00   48.47      0.95   -0.49  -2.10    16803.00    46.72       0.47    -1.03  -3.49          0
+ F1 POOL                               rev k=1 h=3  368470.00   46.68      0.23   -1.22 -20.43   318015.00    45.78       0.05    -1.46 -20.73          0
+ F5 POOL rev of 15-16 move, trade 16h+1 (all days)   19485.00   47.50      0.61   -0.84  -5.36    16803.00    45.66       0.42    -1.09  -5.55          0
+ F1 POOL                               rev k=3 h=1  367089.00   43.77      0.12   -1.32 -37.15   316165.00    42.48      -0.01    -1.52 -35.92          0
+ F1 POOL                               rev k=1 h=6  368257.00   47.66      0.26   -1.19 -14.95   317861.00    47.23       0.12    -1.39 -14.05          0
+ F5 POOL rev of 12-16 move, trade 16h+1 (all days)   19539.00   46.42      0.45   -0.99  -6.14    16842.00    45.97       0.49    -1.01  -4.94          0
+ F4 POOL                         fade exit day-end   15723.00   49.85      1.85    0.37   0.51    13709.00    48.57      -0.25    -1.79  -2.25          0
+
+== rollover-touching variants (excluded above): top 6 by IS net t
+408 variants
+fam    sym                  name  is_trades  is_win  is_gross  is_net  is_t  oos_trades  oos_win  oos_gross  oos_net  oos_t  pos_years
+F2a EURJPY  long 18h UTC hold 3h    2043.00   54.63      3.24    1.89  4.53     1299.00    58.97       3.54     2.19   4.06          5
+F2a AUDUSD short 21h UTC hold 2h    1957.00   53.30      2.32    0.87  3.90     1280.00    49.45       1.77     0.31   1.55          4
+F2a EURJPY  long 19h UTC hold 2h    2042.00   53.38      2.60    1.25  3.66     1297.00    59.52       3.75     2.40   5.29          5
+F2a AUDUSD short 21h UTC hold 3h    1957.00   51.97      2.32    1.07  3.58     1280.00    49.06       1.40     0.15   0.57          3
+F2a EURJPY  long 19h UTC hold 3h    2042.00   51.08      2.68    1.33  3.47     1297.00    58.44       3.78     2.43   5.07          5
+F2a EURCHF short 20h UTC hold 3h    1167.00   47.81      2.25    0.26  1.09     1298.00    38.21       1.02    -0.97  -6.92          0
+
+== XAUUSD (IS = 2019 only, OOS = 2020 only): top 4 by 2019 net t
+fam    sym                                      name  is_trades  is_win  is_gross  is_net  is_t  oos_trades  oos_win  oos_gross  oos_net  oos_t  pos_years
+ F5 XAUUSD mom of 15-16 move, trade 16h+3 (all days)     257.00   46.69      4.57    1.87  0.73      259.00    44.02      -4.84    -7.54  -1.81          0
+ F3 XAUUSD                                 fade stop     169.00   44.38      4.43    1.73  0.34      166.00    43.98      -0.52    -3.22  -0.32          0
+ F3 XAUUSD                            fade time-exit     169.00   53.25      4.65    1.95  0.33      166.00    48.80      -3.25    -5.95  -0.51          0
+ F3 XAUUSD                          fade stop+target     169.00   52.07      3.79    1.09  0.28      166.00    50.00       1.44    -1.26  -0.14          0

@@ -1,0 +1,9 @@
+EURUSD triples_dir10 stop 75%, target 90% of the lines: 3,499 trades, stop 19 and target 27 pips in the middle, won 46.6%, average win +17.9 loss -15.7, before costs +0.92 pips, after -0.04, -0.027 of the risk (t -1.2), months up 44%
+EURUSD triples_dir10 stop 75%, target 75%: 4,124 trades, stop 20 and target 14 pips in the middle, won 56.3%, average win +11.6 loss -15.8, before costs +0.60 pips, after -0.36, -0.033 of the risk (t -1.9), months up 42%
+EURUSD pairs_dir10 stop 75%, target 90% of the lines: 3,665 trades, stop 20 and target 27 pips in the middle, won 46.9%, average win +17.9 loss -16.0, before costs +0.83 pips, after -0.13, -0.030 of the risk (t -1.4), months up 45%
+EURUSD pairs_dir10 stop 75%, target 75%: 4,295 trades, stop 21 and target 14 pips in the middle, won 56.1%, average win +11.8 loss -16.0, before costs +0.54 pips, after -0.42, -0.039 of the risk (t -2.5), months up 39%
+ALL triples_dir10 stop 75%, target 90% of the lines: 3,499 trades, stop 19 and target 27 pips in the middle, won 46.6%, average win +17.9 loss -15.7, before costs +0.92 pips, after -0.04, -0.027 of the risk (t -1.2), months up 44%
+   -> DOES NOT PAY
+ALL triples_dir10 stop 75%, target 75%: 4,124 trades, stop 20 and target 14 pips in the middle, won 56.3%, average win +11.6 loss -15.8, before costs +0.60 pips, after -0.36, -0.033 of the risk (t -1.9), months up 42%
+ALL pairs_dir10 stop 75%, target 90% of the lines: 3,665 trades, stop 20 and target 27 pips in the middle, won 46.9%, average win +17.9 loss -16.0, before costs +0.83 pips, after -0.13, -0.030 of the risk (t -1.4), months up 45%
+ALL pairs_dir10 stop 75%, target 75%: 4,295 trades, stop 21 and target 14 pips in the middle, won 56.1%, average win +11.8 loss -16.0, before costs +0.54 pips, after -0.42, -0.039 of the risk (t -2.5), months up 39%

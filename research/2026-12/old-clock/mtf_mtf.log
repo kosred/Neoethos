@@ -1,0 +1,42 @@
+variants 160, with 100+ trades 2012-18: 116, of those positive after costs in both periods: 12
+
+pair
+  EURUSD             2012-18: n= 20458 win 34.6% -0.048R  | 2019-24: n= 21109 win 36.4% -0.005R
+  GBPUSD             2012-18: n= 22568 win 34.1% -0.040R  | 2019-24: n= 20683 win 32.2% -0.096R
+
+entry timeframe
+  M3                 2012-18: n= 24627 win 34.6% -0.033R  | 2019-24: n= 23235 win 34.8% -0.035R
+  M5                 2012-18: n= 18399 win 33.9% -0.058R  | 2019-24: n= 18557 win 33.7% -0.069R
+
+higher-TF filter
+  no filter          2012-18: n= 19835 win 34.4% -0.042R  | 2019-24: n= 20097 win 34.1% -0.054R
+  H1 structure       2012-18: n=  9218 win 34.8% -0.026R  | 2019-24: n=  8381 win 33.5% -0.077R
+  H1+M30 structure   2012-18: n=  4876 win 34.6% -0.028R  | 2019-24: n=  4116 win 34.3% -0.048R
+  H1 gap touched     2012-18: n=  6027 win 33.5% -0.075R  | 2019-24: n=  6181 win 35.1% -0.029R
+  H1 struct+gap      2012-18: n=  3070 win 33.3% -0.072R  | 2019-24: n=  3017 win 36.7% +0.008R
+
+confirmation
+  gap only           2012-18: n= 31426 win 34.5% -0.039R  | 2019-24: n= 29230 win 33.7% -0.069R
+  shift + gap        2012-18: n= 11600 win 33.9% -0.058R  | 2019-24: n= 12562 win 35.8% -0.005R
+
+entry price
+  edge of gap        2012-18: n= 22276 win 34.3% -0.044R  | 2019-24: n= 21905 win 34.3% -0.050R
+  middle of gap      2012-18: n= 20750 win 34.3% -0.044R  | 2019-24: n= 19887 win 34.3% -0.050R
+
+stop
+  behind the sweep   2012-18: n= 17126 win 34.8% -0.033R  | 2019-24: n= 17654 win 34.3% -0.053R
+  fixed 10/20 (12/24) 2012-18: n= 25900 win 34.0% -0.051R  | 2019-24: n= 24138 win 34.3% -0.048R
+
+best 10 by 2012-18 (100+ trades) and what they did in 2019-24
+EURUSD M3 H1+M30 structure MSS+gap edge  fixed | 108 win 43.5% +0.233R |  99 win 36.4% +0.005R t +0.0 | /week 0.3
+EURUSD M5 H1+M30 structure gap     50%   fixed | 207 win 40.6% +0.137R | 175 win 37.7% +0.053R t +0.5 | /week 0.6
+EURUSD M3 H1 structure     MSS+gap edge  fixed | 216 win 39.8% +0.126R | 225 win 36.0% -0.014R t -0.2 | /week 0.7
+GBPUSD M3 H1 struct+gap    gap     50%   swing | 138 win 39.1% +0.114R | 125 win 40.0% +0.125R t +1.0 | /week 0.4
+EURUSD M3 H1 structure     MSS+gap 50%   fixed | 186 win 39.2% +0.113R | 203 win 36.5% +0.006R t +0.1 | /week 0.6
+EURUSD M3 H1 struct+gap    gap     50%   swing | 123 win 39.0% +0.096R | 115 win 42.6% +0.144R t +1.1 | /week 0.4
+EURUSD M5 H1+M30 structure gap     edge  fixed | 236 win 39.8% +0.093R | 197 win 37.6% +0.058R t +0.6 | /week 0.6
+GBPUSD M3 H1+M30 structure MSS+gap edge  fixed | 140 win 37.9% +0.087R | 113 win 32.7% -0.089R t -0.7 | /week 0.4
+GBPUSD M3 H1 gap touched   gap     50%   swing | 255 win 38.4% +0.084R | 236 win 34.7% -0.031R t -0.3 | /week 0.7
+GBPUSD M5 no filter        MSS+gap 50%   swing | 210 win 38.6% +0.081R | 234 win 31.6% -0.113R t -1.2 | /week 0.7
+
+highest win rate of any variant with 100+ trades: 2012-18 43.5%, 2019-24 42.6%

@@ -1,0 +1,49 @@
+EURUSD broker time days from 2012-01-02
+GBPUSD broker time days from 2012-01-02
+AUDUSD broker time days from 2012-01-02
+NZDUSD UTC days from 2012-01-02
+USDJPY UTC days from 2012-01-02
+USDCHF UTC days from 2012-01-02
+USDCAD UTC days from 2012-01-02
+
+pips per day: gross, net, t of net |  2012-2019 (study years)  |  2020-2024 (after the study)
+EURUSD before Tokyo fix   +0.23 -0.77  -2.8   |  +0.07 -0.93  -2.9
+EURUSD after Tokyo fix    +1.50 +0.50  +1.3   |  +0.44 -0.56  -1.4
+EURUSD before ECB fix     +3.72 +2.72  +3.6   |  +1.15 +0.15  +0.2
+EURUSD after London fix   +2.14 +1.14  +1.9   |  +0.89 -0.11  -0.2
+GBPUSD before Tokyo fix   +0.68 -0.72  -1.7   |  +1.60 +0.20  +0.4
+GBPUSD after Tokyo fix    +1.23 -0.17  -0.3   |  +0.85 -0.55  -1.0
+GBPUSD before ECB fix     +2.73 +1.33  +1.3   |  +1.27 -0.13  -0.1
+GBPUSD after London fix   +2.03 +0.63  +0.9   |  +1.31 -0.09  -0.1
+AUDUSD before Tokyo fix   +1.33 +0.13  +0.4   |  +1.09 -0.11  -0.3
+AUDUSD after Tokyo fix    +1.65 +0.45  +0.8   |  +1.37 +0.17  +0.3
+AUDUSD before ECB fix     +0.77 -0.43  -0.8   |  +0.95 -0.25  -0.4
+AUDUSD after London fix   +1.04 -0.16  -0.3   |  -0.10 -1.30  -2.2
+NZDUSD before Tokyo fix   -0.89 -2.49  -5.9   |  -1.85 -3.45  -9.8
+NZDUSD after Tokyo fix    +1.28 -0.32  -0.5   |  +1.21 -0.39  -0.7
+NZDUSD before ECB fix     +0.47 -1.13  -1.9   |  +0.62 -0.98  -1.5
+NZDUSD after London fix   -0.09 -1.69  -2.9   |  -0.20 -1.80  -3.3
+USDJPY before Tokyo fix   +0.77 -0.33  -0.6   |  +4.06 +2.96  +4.5
+USDJPY after Tokyo fix    +2.53 +1.43  +1.7   |  +0.98 -0.12  -0.1
+USDJPY before ECB fix     +1.32 +0.22  +0.3   |  +1.33 +0.23  +0.2
+USDJPY after London fix   -1.50 -2.60  -3.2   |  -1.74 -2.84  -3.3
+USDCHF before Tokyo fix   +1.41 +0.06  +0.2   |  +4.35 +3.00 +10.8
+USDCHF after Tokyo fix    -0.27 -1.62  -4.1   |  +0.08 -1.27  -4.0
+USDCHF before ECB fix     +1.48 +0.13  +0.2   |  +0.36 -0.99  -1.3
+USDCHF after London fix   +0.78 -0.57  -0.8   |  +0.62 -0.73  -1.4
+USDCAD before Tokyo fix   +2.32 +0.87  +2.2   |  +3.71 +2.26  +6.0
+USDCAD after Tokyo fix    +1.49 +0.04  +0.1   |  +1.27 -0.18  -0.3
+USDCAD before ECB fix     +1.68 +0.23  +0.3   |  +1.83 +0.38  +0.5
+USDCAD after London fix   +1.73 +0.28  +0.3   |  +1.28 -0.17  -0.2
+
+all seven dollar pairs together, average per trade
+   before Tokyo fix   +0.81 -0.46  -3.1   |  +1.87 +0.57  +3.6
+   after Tokyo fix    +1.37 +0.10  +0.5   |  +0.88 -0.42  -1.9
+   before ECB fix     +1.90 +0.63  +2.0   |  +1.07 -0.23  -0.7
+   after London fix   +1.09 -0.19  -0.7   |  +0.30 -1.00  -3.8
+basket 2012-2019: gross Sharpe +2.64, net Sharpe +0.57
+basket 2020-2024: gross Sharpe +1.79, net Sharpe -0.48
+
+USDJPY before the Tokyo fix, settlement days vs other days (gross pips, net, t)
+   2015-2019: settlement days +3.99 +2.89  +2.6  n=304  |  other days -0.47 -1.57  -2.4
+   2020-2024: settlement days +5.11 +4.01  +3.3  n=352  |  other days +3.67 +2.57  +3.3

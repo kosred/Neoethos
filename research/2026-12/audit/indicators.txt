@@ -1,0 +1,14 @@
+M3: 1,615,453 candles, 1,603,374 made again from minutes by pandas, largest difference 0.0006 pip
+M5: 969,216 candles, 961,966 made again from minutes by pandas, largest difference 0.0006 pip
+M15: 323,080 candles, 320,665 made again from minutes by pandas, largest difference 0.0006 pip
+H1: 80,612 candles, 80,010 made again from minutes by pandas, largest difference 0.0006 pip
+664 columns of 59 classic indicators; 626 equal TA-Lib at more than 99% of the moments
+a candle other than the last closed one fits better: ['mama_fama']
+          last closed         correlation        
+                 size     min        size     min
+name                                             
+mama_fama           4  0.0311           4  0.9894
+mama_mama           4  0.0524           4  0.9799
+mfi                22  0.5615          22  0.9990
+sar                 4  0.8700           4  0.9838
+trix                4  0.8814           4  1.0000

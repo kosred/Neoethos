@@ -1,0 +1,19 @@
+2021-01-01 to 2024-12-31, real bid and ask, commission 0.65 pip. The price an hour later, before costs, by the size of the gap:
+   0-3 pips: 71 gaps, +0.50 (t +0.7) closed, spread 4.9
+   3-6 pips: 73 gaps, +0.75 (t +0.9) closed, spread 4.1
+   6-10 pips: 51 gaps, +3.19 (t +2.6) closed, spread 4.6
+   10-15 pips: 22 gaps, +nan (t +nan) closed, spread 8.6
+   15-25 pips: 17 gaps, +nan (t +nan) closed, spread 7.7
+   25-999 pips: 23 gaps, +nan (t +nan) closed, spread 6.3
+   four pairs: 43 trades, spread 3.0, before costs +5.28 (t +2.2), net +1.88 (t +0.8), won 53%, after two hours +2.55 (t +0.8), worst point on the way -22 pips in one of twenty
+   2021: 6 trades, spread 2.8, before costs +nan (t +nan), net +nan (t +nan), won 50%, after two hours +nan (t +nan), worst point on the way -16 pips in one of twenty
+   2022: 19 trades, spread 3.0, before costs +nan (t +nan), net +nan (t +nan), won 47%, after two hours +nan (t +nan), worst point on the way -29 pips in one of twenty
+   2023: 7 trades, spread 2.1, before costs +nan (t +nan), net +nan (t +nan), won 71%, after two hours +nan (t +nan), worst point on the way -23 pips in one of twenty
+   2024: 11 trades, spread 3.8, before costs +nan (t +nan), net +nan (t +nan), won 55%, after two hours +nan (t +nan), worst point on the way -14 pips in one of twenty
+   aud_usd: 7 trades, spread 5.1, before costs +nan (t +nan), net +nan (t +nan), won 43%, after two hours +nan (t +nan), worst point on the way -19 pips in one of twenty
+   eur_usd: 17 trades, spread 2.2, before costs +nan (t +nan), net +nan (t +nan), won 59%, after two hours +nan (t +nan), worst point on the way -18 pips in one of twenty
+   gbp_usd: 5 trades, spread 5.0, before costs +nan (t +nan), net +nan (t +nan), won 60%, after two hours +nan (t +nan), worst point on the way -20 pips in one of twenty
+   usd_jpy: 14 trades, spread 4.9, before costs +nan (t +nan), net +nan (t +nan), won 50%, after two hours +nan (t +nan), worst point on the way -48 pips in one of twenty
+   nzd_usd, not in the rule: 4 trades, spread 7.0, before costs +nan (t +nan), net +nan (t +nan), won 75%, after two hours +nan (t +nan), worst point on the way -15 pips in one of twenty
+   yearly Sharpe 0.47, 7 weekends a year
+   -> NOT PROVEN (mean +1.88, t 0.81, years up 3 of 4, pairs up 4 of 4)

@@ -1,0 +1,9 @@
+15 minutes, 320108 starts: long 10.96%, short 10.76%, either 21.72%
+ 60 minutes, 79650 starts: long 25.97%, short 24.84%, either 50.81%
+240 minutes, 20095 starts: long 36.44%, short 33.42%, either 69.86%
+trees  15m, 2841 of 146224 quarters traded: +8 first 18.2%, -5 first 36.0%, neither in time 45.3%, same minute 0.1%, missing minute 0.4%
+    the opposite trade would have won 16.9% (difference by day t +1.21). Stayed out: one side won 30.6%
+trees  60m, 37051 of 146224 quarters traded: +8 first 33.9%, -5 first 54.4%, neither in time 11.0%, same minute 0.2%, missing minute 0.5%
+    the opposite trade would have won 31.4% (difference by day t +4.57). Stayed out: one side won 61.1%
+trees 240m, 100849 of 146224 quarters traded: +8 first 35.9%, -5 first 58.5%, neither in time 4.7%, same minute 0.2%, missing minute 0.6%
+    the opposite trade would have won 35.0% (difference by day t +2.32). Stayed out: one side won 68.4%

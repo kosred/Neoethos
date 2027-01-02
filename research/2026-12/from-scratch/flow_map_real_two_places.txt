@@ -1,0 +1,12 @@
+at real bid and ask with the stop: 2089 trades, 10% stopped
+   all: 2016-2020: 155 a year, won 55%, +0.130 risks each (t +5.2), Sharpe +2.26 | 2021-2024: 328 a year, won 54%, +0.060 risks each (t +3.3), Sharpe +1.56
+   risks won by year: 2016 +11, 2017 +21, 2018 +20, 2019 +14, 2020 +35, 2021 +20, 2022 +47, 2023 +7, 2024 +5
+      AUDJPY: 405, cost 1.79 basis points where 1.75 were assumed
+      AUDUSD: 49, cost 2.34 basis points where 2.35 were assumed
+      CHFJPY: 5, cost 1.78 basis points where 2.0 were assumed
+      EURJPY: 40, cost 1.40 basis points where 1.4 were assumed
+      EURUSD: 288, cost 0.84 basis points where 0.85 were assumed
+      GBPJPY: 34, cost 1.68 basis points where 1.7 were assumed
+      GBPUSD: 610, cost 1.12 basis points where 1.15 were assumed
+      NZDUSD: 15, cost 2.58 basis points where 2.6 were assumed
+      USDJPY: 643, cost 1.07 basis points where 1.05 were assumed

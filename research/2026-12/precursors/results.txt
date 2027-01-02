@@ -1,0 +1,20 @@
+176384 scheduled starts, 4058 without history, 44 without a price at the entry, 0 never closed
+== development 2012-2019 (fitted here, not evidence)
+  up against down, each input with its chance over all of them: move_5 1.5 (0.549), place_5 6.2 (0.000), move_15 1.8 (0.305), place_15 5.6 (0.000), move_30 3.1 (0.009), place_30 4.6 (0.000), move_60 3.5 (0.002), place_60 2.8 (0.026), score 12.7 (0.000)
+  chosen 10520 of 105186, 4 without a price at the entry: moves 61.8% against 64.8% of all starts, right side 57.4%, needed 62.2% | wrong side loses 5.00, outside moves -2.39 | shared minute 42, through a gap 62
+  all chosen starts, 1 pip: 10516 trades, net -0.39 pips each, -1.95 a day (t -6.21), halves -1.85 -2.05 -> FAIL
+  one position at a time, 1 pip: 9581 trades, net -0.35 pips each, -1.61 a day (t -5.45), halves -1.51 -1.70 -> FAIL
+  the same, every gap a stop: 9581 trades, net -0.37 pips each, -1.72 a day (t -5.81), halves -1.67 -1.77 -> FAIL
+== replay 2020-2024
+  up against down, each input with its chance over all of them: move_5 3.8 (0.001), place_5 2.7 (0.034), move_15 3.6 (0.001), place_15 4.9 (0.000), move_30 3.1 (0.016), place_30 4.3 (0.000), move_60 2.5 (0.065), place_60 3.8 (0.001), score 2.8 (0.027)
+  chosen 7190 of 67140, 1 without a price at the entry: moves 54.1% against 61.0% of all starts, right side 50.2%, needed 64.0% | wrong side loses 5.00, outside moves -1.73 | shared minute 9, through a gap 12
+  all chosen starts, 1 pip: 7189 trades, net -0.97 pips each, -5.34 a day (t -12.99), halves -4.45 -6.24 -> FAIL
+  one position at a time, 1 pip: 6064 trades, net -0.93 pips each, -4.34 a day (t -12.15), halves -3.94 -4.73 -> FAIL
+  the same, every gap a stop: 6064 trades, net -0.94 pips each, -4.37 a day (t -12.24), halves -3.95 -4.79 -> FAIL
+  real bid and ask from 4/2020: 6772 signals, 8 without a quote at the entry, 144 closed through a gap
+  one position at a time, bid and ask + 0.65: 5720 trades, net -0.83 pips each, -3.83 a day (t -10.77), halves -3.43 -4.20 -> FAIL
+this feed: FAIL
+
+real	0m2.408s
+user	0m1.614s
+sys	0m0.270s

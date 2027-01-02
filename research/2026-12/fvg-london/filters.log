@@ -1,0 +1,24 @@
+variants with 200+ trades in 2012-18: 1127
+positive in both periods: 62
+20 best on 2012-18: mean 1.57 there, 0.07 in 2019-24, 9 of 20 still positive
+against daily trend      against-asia        M15 limit  0.15ADR   2012-18 +2.25 (n=372) 2019-24 -0.86 (n=327, t=-0.9)
+took yesterday high/low  against-asia        M15 market 0.15ADR   2012-18 +1.91 (n=427) 2019-24 +0.70 (n=348, t=+0.8)
+Asia moved a lot         reverse-after-sweep M15 market 1xATR60   2012-18 +1.87 (n=301) 2019-24 +2.31 (n=286, t=+1.9)
+Mon or Fri               follow-sweep        M15 limit  1xATR60   2012-18 +1.78 (n=285) 2019-24 -1.74 (n=220, t=-1.4)
+took yesterday high/low  against-asia        M15 market 1xATR60   2012-18 +1.75 (n=427) 2019-24 +0.79 (n=348, t=+0.7)
+against daily trend      against-asia        M15 market 1xATR60   2012-18 +1.68 (n=527) 2019-24 -0.56 (n=506, t=-0.7)
+Asia moved a lot         reverse-after-sweep M15 market 0.15ADR   2012-18 +1.66 (n=301) 2019-24 +1.57 (n=286, t=+1.5)
+took yesterday high/low  against-asia        M15 market 12/24     2012-18 +1.65 (n=427) 2019-24 +0.42 (n=348, t=+0.5)
+
+average over reversal variants (rules 0 and 3), per filter: 2012-18 / 2019-24
+  all days                 -0.31 / -0.36
+  quiet Asia               -0.11 / -0.29
+  wide Asia                -0.54 / -0.43
+  with daily trend         -0.44 / -0.39
+  against daily trend      -0.18 / -0.33
+  took yesterday high/low  -0.33 / -0.20
+  did not take it          -0.30 / -0.46
+  Asia moved a lot         -0.47 / +0.19
+  Asia moved little        -0.19 / -0.80
+  Tue-Thu                  -0.19 / -0.49
+  Mon or Fri               -0.50 / -0.16

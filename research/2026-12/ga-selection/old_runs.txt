@@ -1,0 +1,25 @@
+== xp_noisy_luck replaced rsi exposed True cands 30651 chance 1.80%
+  by fitness top 50: 2.00% top 200: 1.50% top 1000: 1.40% top 3000: 1.97% top 30651: 1.82%
+  by sharpe_ratio top 50: 2.00% top 200: 1.00% top 1000: 1.10% top 3000: 1.00% top 30651: 1.82%
+  by generation top 50: 2.00% top 200: 3.50% top 1000: 2.10% top 3000: 1.83% top 30651: 1.82%
+  rank of planted among columns by use 160 of 319 [('D1_market_structure_trailing_stop', 1539), ('D1_adxr_7', 914), ('D1_dx_50', 914), ('D1_adx_21', 856)]
+== xp_noisy_v0_g1000 replaced rsi exposed True cands 30585 chance 1.81%
+  by fitness top 50: 4.00% top 200: 2.50% top 1000: 1.70% top 3000: 1.70% top 30585: 1.72%
+  by sharpe_ratio top 50: 0.00% top 200: 0.00% top 1000: 0.50% top 3000: 0.93% top 30585: 1.72%
+  by generation top 50: 0.00% top 200: 0.00% top 1000: 1.30% top 3000: 1.87% top 30585: 1.72%
+  rank of planted among columns by use 231 of 319 [('D1_market_structure_trailing_stop', 1567), ('D1_andean_oscillator_21_bear', 891), ('D1_dx_50', 889), ('D1_adxr_7', 879)]
+== xp_noisy_v1_g1000 replaced rsi exposed True cands 13938 chance 1.73%
+  by fitness top 50: 2.00% top 200: 1.50% top 1000: 1.70% top 3000: 1.90% top 13938: 1.69%
+  by sharpe_ratio top 50: 0.00% top 200: 2.00% top 1000: 1.40% top 3000: 1.90% top 13938: 1.69%
+  by generation top 50: 0.00% top 200: 2.00% top 1000: 2.30% top 3000: 1.83% top 13938: 1.69%
+  rank of planted among columns by use 168 of 319 [('D1_market_structure_trailing_stop', 993), ('session_asian_open_dist', 455), ('D1_adxr_7', 420), ('session_asian_close_dist', 415)]
+== xp_oracle_luck replaced rsi exposed True cands 31586 chance 1.81%
+  by fitness top 50: 88.00% top 200: 56.00% top 1000: 26.40% top 3000: 13.97% top 31586: 4.05%
+  by sharpe_ratio top 50: 44.00% top 200: 29.00% top 1000: 16.80% top 3000: 11.10% top 31586: 4.05%
+  by generation top 50: 8.00% top 200: 4.50% top 1000: 4.00% top 3000: 4.40% top 31586: 4.05%
+  rank of planted among columns by use 2 of 319 [('D1_market_structure_trailing_stop', 1473), ('rsi', 1279), ('D1_adx_21', 868), ('D1_dx_50', 867)]
+== xp_oracle_v0_g1000 replaced rsi exposed True cands 31345 chance 1.82%
+  by fitness top 50: 88.00% top 200: 58.00% top 1000: 25.30% top 3000: 14.63% top 31345: 4.20%
+  by sharpe_ratio top 50: 40.00% top 200: 36.00% top 1000: 21.30% top 3000: 12.20% top 31345: 4.20%
+  by generation top 50: 4.00% top 200: 1.50% top 1000: 3.00% top 3000: 4.23% top 31345: 4.20%
+  rank of planted among columns by use 2 of 319 [('D1_market_structure_trailing_stop', 1480), ('rsi', 1317), ('D1_dx_50', 915), ('D1_adxr_7', 869)]

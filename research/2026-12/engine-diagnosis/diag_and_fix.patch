@@ -1,0 +1,870 @@
+diff --git a/crates/neoethos-core/src/config.rs b/crates/neoethos-core/src/config.rs
+index 829ff548..b6dfeb2d 100644
+--- a/crates/neoethos-core/src/config.rs
++++ b/crates/neoethos-core/src/config.rs
+@@ -1531,8 +1531,10 @@ pub struct DiscoveryRuntimeConfig {
+     /// effective pool is still exactly the 240 it has always been. `0` still
+     /// disables the prefilter entirely.
+     pub prefilter_top_k: usize,
+-    /// Fraction of rows treated as in-sample when ranking features; must be
+-    /// in `(0, 1]`. (was `NEOETHOS_BOT_PREFILTER_INSAMPLE`)
++    /// Upper bound on the fraction of selection rows used to rank features;
++    /// must be in `(0, 1]`. With `stage1_window: earliest` the ranking also
++    /// stops at `funnel_stage1_pct`, so it never reads rows the luck test
++    /// counts as unseen. (was `NEOETHOS_BOT_PREFILTER_INSAMPLE`)
+     pub prefilter_insample_frac: f64,
+     /// Minimum number of features to force-keep from EACH present higher
+     /// timeframe group during the prefilter, in addition to the global
+diff --git a/crates/neoethos-search/examples/positive_control.rs b/crates/neoethos-search/examples/positive_control.rs
+index b2571982..b3b2dcdc 100644
+--- a/crates/neoethos-search/examples/positive_control.rs
++++ b/crates/neoethos-search/examples/positive_control.rs
+@@ -12,6 +12,10 @@
+ //!   strong an edge has to be before the chain keeps it.
+ //! * `random` - pure noise. The chain must export nothing.
+ //! * `real`   - no replacement (the ordinary run).
++//! * `dump`   - no search: writes the feature frame for offline study.
++//!
++//! Costs: `SPREAD_PIPS` (0.8), `SLIPPAGE_PIPS` per fill (0.1) and
++//! `COMMISSION_PER_FILL` per lot in account currency (3.0).
+ //!
+ //! Never trade its output: three of the four modes contain look-ahead or noise
+ //! by construction.
+@@ -27,7 +31,7 @@
+ //! `BASE` H1, `HIGHER` H4,D1, `POP` 200, `GENS` 1000, `MAX_HOURS` 1.0,
+ //! `CONFIG_FILE` config.yaml, `LEDGER=1` to keep the per-trial return matrix.
+ 
+-use std::io::BufRead;
++use std::io::{BufRead, Write};
+ use std::path::{Path, PathBuf};
+ 
+ use anyhow::{Context, Result, ensure};
+@@ -112,6 +116,136 @@ fn forward_return_z(ohlcv: &Ohlcv, horizon: usize) -> Vec<Option<f64>> {
+         .collect()
+ }
+ 
++/// Writes the exact feature frame discovery would search, for offline study:
++/// `names.txt`, `meta.csv` (base bars) and `features.f32` (column-major,
++/// little-endian, NaN where a cell is not valid).
++fn dump_features(features: &FeatureFrame, ohlcv: &Ohlcv, out: &Path) -> Result<()> {
++    let rows = features.n_samples();
++    ensure!(
++        rows == ohlcv.close.len(),
++        "{rows} feature rows, {} bars",
++        ohlcv.close.len()
++    );
++    std::fs::write(out.join("names.txt"), features.names.join("\n"))?;
++    let mut meta = std::io::BufWriter::new(std::fs::File::create(out.join("meta.csv"))?);
++    writeln!(meta, "timestamp,open,high,low,close")?;
++    for row in 0..rows {
++        let (o, h, l, c) = (
++            ohlcv.open[row],
++            ohlcv.high[row],
++            ohlcv.low[row],
++            ohlcv.close[row],
++        );
++        writeln!(meta, "{},{o},{h},{l},{c}", features.timestamps[row])?;
++    }
++    let mut matrix = std::io::BufWriter::new(std::fs::File::create(out.join("features.f32"))?);
++    let every: Vec<usize> = (0..features.n_features()).collect();
++    for chunk in every.chunks(128) {
++        let batch = features.project_columns(chunk, 0..rows)?;
++        for column in &batch.columns {
++            for row in 0..rows {
++                let value = match column.validity[row] {
++                    FeatureCellValidity::Valid => column.values[row] as f32,
++                    _ => f32::NAN,
++                };
++                matrix.write_all(&value.to_le_bytes())?;
++            }
++        }
++    }
++    matrix.flush()?;
++    Ok(())
++}
++
++/// DIAGNOSTIC ONLY, not committed. A column whose raw values sit on the price
++/// (moving average, band, pivot, fib level) becomes `(close - value) / ATR14`
++/// (`dist`) or is removed from play (`drop`); `keep` changes nothing. Then every
++/// column gets the engine's own train-only normalization.
++fn price_levels(
++    features: &mut FeatureFrame,
++    ohlcv: &Ohlcv,
++    train: std::ops::Range<usize>,
++    mode: &str,
++) -> Result<()> {
++    ensure!(matches!(mode, "keep" | "dist" | "drop"), "NEO_DIAG_LEVELS={mode}");
++    let n = features.n_samples();
++    ensure!(n == ohlcv.close.len(), "feature rows and bars differ");
++    let close = &ohlcv.close;
++    let mut atr = vec![f64::NAN; n];
++    let mut running = 0.0;
++    for i in 1..n {
++        let prev = close[i - 1];
++        let range = (ohlcv.high[i] - ohlcv.low[i])
++            .max((ohlcv.high[i] - prev).abs())
++            .max((ohlcv.low[i] - prev).abs());
++        running += if i <= 14 {
++            range / 14.0
++        } else {
++            (range - running) / 14.0
++        };
++        if i >= 14 {
++            atr[i] = running;
++        }
++    }
++    let every: Vec<usize> = (0..features.n_features()).collect();
++    let batch = features.project_columns(&every, 0..n)?;
++    let mut batch = std::sync::Arc::try_unwrap(batch)
++        .map_err(|_| anyhow::anyhow!("projected feature batch is shared"))?;
++    let mut found = Vec::new();
++    for (k, column) in batch.columns.iter_mut().enumerate() {
++        let rows: Vec<usize> = train
++            .clone()
++            .filter(|&r| column.validity[r].is_valid())
++            .collect();
++        if rows.is_empty() {
++            continue;
++        }
++        let mut off: Vec<f64> = rows
++            .iter()
++            .map(|&r| (column.values[r] / close[r] - 1.0).abs())
++            .collect();
++        off.sort_by(f64::total_cmp);
++        let m = rows.len() as f64;
++        let mean_v = rows.iter().map(|&r| column.values[r]).sum::<f64>() / m;
++        let mean_c = rows.iter().map(|&r| close[r]).sum::<f64>() / m;
++        let (mut vc, mut vv, mut cc) = (0.0, 0.0, 0.0);
++        for &r in &rows {
++            let (a, b) = (column.values[r] - mean_v, close[r] - mean_c);
++            vc += a * b;
++            vv += a * a;
++            cc += b * b;
++        }
++        if off[off.len() / 2] < 0.05 && vc / (vv * cc).sqrt() > 0.8 {
++            found.push(features.names[k].clone());
++            for r in 0..n {
++                if mode == "drop" || (mode == "dist" && !atr[r].is_finite()) {
++                    column.validity[r] = FeatureCellValidity::MissingInput;
++                    column.values[r] = f64::NAN;
++                } else if mode == "dist" && column.validity[r].is_valid() {
++                    column.values[r] = (close[r] - column.values[r]) / atr[r];
++                }
++            }
++        }
++        if train.clone().any(|r| column.validity[r].is_valid()) {
++            neoethos_data::core::normalization::normalize_search_feature_column_f64(
++                column,
++                train.clone(),
++            )?;
++        }
++    }
++    println!(
++        "price levels: {} of {} columns, mode {mode}; e.g. {:?}",
++        found.len(),
++        batch.columns.len(),
++        &found[..found.len().min(8)]
++    );
++    std::fs::write(
++        std::path::Path::new(&std::env::var("OUT_DIR")?).join("levels.txt"),
++        found.join("\n"),
++    )?;
++    features.data = FeatureData::InMemory(batch.columns);
++    Ok(())
++}
++
+ fn replace_column(
+     features: &mut FeatureFrame,
+     ohlcv: &Ohlcv,
+@@ -195,11 +329,38 @@ fn main() -> Result<()> {
+         settings.models.discovery_mode = mode_name.clone();
+         settings.system.trading_mode = mode_name;
+     }
++    // DIAGNOSTIC ONLY, not committed: fewer archived candidates, so the stages
++    // after the search finish quickly.
++    if let Ok(cap) = std::env::var("NEO_DIAG_ARCHIVE") {
++        settings.models.search_runtime.archive_cap_override = Some(cap.parse()?);
++    }
++    // DIAGNOSTIC ONLY, not committed: fewer indicators / a time exit.
++    if let Ok(n) = std::env::var("NEO_DIAG_MAXIND") {
++        settings.models.prop_search_max_indicators = n.parse()?;
++    }
++    if let Ok(n) = std::env::var("NEO_DIAG_MAXHOLD") {
++        settings.models.exit_policy.max_hold_bars = n.parse()?;
++    }
++    // DIAGNOSTIC ONLY, not committed: a search that keeps its best strategies.
++    if std::env::var_os("NEO_DIAG_GA_FIX").is_some() {
++        let ga = &mut settings.models.search_runtime;
++        ga.stagnation_patience = 1_000_000;
++        ga.survivor_selection = "elitist".into();
++        ga.survivor_fraction = 0.2;
++        ga.immigrant_ratio = 0.1;
++        ga.parent_selection = "tournament".into();
++        ga.tournament_size_override = Some(3);
++        ga.novelty_weight = 0.0;
++    }
+     // The same process-wide installs as `neoethos-cli` and the desktop app.
+     // Without them features stay un-normalized and many knobs keep defaults.
+     neoethos_search::install_search_runtime_overrides_from_settings(&settings);
+     neoethos_core::system::install_hardware_runtime_overrides_from_settings(&settings);
+-    neoethos_data::install_data_runtime_overrides(settings.models.data_runtime.normalize_features);
++    // DIAGNOSTIC ONLY: the level experiment builds raw features and normalizes below.
++    neoethos_data::install_data_runtime_overrides(
++        settings.models.data_runtime.normalize_features
++            && std::env::var_os("NEO_DIAG_LEVELS").is_none(),
++    );
+ 
+     let root = tempfile::tempdir()?;
+     let mut timeframes = vec![base.as_str()];
+@@ -236,17 +397,37 @@ fn main() -> Result<()> {
+     // train-only (first 80%) robust normalization and RollingValidityV5.
+     let feature_options = FeatureBuildOptions {
+         higher_tfs: higher.iter().map(|s| s.to_string()).collect(),
+-        normalization_training_rows: Some(
+-            neoethos_search::canonical_discovery_normalization_training_rows(
++        normalization_training_rows: Some(match std::env::var("NEO_DIAG_NORM_ROWS") {
++            // DIAGNOSTIC ONLY: a fixed window, so a truncated run is comparable.
++            Ok(n) => 0..n.parse()?,
++            Err(_) => neoethos_search::canonical_discovery_normalization_training_rows(
+                 base_frame.ohlcv().len(),
+             )?,
+-        ),
++        }),
+         drop_columns_without_normalization_training_support: true,
+         quantitative_semantics: QuantitativeFeatureSemantics::RollingValidityV5,
+         ..FeatureBuildOptions::default()
+     };
+     let mut features =
+         prepare_multitimeframe_features_with_options(&dataset, &base, &feature_options)?;
++    if let Ok(levels) = std::env::var("NEO_DIAG_LEVELS") {
++        let train = match std::env::var("NEO_DIAG_NORM_ROWS") {
++            Ok(n) => 0..n.parse()?,
++            Err(_) => neoethos_search::canonical_discovery_normalization_training_rows(
++                base_frame.ohlcv().len(),
++            )?,
++        };
++        price_levels(&mut features, base_frame.ohlcv(), train, &levels)?;
++    }
++    if mode == "dump" {
++        dump_features(&features, base_frame.ohlcv(), &out_dir)?;
++        println!(
++            "dumped rows={} columns={}",
++            features.n_samples(),
++            features.n_features()
++        );
++        return Ok(());
++    }
+     let replaced = replace_column(&mut features, base_frame.ohlcv(), &mode, rho, horizon)?;
+     // `row_window` deep-clones an in-memory parent on every call. Turning the
+     // frame into one full-range view first makes later windows cheap.
+@@ -278,9 +459,10 @@ fn main() -> Result<()> {
+             assumption_source_sha256: &source_sha,
+             pip_size: 0.0001,
+             pip_value_per_lot: 9.2,
+-            full_spread_pips_assumption: 0.8,
+-            slippage_pips_per_fill_assumption: 0.1,
+-            commission_account_per_lot_per_fill_assumption: 3.0,
++            full_spread_pips_assumption: env("SPREAD_PIPS", "0.8").parse()?,
++            slippage_pips_per_fill_assumption: env("SLIPPAGE_PIPS", "0.1").parse()?,
++            commission_account_per_lot_per_fill_assumption: env("COMMISSION_PER_FILL", "3.0")
++                .parse()?,
+             swap_long_pips_per_day: -0.6,
+             swap_short_pips_per_day: 0.1,
+             pnl_conversion_fee_rate: 0.0,
+@@ -302,7 +484,13 @@ fn main() -> Result<()> {
+     if let Ok(stage1) = std::env::var("STAGE1") {
+         config.runtime_overrides.funnel_stage1_pct = stage1.parse()?;
+     }
+-    let config = config.apply_mode_overrides();
++    let mut config = config.apply_mode_overrides();
++    // DIAGNOSTIC ONLY, not committed: one fixed risk per trade for every strategy.
++    if let Ok(risk) = std::env::var("RISK_FIXED") {
++        let risk: f64 = risk.parse()?;
++        config.risk_per_trade_min = risk;
++        config.risk_per_trade_max = risk;
++    }
+     println!(
+         "config: mode={:?} pop={} gens={} candidates={} portfolio={} risk={}..{} stage1={} wf={} cpcv={} max_pbo={} prop_min_pass={}",
+         config.mode,
+@@ -385,6 +573,135 @@ fn main() -> Result<()> {
+         result.candidates.len()
+     );
+     println!("oos_written={}", oos_path.exists());
++    if std::env::var_os("NEO_DIAG_PIPS").is_some() {
++        // DIAGNOSTIC ONLY, not committed.
++        let projected = neoethos_search::live_portfolio::project_features_to_effective(
++            &features,
++            &result.effective_feature_names,
++        )?;
++        let bars = base_frame.ohlcv();
++        let times = bars.timestamp.as_deref().context("timestamps")?;
++        let row = |ms: i64| times.iter().position(|&t| t >= ms).unwrap_or(times.len());
++        // GA training ends at TRAIN_END_MS (2020-04 for the 25% stage-1 default).
++        let train_end = row(env("TRAIN_END_MS", "1585699200000").parse()?);
++        let windows = [
++            (0, train_end),
++            (train_end, row(1_698_796_800_000)), // ..2023-11 (never trained on)
++            (row(1_698_796_800_000), times.len()), // 2023-11..2024-12 (holdout)
++        ];
++        let mut order: Vec<usize> = (0..result.candidates.len()).collect();
++        order.sort_by(|&a, &b| {
++            result.candidates[b]
++                .fitness
++                .total_cmp(&result.candidates[a].fitness)
++        });
++        let mut pick: Vec<usize> = order.iter().take(500).copied().collect();
++        pick.extend(
++            order
++                .iter()
++                .skip(500)
++                .step_by((order.len() / 1500).max(1))
++                .copied(),
++        );
++        let genes: Vec<_> = pick.iter().map(|&i| result.candidates[i].clone()).collect();
++        let (rows, trade_rows) = neoethos_search::discovery::diag_trade_pips(
++            &config, &projected, bars, &genes, &windows,
++        )?;
++        std::fs::write(out_dir.join(format!("{tag}-trades.csv")), trade_rows)?;
++        let mut csv =
++            String::from("rank,fitness,n_train,pips_train,n_unseen,pips_unseen,n_hold,pips_hold\n");
++        for (k, (gene, w)) in genes.iter().zip(&rows).enumerate() {
++            csv.push_str(&format!("{k},{}", gene.fitness));
++            for (n, pips) in w {
++                csv.push_str(&format!(",{n},{pips}"));
++            }
++            csv.push('\n');
++        }
++        std::fs::write(out_dir.join(format!("{tag}-pips.csv")), csv)?;
++    }
++    if std::env::var_os("NEO_DIAG_HANDMADE").is_some() {
++        // DIAGNOSTIC ONLY, not committed: hand-built users of the planted column.
++        let projected = neoethos_search::live_portfolio::project_features_to_effective(
++            &features,
++            &result.effective_feature_names,
++        )?;
++        let bars = base_frame.ohlcv();
++        let times = bars.timestamp.as_deref().context("timestamps")?;
++        let row = |ms: i64| times.iter().position(|&t| t >= ms).unwrap_or(times.len());
++        let train_end = row(env("TRAIN_END_MS", "1585699200000").parse()?);
++        let windows = [
++            (0, train_end),
++            (train_end, row(1_698_796_800_000)),
++            (row(1_698_796_800_000), times.len()),
++        ];
++        let index = replaced_index.context("planted column not in the effective features")?;
++        let mut order: Vec<usize> = (0..result.candidates.len()).collect();
++        order.sort_by(|&a, &b| {
++            result.candidates[b]
++                .fitness
++                .total_cmp(&result.candidates[a].fitness)
++        });
++        let mut genes = Vec::new();
++        let mut labels = Vec::new();
++        for &i in order.iter().take(3) {
++            labels.push(format!("ga-best(stored fitness {:.4})", result.candidates[i].fitness));
++            genes.push(result.candidates[i].clone());
++        }
++        let template = result.candidates[order[0]].clone();
++        for threshold in [0.5, 1.0, 1.5, 2.0] {
++            for (sl, tp, vol) in [
++                (30.0, 30.0, 0.0),
++                (60.0, 60.0, 0.0),
++                (58.0, 135.0, 0.0),
++                (30.0, 90.0, 0.0),
++                (template.sl_pips, template.tp_pips, template.stop_vol_mult),
++            ] {
++                let mut gene = template.clone();
++                gene.indices = vec![index];
++                gene.weights = vec![1.0];
++                gene.long_threshold = threshold;
++                gene.short_threshold = -threshold;
++                gene.use_ob = false;
++                gene.use_fvg = false;
++                gene.use_liq_sweep = false;
++                gene.mtf_confirmation = false;
++                gene.use_premium_discount = false;
++                gene.use_inducement = false;
++                gene.use_bos = false;
++                gene.use_choch = false;
++                gene.use_eqh = false;
++                gene.use_eql = false;
++                gene.use_displacement = false;
++                gene.sl_pips = sl;
++                gene.tp_pips = tp;
++                gene.stop_vol_mult = vol;
++                labels.push(format!("planted t={threshold} sl={sl:.0} tp={tp:.0} vol={vol:.2}"));
++                genes.push(gene);
++            }
++        }
++        let scores = neoethos_search::discovery::diag_fitness(
++            &config, &projected, bars, &genes, 0, train_end,
++        )?;
++        let (pips, hand_trades) = neoethos_search::discovery::diag_trade_pips(
++            &config, &projected, bars, &genes, &windows,
++        )?;
++        std::fs::write(out_dir.join(format!("{tag}-hand-trades.csv")), hand_trades)?;
++        for (k, label) in labels.iter().enumerate() {
++            println!("HANDLABEL {k} {label}");
++        }
++        for ((label, (fitness, m)), w) in labels.iter().zip(&scores).zip(&pips) {
++            let per: Vec<String> = w
++                .iter()
++                .map(|(n, p)| format!("{:+.1}p/{n}", p / (*n).max(1) as f64))
++                .collect();
++            println!(
++                "HANDMADE {label:52} fitness={fitness:+.4} dd={:.2} trades={} train/unseen/hold={}",
++                m[3],
++                m[8],
++                per.join(" ")
++            );
++        }
++    }
+     let dump = |genes: &[neoethos_search::genetic::Gene]| -> Result<Vec<serde_json::Value>> {
+         genes
+             .iter()
+diff --git a/crates/neoethos-search/src/discovery.rs b/crates/neoethos-search/src/discovery.rs
+index 0022d7ce..a4ddc843 100644
+--- a/crates/neoethos-search/src/discovery.rs
++++ b/crates/neoethos-search/src/discovery.rs
+@@ -301,6 +301,22 @@ impl DiscoveryRuntimeOverrides {
+             0.70
+         }
+     }
++
++    /// Share of the selection window the feature ranking may read.
++    ///
++    /// The luck test counts every month outside the stage-1 training window as
++    /// unseen. A ranking fitted on those months keeps features because they
++    /// worked there, so with the `earliest` window it ends where the search's
++    /// training rows end. `prefilter_insample_frac` stays the upper bound.
++    pub(crate) fn prefilter_fit_frac(&self) -> f64 {
++        let configured = self.resolved_prefilter_insample_frac();
++        match self.stage1_window {
++            Stage1Window::Earliest => configured.min(self.resolved_funnel_stage1_pct()),
++            // The ranking fits a leading prefix and cannot follow a
++            // most-recent training slice.
++            Stage1Window::MostRecent => configured,
++        }
++    }
+ }
+ 
+ /// Name the winner of every knob that exists twice in this config, with both
+@@ -11940,7 +11956,7 @@ where
+         config.population,
+         config.max_indicators,
+     );
+-    let prefilter_insample_frac = config.runtime_overrides.resolved_prefilter_insample_frac();
++    let prefilter_insample_frac = config.runtime_overrides.prefilter_fit_frac();
+ 
+     let prefilter_min_per_tf = config.runtime_overrides.prefilter_min_per_timeframe;
+     let n_features_before_prefilter = features.names.len();
+@@ -12781,9 +12797,7 @@ pub fn run_prefilter_ranking_audit_v1(
+     );
+     let spec = PrefilterSpec {
+         top_k: prefilter_top_k,
+-        insample_frac: research_config
+-            .runtime_overrides
+-            .resolved_prefilter_insample_frac(),
++        insample_frac: research_config.runtime_overrides.prefilter_fit_frac(),
+         min_per_tf: research_config
+             .runtime_overrides
+             .prefilter_min_per_timeframe,
+@@ -19278,7 +19292,7 @@ pub fn build_discovery_profile(
+         cpcv_profitable_fold_ratio: result.validation_gates.cpcv_profitable_fold_ratio,
+         validation_temporal_contract_hash: result.validation_gates.temporal_contract_hash.clone(),
+         prefilter_top_k: *prefilter_top_k,
+-        prefilter_insample_frac: runtime_overrides.resolved_prefilter_insample_frac(),
++        prefilter_insample_frac: runtime_overrides.prefilter_fit_frac(),
+         prefilter_min_per_timeframe: *prefilter_min_per_timeframe,
+         funnel_stage1_pct: runtime_overrides.resolved_funnel_stage1_pct(),
+         validation_evidence_hashes: validation_evidence_hashes.clone(),
+@@ -21094,3 +21108,144 @@ mod weekly_handoff_tests {
+ #[cfg(test)]
+ #[path = "discovery_tests.rs"]
+ mod tests;
++
++/// DIAGNOSTIC ONLY, not committed: per-trade net pips of each gene at 1 lot,
++/// per row window. Returns (trades, sum of net pips) per gene per window.
++pub fn diag_trade_pips(
++    config: &DiscoveryConfig,
++    features: &neoethos_data::FeatureFrame,
++    ohlcv: &neoethos_data::Ohlcv,
++    genes: &[crate::genetic::Gene],
++    windows: &[(usize, usize)],
++) -> anyhow::Result<(Vec<Vec<(usize, f64)>>, String)> {
++    let at_close = std::env::var_os("NEO_DIAG_ENTRY_AT_SIGNAL_CLOSE").is_some();
++    let mut trade_rows = String::from("rank,window,entry_ms,exit_ms,dir,pips\n");
++    let eval_config = config.evaluation_config(ohlcv.close.last().copied());
++    let timestamps = ohlcv.timestamp.clone().unwrap_or_default();
++    let resolvers = windows
++        .iter()
++        .map(|&(a, b)| {
++            GeneEvalSettingsResolver::for_slice(
++                config,
++                genes.iter(),
++                &ohlcv.high[a..b],
++                &ohlcv.low[a..b],
++                &ohlcv.close[a..b],
++            )
++        })
++        .collect::<anyhow::Result<Vec<_>>>()?;
++    let mut out = Vec::with_capacity(genes.len());
++    for (rank, gene) in genes.iter().enumerate() {
++        let (signals, _) = crate::genetic::search_engine::signals_and_confidence_for_gene_full(
++            features,
++            ohlcv,
++            gene,
++            &eval_config,
++        )?;
++        let mut per_window = Vec::new();
++        for (resolver, &(a, b)) in resolvers.iter().zip(windows) {
++            let settings = resolver.settings_for_gene(gene);
++            if rank == 0 && a == windows[0].0 {
++                eprintln!(
++                    "diag costs: spread={} commission={} pip_value={} per_lot={}",
++                    settings.spread_pips,
++                    settings.commission_per_trade,
++                    settings.pip_value,
++                    settings.pip_value_per_lot
++                );
++            }
++            let trades = crate::eval::simulate_trades_core(
++                &ohlcv.close[a..b],
++                &ohlcv.high[a..b],
++                &ohlcv.low[a..b],
++                &timestamps[a..b],
++                &signals[a..b],
++                &settings,
++            );
++            let pips: f64 = trades.iter().map(|t| t.pnl / settings.pip_value_per_lot).sum();
++            per_window.push((trades.len(), pips));
++            if rank < 500 {
++                let w = windows.iter().position(|&x| x == (a, b)).unwrap_or(9);
++                for t in &trades {
++                    let Ok(i) = timestamps[a..b].binary_search(&t.entry_time) else {
++                        continue;
++                    };
++                    let bar = if at_close { a + i } else { a + i - 1 };
++                    trade_rows.push_str(&format!(
++                        "{rank},{w},{},{},{},{:.2}\n",
++                        t.entry_time,
++                        t.exit_time.unwrap_or(0),
++                        signals[bar],
++                        t.pnl / settings.pip_value_per_lot
++                    ));
++                }
++            }
++        }
++        out.push(per_window);
++    }
++    Ok((out, trade_rows))
++}
++
++/// DIAGNOSTIC ONLY, not committed: metrics and GA fitness of given genes on a
++/// bar window, computed with the same per-gene settings and sizing as the GA.
++pub fn diag_fitness(
++    config: &DiscoveryConfig,
++    features: &neoethos_data::FeatureFrame,
++    ohlcv: &neoethos_data::Ohlcv,
++    genes: &[crate::genetic::Gene],
++    a: usize,
++    b: usize,
++) -> anyhow::Result<Vec<(f64, [f64; 11])>> {
++    let eval_config = config.evaluation_config(ohlcv.close.last().copied());
++    let timestamps = ohlcv.timestamp.clone().unwrap_or_default();
++    let times = &timestamps[a..b];
++    let span_days = (times[times.len() - 1] - times[0]) as f64 / 86_400_000.0;
++    let (month_idx, day_idx) = crate::genetic::month_day_indices(times);
++    let resolver = GeneEvalSettingsResolver::for_slice(
++        config,
++        genes.iter(),
++        &ohlcv.high[a..b],
++        &ohlcv.low[a..b],
++        &ohlcv.close[a..b],
++    )?;
++    let goal = eval_config
++        .growth_goal
++        .unwrap_or(crate::scoring::RiskyGrowthGoal {
++            start_balance: 100.0,
++            target_balance: 50_000.0,
++            horizon_days: 180.0,
++        });
++    genes
++        .iter()
++        .map(|gene| {
++            let (signals, confidences) =
++                crate::genetic::search_engine::signals_and_confidence_for_gene_full(
++                    features,
++                    ohlcv,
++                    gene,
++                    &eval_config,
++                )?;
++            let settings = resolver.settings_for_gene(gene);
++            let (metrics, _) = crate::eval::evaluate_strategy_with_confidence_and_ledger_core(
++                &ohlcv.close[a..b],
++                &ohlcv.high[a..b],
++                &ohlcv.low[a..b],
++                &signals[a..b],
++                &confidences[a..b],
++                &month_idx,
++                &day_idx,
++                times,
++                &settings,
++                None,
++                None,
++            )?;
++            let fitness = crate::scoring::ga_fitness_goal(
++                &metrics,
++                settings.initial_equity(),
++                span_days,
++                goal,
++            );
++            Ok((fitness, metrics))
++        })
++        .collect()
++}
+diff --git a/crates/neoethos-search/src/discovery_tests.rs b/crates/neoethos-search/src/discovery_tests.rs
+index 21a8e108..d64996f2 100644
+--- a/crates/neoethos-search/src/discovery_tests.rs
++++ b/crates/neoethos-search/src/discovery_tests.rs
+@@ -2136,6 +2136,27 @@ fn discovery_runtime_overrides_defaults_match_legacy_env_defaults() {
+     assert!((defaults.funnel_stage1_pct - 0.25).abs() < 1e-9);
+ }
+ 
++#[test]
++fn prefilter_ranking_stops_where_the_search_training_rows_stop() {
++    let fit = |insample: f64, stage1: f64, window: Stage1Window| {
++        DiscoveryRuntimeOverrides {
++            prefilter_insample_frac: insample,
++            funnel_stage1_pct: stage1,
++            stage1_window: window,
++            ..DiscoveryRuntimeOverrides::default()
++        }
++        .prefilter_fit_frac()
++    };
++    // Shipped values: the ranking used to read the whole selection window.
++    assert_eq!(fit(1.0, 0.25, Stage1Window::Earliest), 0.25);
++    // A tighter configured bound still wins.
++    assert_eq!(fit(0.2, 0.25, Stage1Window::Earliest), 0.2);
++    // Full-window research training keeps the full window.
++    assert_eq!(fit(1.0, 1.0, Stage1Window::Earliest), 1.0);
++    // A leading prefix cannot follow a most-recent slice; unchanged there.
++    assert_eq!(fit(1.0, 0.25, Stage1Window::MostRecent), 1.0);
++}
++
+ #[test]
+ fn discovery_runtime_overrides_clamp_invalid_values() {
+     let overrides = DiscoveryRuntimeOverrides {
+diff --git a/crates/neoethos-search/src/eval.rs b/crates/neoethos-search/src/eval.rs
+index e87c5b69..a59b9b02 100644
+--- a/crates/neoethos-search/src/eval.rs
++++ b/crates/neoethos-search/src/eval.rs
+@@ -1229,6 +1229,19 @@ fn evaluate_strategy_with_ledger_core<const RECORD_TRADES: bool>(
+     if n == 0 {
+         return [0.0; 11];
+     }
++    // DIAGNOSTIC ONLY, not committed: enter at the signal bar's close, as live does.
++    static AT_SIGNAL_CLOSE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
++    let shifted: Vec<i8>;
++    let shifted_conf: Vec<f64>;
++    let (signals, confidences) = if *AT_SIGNAL_CLOSE
++        .get_or_init(|| std::env::var_os("NEO_DIAG_ENTRY_AT_SIGNAL_CLOSE").is_some())
++    {
++        shifted = signals.iter().skip(1).copied().chain([0]).collect();
++        shifted_conf = confidences.iter().skip(1).copied().chain(confidences.last().copied()).collect();
++        (shifted.as_slice(), shifted_conf.as_slice())
++    } else {
++        (signals, confidences)
++    };
+ 
+     // Risk-based sizing is active only when explicitly enabled AND a
+     // per-bar confidence slice is supplied. Otherwise `pos_lots` stays
+diff --git a/crates/neoethos-search/src/genetic/search_engine.rs b/crates/neoethos-search/src/genetic/search_engine.rs
+index 4558cf1a..1b462b6e 100644
+--- a/crates/neoethos-search/src/genetic/search_engine.rs
++++ b/crates/neoethos-search/src/genetic/search_engine.rs
+@@ -2937,7 +2937,7 @@ where
+         None => EvalDataCache::build(features, ohlcv)?,
+     };
+     let mut evaluate_generation = |genes: &[Gene], config: &EvaluationConfig| {
+-        evaluate_genes_cached_observed(
++        let mut observation = evaluate_genes_cached_observed(
+             features,
+             ohlcv,
+             genes,
+@@ -2945,7 +2945,12 @@ where
+             &eval_cache,
+             sizing_policy,
+             exact_execution,
+-        )
++        )?;
++        // DIAGNOSTIC ONLY, not committed.
++        if std::env::var_os("NEO_DIAG_FIT").is_some() {
++            diag_tstat_objective(features, ohlcv, genes, config, &mut observation.metrics)?;
++        }
++        Ok::<_, anyhow::Error>(observation)
+     };
+     let _base_timeframe_guard =
+         base_timeframe_context_from_features(features).map(|(base, prefixed)| {
+@@ -2972,6 +2977,91 @@ where
+     )
+ }
+ 
++/// DIAGNOSTIC ONLY, not committed: replace the risky objective by the
++/// t-statistic of volatility-normalised profit per trade. The score is encoded
++/// as a net profit so that the unchanged fitness formula stays monotone in it.
++fn diag_tstat_objective(
++    features: &FeatureFrame,
++    ohlcv: &Ohlcv,
++    genes: &[Gene],
++    config: &EvaluationConfig,
++    metrics: &mut [[f64; 11]],
++) -> Result<()> {
++    use anyhow::Context as _;
++    use rayon::prelude::*;
++    let goal = config.growth_goal.context("diagnostic objective needs a growth goal")?;
++    let timestamps = ohlcv.timestamp.as_deref().context("timestamps")?;
++    let span_days = features
++        .timestamps
++        .last()
++        .zip(features.timestamps.first())
++        .map(|(last, first)| (last - first) as f64 / 86_400_000.0)
++        .context("span")?;
++    // At least two trades per month of the window.
++    let min_trades = ((span_days / 30.4 * 2.0) as usize).max(30);
++    let (sl_pips, tp_pips) = resolve_stop_target_arrays(genes, ohlcv, config);
++    let (template, stop_vol_mults) =
++        evaluation_settings_with_adaptive_stops(genes, ohlcv, config)?;
++    let smc = SmcGateArrays::build(features, ohlcv)?;
++    let scores = genes
++        .par_iter()
++        .enumerate()
++        .map(|(i, gene)| -> Result<(f64, usize)> {
++            let mut settings = template.clone();
++            settings.sl_pips = sl_pips[i];
++            settings.tp_pips = tp_pips[i];
++            if stop_vol_mults[i] > 0.0 && settings.adaptive_base_pips.is_some() {
++                settings.adaptive_vol_mult = stop_vol_mults[i];
++            } else {
++                settings.adaptive_base_pips = None;
++            }
++            let base = settings.adaptive_base_pips.clone();
++            let (signals, _) =
++                signals_and_confidence_for_gene_full_with_smc(features, gene, config, &smc)?;
++            let trades = crate::eval::simulate_trades_core(
++                &ohlcv.close,
++                &ohlcv.high,
++                &ohlcv.low,
++                timestamps,
++                &signals,
++                &settings,
++            );
++            let values: Vec<f64> = trades
++                .iter()
++                .map(|trade| {
++                    let pips = trade.pnl / settings.pip_value_per_lot;
++                    let scale = base.as_ref().and_then(|series| {
++                        let at = timestamps.binary_search(&trade.entry_time).ok()?;
++                        series.get(at).copied()
++                    });
++                    match scale {
++                        Some(scale) if scale > 0.0 => pips / scale,
++                        _ => pips,
++                    }
++                })
++                .collect();
++            let n = values.len();
++            if n < min_trades {
++                return Ok((-10.0, n));
++            }
++            let mean = values.iter().sum::<f64>() / n as f64;
++            let var = values.iter().map(|v| (v - mean) * (v - mean)).sum::<f64>() / (n - 1) as f64;
++            let t = if var > 0.0 { mean / (var / n as f64).sqrt() } else { -10.0 };
++            Ok((t, n))
++        })
++        .collect::<Result<Vec<_>>>()?;
++    let required = (goal.target_balance / goal.start_balance).ln();
++    for (row, (score, n)) in metrics.iter_mut().zip(scores) {
++        let pace = ((score + 10.0) / 50.0).clamp(0.001, 0.999);
++        row[0] = config.initial_equity
++            * ((pace * span_days / goal.horizon_days * required).exp() - 1.0);
++        row[1] = score;
++        row[3] = 0.0;
++        row[8] = n as f64;
++    }
++    Ok(())
++}
++
+ /// Exact mean Jaccard distance to the `k` nearest population neighbours.
+ ///
+ /// Gene signatures are sparse feature-index sets. An inverted feature index
+@@ -4288,6 +4378,29 @@ where
+         observation.apply(&mut genes, &eval_cfg, evaluation_span_days)?;
+         let cadence = observation.cadence;
+         let metrics = observation.metrics;
++        // DIAGNOSTIC ONLY, not committed.
++        if std::env::var_os("NEO_DIAG_GA").is_some()
++            && (generation < 3 || generation % 100 == 0 || generation + 1 == generations)
++        {
++            let mut best: Vec<usize> = (0..genes.len()).collect();
++            best.sort_by(|&a, &b| genes[b].fitness.total_cmp(&genes[a].fitness));
++            eprintln!(
++                "GA gen={generation} span_days={evaluation_span_days:.1} equity={} goal={:?} table={:?} gate={:.3} risk={}..{} stagnant={stagnant_gens}",
++                eval_cfg.initial_equity,
++                eval_cfg.growth_goal.map(|g| (g.start_balance, g.target_balance, g.horizon_days)),
++                eval_cfg.fitness_table,
++                eval_cfg.smc_gate_threshold,
++                eval_cfg.risk_per_trade_min,
++                eval_cfg.risk_per_trade_max,
++            );
++            for &i in best.iter().take(3) {
++                let m = &metrics[i];
++                eprintln!(
++                    "GA   fitness={:.5} net={:.4e} dd={:.3} trades={} pf={:.3} win={:.3} feats={} score={:.3}",
++                    genes[i].fitness, m[0], m[3], m[8], m[5], m[4], genes[i].indices.len(), m[1]
++                );
++            }
++        }
+         anyhow::ensure!(
+             metrics.len() == genes.len(),
+             "generation evaluator returned {} metric rows for {} candidates",
+@@ -4891,7 +5004,12 @@ where
+                 max_indicators,
+                 generation + 1,
+                 &smc_cfg,
+-                stagnant_gens,
++                // DIAGNOSTIC ONLY, not committed: ordinary mutation, never heavy.
++                if std::env::var_os("NEO_DIAG_GA_FIX").is_some() {
++                    stagnant_gens.clamp(1, 5)
++                } else {
++                    stagnant_gens
++                },
+                 &mut rng,
+             );
+             #[cfg(test)]
+diff --git a/crates/neoethos-search/src/gpu_resident_feature_screening_v2.rs b/crates/neoethos-search/src/gpu_resident_feature_screening_v2.rs
+index c9701e3e..54fa1c49 100644
+--- a/crates/neoethos-search/src/gpu_resident_feature_screening_v2.rs
++++ b/crates/neoethos-search/src/gpu_resident_feature_screening_v2.rs
+@@ -205,7 +205,7 @@ pub(crate) fn prepare_resident_feature_screening_v2(
+         .map_err(anyhow::Error::new)
+         .context("bind resident prefilter schema to Data's immutable parent recipe")?;
+ 
+-    let insample_fraction = config.runtime_overrides.resolved_prefilter_insample_frac();
++    let insample_fraction = config.runtime_overrides.prefilter_fit_frac();
+     ensure!(
+         insample_fraction.is_finite() && insample_fraction > 0.0 && insample_fraction <= 1.0,
+         "resident screening requires a resolved fit fraction in (0, 1]"
+diff --git a/crates/neoethos-search/src/run_identity.rs b/crates/neoethos-search/src/run_identity.rs
+index 0e8c102f..a6216012 100644
+--- a/crates/neoethos-search/src/run_identity.rs
++++ b/crates/neoethos-search/src/run_identity.rs
+@@ -1333,7 +1333,7 @@ pub fn stamp_resolved_config(
+         session_spread_pips: config.session_spread_pips,
+         cost_band_pips: config.cost_band_pips,
+         prefilter_top_k: config.runtime_overrides.prefilter_top_k,
+-        prefilter_insample_frac: config.runtime_overrides.resolved_prefilter_insample_frac(),
++        prefilter_insample_frac: config.runtime_overrides.prefilter_fit_frac(),
+         prefilter_min_per_timeframe: config.runtime_overrides.prefilter_min_per_timeframe,
+         enable_cpcv: config.enable_cpcv,
+         cpcv_n_splits: config.cpcv_n_splits,

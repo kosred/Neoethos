@@ -1,0 +1,82 @@
+correlation of the two periods' 15-minute moves: 0.37
+london  2012-19  2020-24
+23:00   +0.00   +0.00
+00:00   -0.23   +0.28
+01:00   +0.07   +0.83
+02:00   -0.16   +0.77
+03:00   -0.42   +0.40
+04:00   -0.94   +0.59
+05:00   -0.79   +0.66
+06:00   -0.85   +0.77
+07:00   -1.05   +0.51
+08:00   -0.23   +1.06
+09:00   -0.39   +0.60
+10:00   -0.05   +0.88
+11:00   -0.14   +1.03
+12:00   +0.33   +1.46
+13:00   +0.97   +1.90
+14:00   +0.94   +1.93
+15:00   +0.97   +1.45
+16:00   +0.70   +2.14
+17:00   +0.73   +1.92
+18:00   +0.30   +2.25
+19:00   +0.02   +2.07
+20:00   -0.07   +1.85
+21:00   -0.11   +1.86
+
+first trade starts at (New York) | legs | gross pips per trade, Sharpe, t
+  17:10  all four         2012-19: +1.60  Sharpe +2.63  t +7.5
+  17:10  all four         2020-24: +1.03  Sharpe +1.79  t +4.1
+  17:10  Europe only      2012-19: +1.79  Sharpe +1.73  t +4.9
+  17:10  Europe only      2020-24: +0.70  Sharpe +0.72  t +1.6
+  17:10  Tokyo pair only  2012-19: +1.45  Sharpe +2.32  t +6.6
+  17:10  Tokyo pair only  2020-24: +1.38  Sharpe +2.39  t +5.4
+  18:00  all four         2012-19: +1.49  Sharpe +2.45  t +7.0
+  18:00  all four         2020-24: +0.95  Sharpe +1.68  t +3.8
+  18:00  Europe only      2012-19: +1.79  Sharpe +1.73  t +4.9
+  18:00  Europe only      2020-24: +0.70  Sharpe +0.72  t +1.6
+  18:00  Tokyo pair only  2012-19: +1.17  Sharpe +1.93  t +5.5
+  18:00  Tokyo pair only  2020-24: +1.21  Sharpe +2.13  t +4.8
+  19:00  all four         2012-19: +1.47  Sharpe +2.46  t +7.0
+  19:00  all four         2020-24: +0.81  Sharpe +1.44  t +3.3
+  19:00  Europe only      2012-19: +1.79  Sharpe +1.73  t +4.9
+  19:00  Europe only      2020-24: +0.70  Sharpe +0.72  t +1.6
+  19:00  Tokyo pair only  2012-19: +1.15  Sharpe +1.98  t +5.6
+  19:00  Tokyo pair only  2020-24: +0.92  Sharpe +1.71  t +3.9
+
+per pair, first trade only (gross pips), by start time:
+  17:10 2012-19 EURUSD +0.22  GBPUSD +0.70  AUDUSD +1.33  NZDUSD -0.83  USDJPY +0.77  USDCHF +1.45  USDCAD +2.34
+  17:10 2020-24 EURUSD +0.07  GBPUSD +1.60  AUDUSD +1.09  NZDUSD -1.79  USDJPY +4.14  USDCHF +4.27  USDCAD +3.74
+  18:00 2012-19 EURUSD +0.25  GBPUSD +0.59  AUDUSD +0.55  NZDUSD -1.22  USDJPY -0.17  USDCHF +0.50  USDCAD +1.35
+  18:00 2020-24 EURUSD +0.73  GBPUSD +1.79  AUDUSD +0.23  NZDUSD -1.13  USDJPY +3.26  USDCHF +3.32  USDCAD +2.62
+  19:00 2012-19 EURUSD +0.52  GBPUSD +0.67  AUDUSD +0.67  NZDUSD +0.39  USDJPY +0.36  USDCHF +0.28  USDCAD +0.96
+  19:00 2020-24 EURUSD +0.73  GBPUSD +1.03  AUDUSD +0.96  NZDUSD +0.93  USDJPY +1.49  USDCHF +0.60  USDCAD +0.97
+
+year by year, first trade at 18:00 NY: gross | net at my assumed costs | net if cost were 0.7 pip
+  2012: +3.33 | +2.13 | +2.63
+  2013: +2.11 | +0.91 | +1.41
+  2014: +1.87 | +0.67 | +1.17
+  2015: +2.10 | +0.83 | +1.40
+  2016: +1.08 | -0.22 | +0.38
+  2017: +1.05 | -0.24 | +0.35
+  2018: -0.11 | -1.40 | -0.81
+  2019: +0.38 | -0.91 | -0.32
+  2020: +1.40 | +0.10 | +0.70
+  2021: +0.78 | -0.52 | +0.08
+  2022: +1.13 | -0.17 | +0.43
+  2023: +0.54 | -0.76 | -0.16
+  2024: +0.92 | -0.38 | +0.22
+  if cost 0.3 pip, 2012-19: Sharpe +1.95
+  if cost 0.3 pip, 2020-24: Sharpe +1.15
+  if cost 0.5 pip, 2012-19: Sharpe +1.63
+  if cost 0.5 pip, 2020-24: Sharpe +0.80
+  if cost 0.7 pip, 2012-19: Sharpe +1.30
+  if cost 0.7 pip, 2020-24: Sharpe +0.45
+  if cost 1.0 pip, 2012-19: Sharpe +0.80
+  if cost 1.0 pip, 2020-24: Sharpe -0.08
+
+USDJPY, gross pips (t): buy 09:00->09:55 Tokyo | sell 09:55->11:00
+  2015-19 settlement days +2.76 (t +3.3, n 318)  |  +2.11 (t +2.4, n 318)
+  2015-19 other days      -0.19 (t -0.4, n 852)  |  +0.90 (t +2.0, n 852)
+  2020-24 settlement days +0.93 (t +1.0, n 352)  |  +4.38 (t +4.9, n 352)
+  2020-24 other days      +1.88 (t +3.3, n 945)  |  +1.40 (t +2.3, n 945)

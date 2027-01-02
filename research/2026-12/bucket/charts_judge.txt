@@ -1,0 +1,30 @@
+AUDUSD triples_dir10: top 100%: 50.0 (n 25,727, t -0.1)  top 20%: 50.9 (n 5,414, t +0.9)  
+      1:1 minute prices, usual costs: -0.083 of the risk (t -4.6)  
+      1:2 minute prices, usual costs: -0.087 of the risk (t -3.2)  
+      2:2 minute prices, usual costs: -0.024 of the risk (t -1.2)  top 10%: 51.3 (n 2,760, t +0.9)  top 5%: 51.8 (n 1,532, t +1.0)  top 2%: 53.1 (n 682, t +1.1)
+      by year {2016: '60% of 717', 2017: '50% of 465', 2018: '50% of 628', 2019: '45% of 751', 2020: '49% of 469', 2021: '52% of 509', 2022: '52% of 640', 2023: '51% of 615', 2024: '48% of 620'}
+AUDUSD pairs_dir10: top 100%: 50.1 (n 26,385, t +0.2)  top 20%: 50.6 (n 5,570, t +0.6)  
+      1:1 minute prices, usual costs: -0.088 of the risk (t -4.9)  
+      1:2 minute prices, usual costs: -0.093 of the risk (t -3.4)  
+      2:2 minute prices, usual costs: -0.038 of the risk (t -1.9)  top 10%: 50.8 (n 2,982, t +0.6)  top 5%: 50.4 (n 1,638, t +0.2)  top 2%: 51.5 (n 782, t +0.6)
+      by year {2016: '60% of 727', 2017: '51% of 548', 2018: '49% of 699', 2019: '44% of 679', 2020: '51% of 475', 2021: '53% of 570', 2022: '52% of 560', 2023: '49% of 730', 2024: '46% of 582'}
+USDCAD triples_dir10: top 100%: 50.2 (n 16,206, t +0.3)  top 20%: 51.3 (n 3,107, t +0.9)  
+      1:1 minute prices, usual costs: -0.076 of the risk (t -3.0)  
+      1:2 minute prices, usual costs: -0.062 of the risk (t -1.7)  
+      2:2 minute prices, usual costs: -0.000 of the risk (t -0.0)  top 10%: 52.6 (n 1,546, t +1.3)  top 5%: 50.2 (n 802, t +0.1)  top 2%: 48.7 (n 353, t -0.3)
+      by year {2019: '55% of 318', 2020: '51% of 557', 2021: '50% of 521', 2022: '52% of 460', 2023: '48% of 726', 2024: '56% of 525'}
+USDCAD pairs_dir10: top 100%: 49.6 (n 16,624, t -0.7)  top 20%: 49.5 (n 3,243, t -0.4)  
+      1:1 minute prices, usual costs: -0.107 of the risk (t -4.5)  
+      1:2 minute prices, usual costs: -0.087 of the risk (t -2.5)  
+      2:2 minute prices, usual costs: -0.038 of the risk (t -1.5)  top 10%: 48.1 (n 1,571, t -1.1)  top 5%: 48.3 (n 805, t -0.7)  top 2%: 48.8 (n 365, t -0.4)
+      by year {2019: '52% of 312', 2020: '51% of 612', 2021: '44% of 486', 2022: '50% of 581', 2023: '49% of 669', 2024: '51% of 583'}
+all pairs, triples_dir10, top 100%: 50.1 (n 41,933, t +0.2)
+all pairs, triples_dir10, top 20%: 51.1 (n 8,521, t +1.3) -> DOES NOT REPEAT
+all pairs, triples_dir10, top 10%: 51.8 (n 4,306, t +1.5)
+all pairs, triples_dir10, top 5%: 51.3 (n 2,334, t +0.8)
+all pairs, triples_dir10, top 2%: 51.6 (n 1,035, t +0.7)
+all pairs, pairs_dir10, top 100%: 49.9 (n 43,009, t -0.3)
+all pairs, pairs_dir10, top 20%: 50.2 (n 8,813, t +0.2)
+all pairs, pairs_dir10, top 10%: 49.9 (n 4,553, t -0.1)
+all pairs, pairs_dir10, top 5%: 49.7 (n 2,443, t -0.2)
+all pairs, pairs_dir10, top 2%: 50.7 (n 1,147, t +0.3)

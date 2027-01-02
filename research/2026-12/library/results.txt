@@ -1,0 +1,67 @@
+== EURUSD: 3325 days 2012-01-02 to 2024-12-31, 104 facts, 32760 rules
+no position up to the change moves: [True, True, True]
+-- planted signal, to see that the test can see
+EURUSD STATIC 1281     gross  +6.10 pips a day (t +6.34), +5.51 per full trade against a cost of 1.00 | net  +5.00 (t  +5.20), halves  +4.19  +5.80 | cheap  +5.44 (t  +5.65) |  1.1 trades a day
+EURUSD LIBRARY W=10    gross  +6.55 pips a day (t +8.42), +2.97 per full trade against a cost of 1.00 | net  +4.35 (t  +5.55), halves  +4.37  +4.33 | cheap  +5.23 (t  +6.69) |  2.2 trades a day
+                       awake 341 rules a day (0 on 0% of days), +2.833 pips per signal next day, beats 100% of the shifted lists -> PASS
+EURUSD LIBRARY W=40    gross  +6.73 pips a day (t +8.32), +3.59 per full trade against a cost of 1.00 | net  +4.85 (t  +5.95), halves  +4.14  +5.56 | cheap  +5.60 (t  +6.89) |  1.9 trades a day
+                       awake 691 rules a day (0 on 0% of days), +3.831 pips per signal next day, beats 100% of the shifted lists -> PASS
+EURUSD LIBRARY W=160   gross  +5.05 pips a day (t +5.74), +3.21 per full trade against a cost of 1.00 | net  +3.48 (t  +3.96), halves  +2.34  +4.62 | cheap  +4.11 (t  +4.67) |  1.6 trades a day
+                       awake 780 rules a day (0 on 0% of days), +1.592 pips per signal next day, beats 40% of the shifted lists -> FAIL
+-- real prices
+EURUSD STATIC 95       gross  +2.99 pips a day (t +3.83), +1.10 per full trade against a cost of 1.00 | net  +0.27 (t  +0.35), halves  +2.16  -1.62 | cheap  +1.36 (t  +1.74) |  2.7 trades a day
+EURUSD LIBRARY W=10    gross  -0.28 pips a day (t -0.35), -0.12 per full trade against a cost of 1.00 | net  -2.62 (t  -3.26), halves  -2.55  -2.68 | cheap  -1.68 (t  -2.10) |  2.3 trades a day
+                       awake 176 rules a day (0 on 0% of days), +0.138 pips per signal next day, beats 22% of the shifted lists -> FAIL
+EURUSD LIBRARY W=40    gross  +1.30 pips a day (t +1.61), +0.61 per full trade against a cost of 1.00 | net  -0.84 (t  -1.04), halves  +0.38  -2.06 | cheap  +0.02 (t  +0.02) |  2.1 trades a day
+                       awake 180 rules a day (0 on 0% of days), +0.323 pips per signal next day, beats 80% of the shifted lists -> FAIL
+EURUSD LIBRARY W=160   gross  +0.55 pips a day (t +0.66), +0.28 per full trade against a cost of 1.00 | net  -1.39 (t  -1.66), halves  -0.16  -2.62 | cheap  -0.61 (t  -0.73) |  1.9 trades a day
+                       awake 109 rules a day (0 on 0% of days), -0.319 pips per signal next day, beats 42% of the shifted lists -> FAIL
+== GBPUSD: 3326 days 2012-01-02 to 2024-12-31, 104 facts, 32760 rules
+GBPUSD STATIC 38       gross  +1.67 pips a day (t +1.65), +0.82 per full trade against a cost of 1.40 | net  -1.18 (t  -1.16), halves  +0.23  -2.58 | cheap  -0.04 (t  -0.04) |  2.0 trades a day
+GBPUSD LIBRARY W=10    gross  +1.07 pips a day (t +0.96), +0.45 per full trade against a cost of 1.40 | net  -2.25 (t  -2.02), halves  -1.15  -3.36 | cheap  -0.93 (t  -0.83) |  2.4 trades a day
+                       awake 180 rules a day (0 on 0% of days), +0.015 pips per signal next day, beats 90% of the shifted lists -> FAIL
+GBPUSD LIBRARY W=40    gross  +1.41 pips a day (t +1.26), +0.64 per full trade against a cost of 1.40 | net  -1.66 (t  -1.49), halves  -0.75  -2.58 | cheap  -0.44 (t  -0.39) |  2.2 trades a day
+                       awake 181 rules a day (0 on 0% of days), +0.775 pips per signal next day, beats 95% of the shifted lists -> FAIL
+GBPUSD LIBRARY W=160   gross  -0.35 pips a day (t -0.32), -0.17 per full trade against a cost of 1.40 | net  -3.22 (t  -2.96), halves  -1.57  -4.87 | cheap  -2.07 (t  -1.91) |  2.1 trades a day
+                       awake 106 rules a day (0 on 0% of days), -1.465 pips per signal next day, beats 40% of the shifted lists -> FAIL
+== AUDUSD: 3328 days 2012-01-02 to 2024-12-31, 104 facts, 32760 rules
+AUDUSD STATIC 38       gross  +0.89 pips a day (t +1.58), +0.34 per full trade against a cost of 1.20 | net  -2.23 (t  -3.98), halves  -1.36  -3.10 | cheap  -0.98 (t  -1.76) |  2.6 trades a day
+AUDUSD LIBRARY W=10    gross  +0.21 pips a day (t +0.35), +0.10 per full trade against a cost of 1.20 | net  -2.31 (t  -3.78), halves  -2.31  -2.32 | cheap  -1.30 (t  -2.14) |  2.1 trades a day
+                       awake 121 rules a day (0 on 0% of days), +0.555 pips per signal next day, beats 78% of the shifted lists -> FAIL
+AUDUSD LIBRARY W=40    gross  -0.09 pips a day (t -0.14), -0.04 per full trade against a cost of 1.20 | net  -2.48 (t  -4.08), halves  -2.04  -2.91 | cheap  -1.52 (t  -2.51) |  2.0 trades a day
+                       awake 115 rules a day (0 on 0% of days), +0.032 pips per signal next day, beats 48% of the shifted lists -> FAIL
+AUDUSD LIBRARY W=160   gross  +0.55 pips a day (t +0.95), +0.32 per full trade against a cost of 1.20 | net  -1.54 (t  -2.69), halves  -1.28  -1.79 | cheap  -0.70 (t  -1.23) |  1.7 trades a day
+                       awake 53 rules a day (0 on 0% of days), -0.533 pips per signal next day, beats 82% of the shifted lists -> FAIL
+== NZDUSD: 2445 days 2015-07-01 to 2024-12-31, 104 facts, 32760 rules
+NZDUSD STATIC 7        gross  +0.09 pips a day (t +0.43), +0.32 per full trade against a cost of 1.60 | net  -0.36 (t  -1.75), halves  -0.56  -0.16 | cheap  -0.18 (t  -0.88) |  0.3 trades a day
+NZDUSD LIBRARY W=10    gross  -0.65 pips a day (t -0.94), -0.35 per full trade against a cost of 1.60 | net  -3.65 (t  -5.20), halves  -4.43  -2.86 | cheap  -2.45 (t  -3.51) |  1.9 trades a day
+                       awake 86 rules a day (0 on 0% of days), +0.549 pips per signal next day, beats 20% of the shifted lists -> FAIL
+NZDUSD LIBRARY W=40    gross  +0.36 pips a day (t +0.52), +0.20 per full trade against a cost of 1.60 | net  -2.54 (t  -3.69), halves  -1.89  -3.18 | cheap  -1.38 (t  -2.00) |  1.8 trades a day
+                       awake 76 rules a day (0 on 0% of days), +0.646 pips per signal next day, beats 68% of the shifted lists -> FAIL
+NZDUSD LIBRARY W=160   gross  +0.41 pips a day (t +0.71), +0.30 per full trade against a cost of 1.60 | net  -1.73 (t  -3.03), halves  -1.98  -1.49 | cheap  -0.88 (t  -1.53) |  1.3 trades a day
+                       awake 25 rules a day (0 on 0% of days), -0.753 pips per signal next day, beats 78% of the shifted lists -> FAIL
+== USDJPY: 2457 days 2015-07-01 to 2024-12-31, 104 facts, 32760 rules
+USDJPY STATIC 54       gross  -0.05 pips a day (t -0.04), -0.02 per full trade against a cost of 1.10 | net  -2.64 (t  -2.53), halves  -2.25  -3.02 | cheap  -1.60 (t  -1.54) |  2.4 trades a day
+USDJPY LIBRARY W=10    gross  -2.85 pips a day (t -2.51), -1.29 per full trade against a cost of 1.10 | net  -5.27 (t  -4.61), halves  -4.61  -5.93 | cheap  -4.30 (t  -3.77) |  2.2 trades a day
+                       awake 148 rules a day (0 on 0% of days), +0.097 pips per signal next day, beats 0% of the shifted lists -> FAIL
+USDJPY LIBRARY W=40    gross  -1.64 pips a day (t -1.56), -0.77 per full trade against a cost of 1.10 | net  -3.99 (t  -3.78), halves  -3.66  -4.31 | cheap  -3.05 (t  -2.89) |  2.1 trades a day
+                       awake 146 rules a day (0 on 0% of days), -1.512 pips per signal next day, beats 5% of the shifted lists -> FAIL
+USDJPY LIBRARY W=160   gross  -0.01 pips a day (t -0.01), -0.01 per full trade against a cost of 1.10 | net  -1.97 (t  -1.85), halves  -1.25  -2.69 | cheap  -1.19 (t  -1.11) |  1.8 trades a day
+                       awake 95 rules a day (0 on 0% of days), -0.899 pips per signal next day, beats 38% of the shifted lists -> FAIL
+== USDCHF: 2457 days 2015-07-01 to 2024-12-31, 104 facts, 32760 rules
+USDCHF STATIC 53       gross  +2.10 pips a day (t +2.63), +1.32 per full trade against a cost of 1.35 | net  -0.04 (t  -0.05), halves  -0.79  +0.71 | cheap  +0.82 (t  +1.01) |  1.6 trades a day
+USDCHF LIBRARY W=10    gross  +0.42 pips a day (t +0.51), +0.19 per full trade against a cost of 1.35 | net  -2.52 (t  -3.09), halves  -1.71  -3.32 | cheap  -1.34 (t  -1.65) |  2.2 trades a day
+                       awake 133 rules a day (0 on 0% of days), +0.210 pips per signal next day, beats 62% of the shifted lists -> FAIL
+USDCHF LIBRARY W=40    gross  +0.02 pips a day (t +0.02), +0.01 per full trade against a cost of 1.35 | net  -2.74 (t  -3.30), halves  -1.90  -3.57 | cheap  -1.64 (t  -1.97) |  2.0 trades a day
+                       awake 116 rules a day (0 on 0% of days), -0.049 pips per signal next day, beats 45% of the shifted lists -> FAIL
+USDCHF LIBRARY W=160   gross  +1.30 pips a day (t +1.80), +0.73 per full trade against a cost of 1.35 | net  -1.12 (t  -1.55), halves  -1.44  -0.79 | cheap  -0.15 (t  -0.20) |  1.8 trades a day
+                       awake 46 rules a day (0 on 0% of days), -0.338 pips per signal next day, beats 98% of the shifted lists -> FAIL
+== USDCAD: 2457 days 2015-07-01 to 2024-12-31, 104 facts, 32760 rules
+USDCAD STATIC 64       gross  +1.67 pips a day (t +1.71), +0.77 per full trade against a cost of 1.45 | net  -1.46 (t  -1.52), halves  -1.58  -1.35 | cheap  -0.21 (t  -0.22) |  2.2 trades a day
+USDCAD LIBRARY W=10    gross  +0.11 pips a day (t +0.11), +0.05 per full trade against a cost of 1.45 | net  -2.99 (t  -2.96), halves  -3.31  -2.66 | cheap  -1.75 (t  -1.74) |  2.1 trades a day
+                       awake 147 rules a day (0 on 0% of days), +0.421 pips per signal next day, beats 28% of the shifted lists -> FAIL
+USDCAD LIBRARY W=40    gross  +0.77 pips a day (t +0.76), +0.38 per full trade against a cost of 1.45 | net  -2.15 (t  -2.12), halves  +0.01  -4.32 | cheap  -0.98 (t  -0.97) |  2.0 trades a day
+                       awake 122 rules a day (0 on 0% of days), +0.078 pips per signal next day, beats 60% of the shifted lists -> FAIL
+USDCAD LIBRARY W=160   gross  -0.53 pips a day (t -0.54), -0.30 per full trade against a cost of 1.45 | net  -3.07 (t  -3.15), halves  -1.50  -4.64 | cheap  -2.06 (t  -2.11) |  1.8 trades a day
+                       awake 62 rules a day (0 on 0% of days), -0.265 pips per signal next day, beats 10% of the shifted lists -> FAIL
+

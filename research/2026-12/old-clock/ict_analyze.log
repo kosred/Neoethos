@@ -1,0 +1,43 @@
+candidates 294531, filled trades 206226; win rate A 0.295 B 0.290; net R A -0.104 B -0.133; reach 1R 0.478/0.465
+
+SINGLE CONDITIONS, best by the worse of the two periods
+            condition  trades  winA  winB   netA   netB  worst_net
+        stop_over_10p   91742 0.281 0.275 -0.069 -0.073     -0.073
+      rsi_h1_under_40   46182 0.295 0.295 -0.087 -0.109     -0.109
+         gap_over_1.5  120225 0.294 0.290 -0.092 -0.110     -0.110
+     pd_sweep_against   72445 0.285 0.291 -0.110 -0.112     -0.112
+prev_week_dir_against  103025 0.296 0.296 -0.098 -0.114     -0.114
+      high_volatility   76345 0.272 0.265 -0.110 -0.114     -0.114
+            sb_london   21896 0.321 0.316 -0.086 -0.115     -0.115
+    ema200_h1_against   95292 0.301 0.298 -0.088 -0.118     -0.118
+            m5_signal   76015 0.288 0.283 -0.090 -0.121     -0.121
+      bos_m15_against   96542 0.298 0.296 -0.099 -0.122     -0.122
+win rate range across all single conditions: A 0.241-0.328, B 0.236-0.316
+
+COMBINATIONS tried 43936; positive after costs on 2012-18: 754
+                                                     combo  nA  winA   netA  nB  winB   netB
+                      in_h1_fvg + rsi_h1_under_40 + monday 111 0.405  0.209 105 0.362 -0.006
+          macd_m15_with + rsi_h1_under_40 + low_volatility 190 0.395  0.101 319 0.323 -0.135
+            eq_pool_sweep + in_h1_ob + asia_direction_with 211 0.417  0.174 236 0.297 -0.145
+        pw_sweep_against + bos_h4_against + day_break_with  53 0.396  0.152  48 0.396  0.098
+               sb_london + sweep_then_mss + rsi_divergence 268 0.366  0.040 356 0.331 -0.078
+            bos_h1_with + rsi_h1_under_40 + adr_under_half 121 0.372  0.048 122 0.402  0.102
+           sb_nyam + rsi_divergence + prev_day_dir_against 254 0.362  0.221 365 0.279 -0.085
+     pw_sweep_against + day_break_against + ema200_h1_with  83 0.301  0.099  79 0.291 -0.081
+pd_sweep_against + asia_direction_against + low_volatility 295 0.420  0.183 491 0.328 -0.120
+                    sb_london + smt_with + rsi_h1_under_40 195 0.400  0.127 139 0.295 -0.200
+           eq_pool_sweep + bos_h1_with + day_break_against 194 0.340 -0.009 195 0.277 -0.237
+                      in_m15_fvg + rsi_h1_over_50 + friday 150 0.387  0.106 136 0.309 -0.139
+top 30 picks, one trade per pair per day: win A 0.369 -> B 0.311; net R A +0.078 -> B -0.126; positive in B: 3/30
+
+RANDOM pick, 2015-2024: 4769 trades, win 0.315, net R -0.103, reach 1R 0.479
+
+WALK-FORWARD: AUC per year 2015-2024 0.530 0.541 0.546 0.532 0.543 0.546 0.561 0.541 0.539 0.537 (0.500 = no information), mean 0.542
+  best  5% of signals: 2315 trades (4.5/week, both pairs), win 0.333, net R -0.084, reach 1R 0.480, years positive 2/10
+  best 10% of signals: 3554 trades (6.8/week, both pairs), win 0.326, net R -0.107, reach 1R 0.480, years positive 1/10
+  best 25% of signals: 4831 trades (9.3/week, both pairs), win 0.325, net R -0.112, reach 1R 0.488, years positive 0/10
+
+WALK-FORWARD CONTROL with a planted noisy signal (not a strategy): AUC per year 2015-2024 0.709 0.715 0.723 0.715 0.711 0.714 0.730 0.715 0.716 0.718 (0.500 = no information), mean 0.717
+  best  5% of signals: 2977 trades (5.7/week, both pairs), win 0.510, net R +0.445, reach 1R 0.617, years positive 10/10
+  best 10% of signals: 4249 trades (8.2/week, both pairs), win 0.500, net R +0.416, reach 1R 0.611, years positive 10/10
+  best 25% of signals: 5097 trades (9.8/week, both pairs), win 0.494, net R +0.396, reach 1R 0.613, years positive 10/10

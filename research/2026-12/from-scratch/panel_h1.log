@@ -1,0 +1,25 @@
+horizon 1h | rows 689,628 | pairs 13
+2016 done
+2017 done
+2018 done
+2019 done
+2020 done
+2021 done
+2022 done
+2023 done
+2024 done
+
+trade only when predicted move > 0.5 x cost: 95,832 trades
+  per trade: gross +0.64  net -0.87 pips | win rate 47.1%
+  yearly Sharpe: gross +2.08  net -2.86
+  year: trades, gross/trade, net total | 2016: 26156.0, +0.92, -16150  2017: 14893.0, +0.45, -15859  2018: 10926.0, +0.50, -10736  2019: 6390.0, +0.19, -8552  2020: 9991.0, +0.35, -11739  2021: 5017.0, +0.09, -6990  2022: 10688.0, +1.20, -2900  2023: 6577.0, +0.32, -7659  2024: 5194.0, +0.95, -2817
+
+trade only when predicted move > 1.0 x cost: 25,534 trades
+  per trade: gross +1.07  net -0.41 pips | win rate 48.9%
+  yearly Sharpe: gross +1.30  net -0.50
+  year: trades, gross/trade, net total | 2016: 9745.0, +1.71, +1658  2017: 3783.0, +0.67, -3004  2018: 2172.0, +1.21, -444  2019: 1028.0, +0.71, -819  2020: 2465.0, -0.43, -4819  2021: 740.0, -0.29, -1284  2022: 2896.0, +1.88, +1363  2023: 1430.0, +0.20, -1729  2024: 1275.0, +0.35, -1410
+
+trade only when predicted move > 2.0 x cost: 3,290 trades
+  per trade: gross +2.61  net +1.15 pips | win rate 52.7%
+  yearly Sharpe: gross +0.80  net +0.36
+  year: trades, gross/trade, net total | 2016: 1521.0, +4.33, +4212  2017: 353.0, +1.42, +29  2018: 166.0, +1.15, -38  2019: 48.0, +5.40, +190  2020: 346.0, -2.06, -1239  2021: 26.0, -2.89, -107  2022: 444.0, +3.80, +1089  2023: 170.0, -1.58, -479  2024: 216.0, +1.98, +118
