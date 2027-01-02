@@ -240,9 +240,9 @@ def missing(folder, lists):
     t = one_account(pd.read_pickle(Path(lists) / f"{FROZEN}.pkl").assign(hope=lambda t: -t["rank"], swing=1.0))
     rows = []
     for r in t[measure(t, money).isna()].itertuples():
-        price = (money[r.pair[:3]] if r.pair[:3] != "USD" else 0.0) - (money[r.pair[3:]] if r.pair[3:] != "USD" else 0.0)
         opens, closes = (int((r.day.tz_localize(r.zone).timestamp() + m * 60 - ORIGIN) // 300) for m in (r.start, r.end))
-        there, after = np.isfinite(price[opens - 3 : opens + 1]).any(), int(np.flatnonzero(np.isfinite(price[closes:]))[0])
+        has = lambda k: all(np.isfinite(money[c][k - 3 : k + 1]).any() for c in (r.pair[:3], r.pair[3:]) if c != "USD")  # as at() looks: a quarter of an hour back, one currency at a time
+        there, after = has(opens), next(n for n in range(4000) if has(closes + n))
         rows.append({"day": r.day.date(), "place": r.place, "pair": r.pair, "start": r.start, "end": r.end, "side": r.side, "a price at the start": int(there), "a price at the end": int(after == 0), "minutes until the next price": 5 * after,
                      "risks at the next price": round(measure(t.loc[[r.Index]], money, after).iloc[0], 3) if there and r.end + 5 * after <= r.hi else ""})
     pd.DataFrame(rows).to_csv("flow_luck_missing.csv", index=False)
